@@ -115,4 +115,6 @@ export type TeacherDrawerParamList = {
   TeacherStudentReport: undefined;
   TeacherPortfolio: undefined;
   Channels: undefined;
+  /** Android / iOS Teacher More tab. */
+  TeacherMore: undefined;
 };

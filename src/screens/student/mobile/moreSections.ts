@@ -3,8 +3,10 @@
  * tiles, this exact order). Labels are the existing Student destination names;
  * `screen` is the existing drawer route each tile opens.
  */
-export type MoreTile = { label: string; screen: string; icon: string };
-export const MORE_SECTIONS: { title: string; tiles: MoreTile[] }[] = [
+import type { MoreSection, MoreTile } from '../../../components/mobile/MoreGrid';
+
+export type { MoreTile };
+export const MORE_SECTIONS: MoreSection[] = [
   {
     title: 'Learning',
     tiles: [

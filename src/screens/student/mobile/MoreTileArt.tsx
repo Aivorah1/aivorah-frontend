@@ -93,6 +93,43 @@ const MOTIFS: Record<string, { colors: [string, string]; draw: (c: P) => React.R
     <Rect x={7} y={20} width={34} height={22} rx={3} fill={h} /><Rect x={5} y={15} width={38} height={8} rx={2} fill={b} />
     <Rect x={21} y={15} width={6} height={27} fill={b} />
     <Path d="M24 15 C18 4 9 8 14 15Z M24 15 C30 4 39 8 34 15Z" fill={b} /></G>) },
+  // ── Teacher-only shortcuts ──────────────────────────────────────────────
+  // People and roster
+  TeacherStudents: { colors: ['#245C99', '#86C9FA'], draw: ({ b, h }) => (<G>
+    <Rect x={22} y={10} width={22} height={30} rx={3} fill={W} stroke={b} strokeWidth={1.5} />
+    <Path d="M27 18 H39 M27 24 H39 M27 30 H35" stroke={h} strokeWidth={2} strokeLinecap="round" />
+    <Circle cx={13} cy={17} r={5} fill={b} /><Path d="M4 33 C5 25 21 25 22 33 V36 H4Z" fill={b} />
+    <Circle cx={19} cy={23} r={4} fill={h} /><Path d="M12 39 C13 32 25 32 26 39Z" fill={h} /></G>) },
+  // Document with upload arrow
+  CurriculumUpload: { colors: ['#176E70', '#8DD6C9'], draw: ({ b, h }) => (<G>
+    <Path d="M10 5 H29 L38 14 V43 H10Z" fill={W} stroke={b} strokeWidth={2} /><Path d="M29 5 V14 H38" fill={h} stroke={b} strokeWidth={2} />
+    <Circle cx={24} cy={30} r={9} fill={b} /><Path d="M24 35 V25 M20 29 L24 25 L28 29" stroke={W} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></G>) },
+  // Graduation cap and book
+  ProfessionalDevelopment: { colors: ['#42579B', '#A9BDF7'], draw: ({ b, h }) => (<G>
+    <Rect x={8} y={30} width={32} height={10} rx={2} fill={h} /><Rect x={10} y={32} width={28} height={2} fill={W} />
+    <Path d="M4 17 L24 8 L44 17 L24 26Z" fill={b} /><Path d="M13 21 V27 Q24 33 35 27 V21 L24 26Z" fill={b} />
+    <Path d="M40 18 V27" stroke={h} strokeWidth={2} /><Circle cx={40} cy={28} r={2} fill={h} /></G>) },
+  // Paper plane with message
+  SendAnnouncement: { colors: ['#226B9F', '#9AD7F4'], draw: ({ b, h }) => (<G>
+    <Rect x={4} y={26} width={20} height={14} rx={3} fill={h} /><Path d="M8 31 H20 M8 35 H16" stroke={b} strokeWidth={1.8} strokeLinecap="round" />
+    <Path d="M44 6 L14 19 L25 23 L44 6Z" fill={b} /><Path d="M44 6 L25 23 L28 36Z" fill={h} /><Path d="M25 23 L28 36 L31 27Z" fill={b} /></G>) },
+  // Document with shield
+  SchoolPolicies: { colors: ['#245C99', '#86C9FA'], draw: ({ b, h }) => (<G>
+    <Rect x={7} y={5} width={26} height={34} rx={3} fill={W} stroke={b} strokeWidth={2} />
+    <Path d="M12 13 H28 M12 19 H28 M12 25 H21" stroke={h} strokeWidth={2} strokeLinecap="round" />
+    <Path d="M34 22 L43 25 V32 C43 38 38 41 34 43 C30 41 25 38 25 32 V25Z" fill={b} />
+    <Path d="M30.5 32 l2.5 2.5 l4.5 -5" stroke={W} strokeWidth={2} fill="none" strokeLinecap="round" /></G>) },
+  // Report sheet with chart
+  StudentReport: { colors: ['#217878', '#8ADACD'], draw: ({ b, h }) => (<G>
+    <Rect x={8} y={5} width={32} height={38} rx={3} fill={W} stroke={b} strokeWidth={2} />
+    <Path d="M13 12 H35" stroke={b} strokeWidth={2.4} strokeLinecap="round" />
+    <Rect x={14} y={27} width={5} height={10} rx={1} fill={h} /><Rect x={21.5} y={22} width={5} height={15} rx={1} fill={b} /><Rect x={29} y={18} width={5} height={19} rx={1} fill={h} /></G>) },
+  // Folder with work samples
+  Portfolio: { colors: ['#9B601B', '#FFD980'], draw: ({ b, h }) => (<G>
+    <Path d="M5 15 H18 L21 19 H43 V40 H5Z" fill={b} />
+    <G transform="rotate(-8 18 20)"><Rect x={10} y={9} width={14} height={18} rx={1.5} fill={W} /><Circle cx={17} cy={15} r={3} fill="#E0573A" /></G>
+    <G transform="rotate(7 30 18)"><Rect x={23} y={8} width={14} height={18} rx={1.5} fill={W} /><Path d="M25 22 L29 16 L32 20 L35 17" stroke={b} strokeWidth={1.6} fill="none" /></G>
+    <Path d="M5 22 H43 V40 H5Z" fill={h} /></G>) },
 };
 
 export const MORE_TILE_ART_IDS = Object.keys(MOTIFS);

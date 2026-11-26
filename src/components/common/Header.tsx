@@ -21,6 +21,7 @@ import { roleLabel } from '../../constants/roleLabels';
 import FontPresetMenu from './FontPresetMenu';
 import Icon from './Icon';
 import PortalThemeSwitch from './PortalThemeSwitch';
+import { SwitchProfile } from './SwitchProfile';
 import { sans as p1Sans, useInsets } from '../../screens/auth/mobile/tokens';
 import type { ThemeMode } from '../../context/ThemeContext';
 
@@ -70,7 +71,10 @@ export default function Header({
   const { colors, portal, themeMode, setThemeMode } = useTheme();
   // Android / iOS Student app: bottom tab bar instead of the side menu; the
   // wordmark returns to Overview and the avatar sheet holds the account links.
-  const nativeStudent = Platform.OS !== 'web' && portal === 'student';
+  // (Student and Teacher share this mobile shell; each has its own tabs and menu.)
+  const nativeStudent = Platform.OS !== 'web' && (portal === 'student' || portal === 'teacher');
+  const nativeTeacher = nativeStudent && portal === 'teacher';
+  const homeScreen = nativeTeacher ? 'TeacherDashboard' : 'Dashboard';
   const insets = useInsets();
   // Redesigned portals (student, teacher) share these nav/header styles.
   const isStudentPortal = !!portal; // student, teacher or parent
@@ -710,11 +714,16 @@ const [editingName, setEditingName] = useState(false);
                   {/* Android / iOS Student: profile area shortcuts and theme (Light / Dark / Auto). */}
                   {nativeStudent && (
                     <View style={{ marginTop: 12, gap: 8 }}>
-                      {[
-                        { label: 'Profile', icon: 'user', screen: 'Profile' },
-                        { label: 'Help Center', icon: 'help-circle', screen: 'HelpCenter' },
-                        { label: 'Settings', icon: 'settings', screen: 'Settings' },
-                      ].map((row) => (
+                      {(nativeTeacher
+                        ? [
+                          { label: 'Settings', icon: 'settings', screen: 'TeacherSettings' },
+                          { label: 'Help Center', icon: 'help-circle', screen: 'TeacherHelp' },
+                        ]
+                        : [
+                          { label: 'Profile', icon: 'user', screen: 'Profile' },
+                          { label: 'Help Center', icon: 'help-circle', screen: 'HelpCenter' },
+                          { label: 'Settings', icon: 'settings', screen: 'Settings' },
+                        ]).map((row) => (
                         <TouchableOpacity key={row.screen} testID={`profile-menu-${row.screen}`} accessibilityRole="button"
                           onPress={() => { setProfileVisible(false); navigation.navigate(row.screen); }}
                           style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.borderColor, backgroundColor: colors.cardDark }}>
@@ -723,6 +732,11 @@ const [editingName, setEditingName] = useState(false);
                           <Feather name="chevron-right" size={18} color={colors.textMuted} />
                         </TouchableOpacity>
                       ))}
+                      {/* Teacher: the existing "Also a parent?" / switch-profile entry. */}
+                      {nativeTeacher && (
+                        <SwitchProfile testIDPrefix="profile-menu"
+                          onNavigate={(screen) => { setProfileVisible(false); navigation.navigate(screen); }} />
+                      )}
                       <View accessibilityRole="radiogroup" accessibilityLabel="Theme" style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
                         {([['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['auto', 'Auto', 'monitor']] as [ThemeMode, string, string][]).map(([mode, label, icon]) => {
                           const sel = themeMode === mode;
@@ -765,7 +779,7 @@ const [editingName, setEditingName] = useState(false);
         <View style={styles.mobileTop}>
           {nativeStudent ? (
             <TouchableOpacity testID="header-wordmark" accessibilityRole="button" accessibilityLabel="Aivorah, go to Overview"
-              onPress={() => navigation.navigate('Dashboard')} style={{ minHeight: 48, justifyContent: 'center' }}>
+              onPress={() => navigation.navigate(homeScreen)} style={{ minHeight: 48, justifyContent: 'center' }}>
               <Text style={styles.wordmark}>Aivorah</Text>
             </TouchableOpacity>
           ) : (

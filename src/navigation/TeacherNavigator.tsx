@@ -1,5 +1,7 @@
 import React from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
+// Android / iOS: the More tab of the Teacher bottom bar.
+import TeacherMoreScreen from '../screens/teacher/mobile/TeacherMoreScreen';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { TeacherDrawerParamList } from './types';
 import { useTheme, TeacherThemeProvider } from '../context/ThemeContext';
@@ -69,7 +71,8 @@ function TeacherPortalNavigator() {
           ? { width: 0, opacity: 0, pointerEvents: 'none' as const }
           : { width: 260, backgroundColor: colors.sidebarDark },
         overlayColor: 'rgba(0,0,0,0.5)',
-        swipeEnabled: !isLargeScreen,
+        // Android / iOS use the bottom tab bar instead of the side drawer.
+        swipeEnabled: !isLargeScreen && Platform.OS === 'web',
         sceneContainerStyle: { backgroundColor: colors.bgDark },
         animationEnabled: false,
       } as any}
@@ -98,6 +101,7 @@ function TeacherPortalNavigator() {
       <Drawer.Screen name="TeacherStudentReport" component={StudentReportScreen} />
       <Drawer.Screen name="TeacherPortfolio" component={TeacherPortfolioScreen} />
       <Drawer.Screen name="Channels" component={ChannelsScreen} />
+      <Drawer.Screen name="TeacherMore" component={TeacherMoreScreen} />
     </Drawer.Navigator>
   );
 }

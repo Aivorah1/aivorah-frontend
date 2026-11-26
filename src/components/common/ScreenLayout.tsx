@@ -4,6 +4,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useResponsive } from '../../hooks/useResponsive';
 import Sidebar from './Sidebar';
 import StudentTabBar from '../../screens/student/mobile/StudentTabBar';
+import TeacherTabBar from '../../screens/teacher/mobile/TeacherTabBar';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import TeacherAIPanel from './TeacherAIPanel';
@@ -286,13 +287,13 @@ export default function ScreenLayout({ children, hideAIPanel }: ScreenLayoutProp
     </View>
   ) : null;
 
-  // Android / iOS Student app: one shell on phones and tablets — the shared
+  // Android / iOS Student and Teacher apps: one shell on phones and tablets — the shared
   // header (rendered by each screen) and the five-tab bottom bar.
-  if (Platform.OS !== 'web' && isStudent) {
+  if (Platform.OS !== 'web' && (isStudent || user?.role === 'teacher')) {
     return (
       <View style={styles.mobileContainer}>
         <View style={{ flex: 1 }}>{content}</View>
-        <StudentTabBar />
+        {isStudent ? <StudentTabBar /> : <TeacherTabBar />}
         {fullscreenLock}
       </View>
     );
