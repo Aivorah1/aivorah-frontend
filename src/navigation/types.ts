@@ -41,10 +41,10 @@ export type DrawerParamList = {
   Quiz: { topic: string; grade: string; subject: string; curriculum?: string };
   WorldAndYou: { tab?: 'gk' | 'news' } | undefined;
   TopicLesson: { topic: string; grade: string; subject: string; curriculum?: string };
-  BhagavathaStories: undefined;
+  BhagavathaStories: { fromMore?: boolean } | undefined;
   StoryReader: { storyId: string; storyTitle: string };
   ReadAloud: undefined;
-  DailyHabits: undefined;
+  DailyHabits: { fromMore?: boolean } | undefined;
   Subscription: undefined;
   Messages: undefined;
   Announcements: { openId?: string } | undefined;

@@ -37,7 +37,7 @@ export default function StudentMoreScreen() {
                 <Pressable
                   key={tile.label}
                   testID={`more-tile-${tile.screen}`}
-                  onPress={() => navigation.navigate(tile.screen)}
+                  onPress={() => navigation.navigate(tile.screen, { fromMore: true })}
                   accessibilityRole="button"
                   accessibilityLabel={tile.label}
                   style={({ pressed }) => ({
@@ -47,7 +47,7 @@ export default function StudentMoreScreen() {
                   })}
                 >
                   <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                    <MoreTileArt id={tile.screen} size={44} />
+                    <MoreTileArt id={tile.screen} size={46} />
                   </View>
                   <Text style={{ ...sans('600'), fontSize: 13.5, lineHeight: 17, textAlign: 'center', color: colors.textMain }}>{tile.label}</Text>
                 </Pressable>

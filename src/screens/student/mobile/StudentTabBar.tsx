@@ -9,8 +9,12 @@ import { sans } from '../../auth/mobile/tokens';
 
 export type StudentTab = 'overview' | 'habits' | 'ai' | 'stories' | 'more';
 
-/** Which tab a Student route belongs to (More owns everything else). */
-export function tabForRoute(name: string): StudentTab {
+/**
+ * Which tab a Student route belongs to (More owns everything else). Daily
+ * Habits and Bedtime Stories opened from a More tile keep More highlighted.
+ */
+export function tabForRoute(name: string, params?: { fromMore?: boolean } | object): StudentTab {
+  if ((params as any)?.fromMore) return 'more';
   if (name === 'Dashboard' || name === 'Profile' || name === 'Settings' || name === 'HelpCenter') return 'overview';
   if (name === 'DailyHabits') return 'habits';
   if (name === 'AITeacher') return 'ai';
@@ -44,7 +48,7 @@ export default function StudentTabBar() {
   const { colors, isDark } = useTheme();
   const tk = STUDENT_APP_TOKENS[isDark ? 'dark' : 'light'];
   const insets = useInsets();
-  const active = tabForRoute(route.name);
+  const active = tabForRoute(route.name, route.params as any);
 
   return (
     <View
@@ -58,7 +62,8 @@ export default function StudentTabBar() {
       {TABS.map((t) => {
         const selected = t.key === active;
         const color = selected ? colors.accent : colors.textMuted;
-        const go = () => { if (route.name !== t.screen) navigation.navigate(t.screen); };
+        // fromMore: false resets the More context when a tab opens the same screen.
+        const go = () => { if (route.name !== t.screen || (route.params as any)?.fromMore) navigation.navigate(t.screen, { fromMore: false }); };
         if (t.key === 'ai') {
           return (
             <Pressable key={t.key} testID="student-tab-ai" onPress={go} accessibilityRole="tab" accessibilityLabel={t.label}
