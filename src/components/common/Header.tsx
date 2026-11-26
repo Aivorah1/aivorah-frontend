@@ -101,6 +101,10 @@ export default function Header({
   const studentMobile = isStudentRole && (isMobile || nativeStudent); // native Student: phone header on tablets too
   const { user, updateUser, logout } = useAuth();
   const navigation = useNavigation<any>();
+  // Native: a screen opened from a More tile gets a Back chevron to return to
+  // More (iPhones have no hardware Back button).
+  const navState = typeof navigation?.getState === 'function' ? navigation.getState() : undefined;
+  const openedFromMore = !!navState?.routes?.[navState.index ?? 0]?.params?.fromMore;
   const styles = useMemo(() => makeStyles(colors, isStudentPortal, isStudentRole, studentMobile), [colors, isStudentPortal, isStudentRole, studentMobile]);
 
   function handleBack() {
@@ -262,7 +266,7 @@ const [editingName, setEditingName] = useState(false);
 
   const leftEl = (
         <View style={styles.left}>
-          {showBack ? (
+          {showBack || (nativeStudent && openedFromMore) ? (
             <TouchableOpacity style={styles.menuBtn} onPress={handleBack} accessibilityRole="button" accessibilityLabel="Go back">
               {isStudentRole
                 ? <Icon name="arrow-left" size={20} color={colors.textHeading} />
@@ -573,7 +577,8 @@ const [editingName, setEditingName] = useState(false);
             {renderAvatarCircle(studentMobile ? 32 : 36)}
           </TouchableOpacity>
 
-          {isStudentRole && <PortalThemeSwitch />}
+          {/* Native: theme lives in the avatar menu (Light / Dark / Auto); the boards show bell + avatar only. */}
+          {isStudentRole && !nativeStudent && <PortalThemeSwitch />}
           {studentMobile && !nativeStudent && (
             <TouchableOpacity style={styles.menuBtn} onPress={onMenuPress} testID="header-menu-button" accessibilityRole="button" accessibilityLabel="Open menu">
               <Icon name="menu" size={24} color={colors.textHeading} />

@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Decorative } from '../authTheme';
 import { CourtyardBackLayer, CourtyardFrontLayer, PencilMark } from './art';
 import NotebookLoader from './NotebookLoader';
-import { P1, serif, useReducedMotion } from './tokens';
+import { P1, SLOW_SERVER_COPY, sans, serif, useReducedMotion } from './tokens';
 
 const LETTERS = ['A', 'I', 'V', 'O', 'R', 'A', 'H'];
 export const LETTER_STAGGER_MS = 160;   // within the approved 140–180 ms
@@ -103,8 +103,11 @@ export default function LaunchScreen({ resolved, onDone }: { resolved: boolean; 
           {!reduced && <Decorative style={{ marginLeft: -2, marginTop: -4 }}><PencilMark width={34} /></Decorative>}
         </View>
         {slow && !resolved && (
-          <View style={{ marginTop: 28, width: 220, alignItems: 'center' }}>
+          <View style={{ marginTop: 28, width: 280, alignItems: 'center' }}>
             <NotebookLoader variant="wide" accessibilityLabel="Loading" />
+            <Text accessibilityLiveRegion="polite" style={{ ...sans('400'), marginTop: 14, fontSize: 15, lineHeight: 22, color: P1.slate, textAlign: 'center' }}>
+              {SLOW_SERVER_COPY}
+            </Text>
           </View>
         )}
       </View>

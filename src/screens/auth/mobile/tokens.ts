@@ -82,3 +82,6 @@ export function usePhase1Layout() {
 export function useInsets() {
   return useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0, left: 0, right: 0 };
 }
+
+/** Existing product copy for a slow / sleeping backend (same as the useSlowLoadMessage screens). */
+export const SLOW_SERVER_COPY = 'Still waking up the server — this can take up to a minute on the first load.';

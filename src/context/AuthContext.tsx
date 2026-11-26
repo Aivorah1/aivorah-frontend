@@ -54,6 +54,12 @@ export interface User {
   status?: string;
   location?: string;
   onboardingComplete?: boolean;
+  /**
+   * True when sign-in / session restore could not reach the profile service, so
+   * onboardingComplete is unknown rather than false. The mobile app shows a
+   * retry state instead of sending the user to onboarding.
+   */
+  profileUnavailable?: boolean;
   emailVerified?: boolean;
   photoUrl?: string;
   avatarStyle?: string;      // e.g. 'default', 'casual', 'gamer', 'creator', 'scholar', 'champion'
@@ -655,6 +661,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         let resolvedUser = {
           ...baseUser, ...savedLocal, ...supaProfile,
           email, onboardingComplete, emailVerified, role: activeRole, activeRole, roles: validRoles, authProvider: finalAuthProvider,
+          profileUnavailable: supaProfile._syncOk !== true,
           // Bug #9: avatarStyle/learningStyle/interests/bio ONLY ever come
           // from the second, best-effort GET /user/preferences call inside
           // fetchSupabaseProfile() — never from the reliable /user/sync call
@@ -841,6 +848,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           status:     fresh.status !== undefined ? fresh.status : prev.status,
           name:       fresh.name       ?? prev.name,
           photoUrl:   fresh.photoUrl   ?? prev.photoUrl,
+          // A successful read settles a profile that was unreachable at sign-in
+          // (only ever upgrades onboardingComplete; never clears it).
+          ...(fresh._syncOk === true
+            ? { profileUnavailable: false, onboardingComplete: fresh.onboardingComplete === true ? true : prev.onboardingComplete }
+            : null),
         };
         persistSession(updated);
         return updated;
@@ -988,6 +1000,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         schoolId:           profile.schoolId           ?? null,
         location:           profile.location           || 'Hyderabad, India',
         onboardingComplete: profile.onboardingComplete === true || onboardingComplete,
+        profileUnavailable: profile._syncOk !== true,
         emailVerified:      cred.user.emailVerified || allowAutoGen || allowParentActivated || isLocalDev,
         accountStatus:      profile.accountStatus,
         mustChangePassword: profile.mustChangePassword === true,

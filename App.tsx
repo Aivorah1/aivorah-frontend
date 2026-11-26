@@ -224,6 +224,9 @@ import OnboardingParentBoxes from './src/screens/parent/onboarding/OnboardingPar
 import SetPasswordScreen from './src/screens/onboarding/SetPasswordScreen';
 import LaunchScreen from './src/screens/auth/mobile/LaunchScreen';
 import Phase1Surface from './src/screens/auth/mobile/Phase1Surface';
+import SessionUnavailableScreen from './src/screens/auth/mobile/SessionUnavailableScreen';
+import { SLOW_SERVER_COPY } from './src/screens/auth/mobile/tokens';
+import { useSlowLoadMessage } from './src/hooks/useSlowLoadMessage';
 import { MOBILE_FONTS } from './src/theme/mobileFonts';
 import { AuthProvider, useAuth, getPendingReturnRole } from './src/context/AuthContext';
 import { StudentDataProvider } from './src/context/StudentDataContext';
@@ -742,6 +745,7 @@ function RootNavigator() {
   // existing session restore runs; routing continues once both are done.
   const [launchDone, setLaunchDone] = useState(Platform.OS === 'web');
   const finishLaunch = useCallback(() => setLaunchDone(true), []);
+  const slowStart = useSlowLoadMessage(loading && launchDone);
   const { colors: c } = useTheme();
   const [verifyDone, setVerifyDone] = useState(false);
 
@@ -934,6 +938,11 @@ function RootNavigator() {
       <Phase1Surface>
         <View style={[styles.loadingScreen, { backgroundColor: Platform.OS === 'web' ? c.bgDark : '#F7F3E9' }]}>
           <ActivityIndicator size="large" color={c.primary} />
+          {Platform.OS !== 'web' && slowStart && (
+            <Text accessibilityLiveRegion="polite" style={{ marginTop: 18, maxWidth: 300, textAlign: 'center', fontSize: 15, lineHeight: 22, color: '#505963', fontFamily: 'DMSans-Regular' }}>
+              {SLOW_SERVER_COPY}
+            </Text>
+          )}
         </View>
       </Phase1Surface>
     );
@@ -998,6 +1007,12 @@ function RootNavigator() {
   // role and school already set, so they go straight to their console —
   // standard behaviour for admin identities (they never self-onboard).
   const isAdminRole = user?.role === 'school_admin' || user?.role === 'super_admin';
+  // Android / iOS: an unreachable profile service means "setup status unknown",
+  // not "setup incomplete" — offer Retry instead of sending the user to onboarding.
+  if (Platform.OS !== 'web' && !isDemoOrTest && !isAdminRole && user?.onboardingComplete !== true && user?.profileUnavailable) {
+    return <Phase1Surface><SessionUnavailableScreen /></Phase1Surface>;
+  }
+
   if (!isDemoOrTest && !isAdminRole && user?.onboardingComplete !== true) {
     console.log('[Auth] Onboarding incomplete, showing OnboardingScreen');
     return <Phase1Surface><OnboardingScreen /></Phase1Surface>;
