@@ -13,6 +13,9 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
+import { Decorative } from '../auth/authTheme';
+import { ChalkboardArt } from '../auth/mobile/art';
+import { IS_NATIVE, serif, sans } from '../auth/mobile/tokens';
 import { useTheme } from '../../context/ThemeContext';
 import PROFILE_SERVER_URL from '../../config/profileServerUrl';
 import { AVATAR_STYLES } from '../../constants/avatarStyles';
@@ -302,6 +305,7 @@ export default function OnboardingTeacherBoxes() {
           </View>
           <Text style={styles.greetMain}>Welcome — let&apos;s set up your teaching profile</Text>
           <Text style={styles.greetSub}>Fill in each box so we can tailor your class view and content recommendations.</Text>
+          {IS_NATIVE && <Decorative style={{ marginTop: 10 }}><ChalkboardArt width={120} /></Decorative>}
         </View>
 
         {/* ── Row 1: Personal Info / School Details / Teaching Info ── */}
@@ -635,8 +639,8 @@ function useStyles(colors: any) {
     completionPct: { fontSize: 11, fontWeight: '800', color: TEAL },
 
     greetWrap: { marginBottom: 24 },
-    greetMain: { fontSize: 24, fontWeight: '800', color: colors.textMain },
-    greetSub: { fontSize: 14, color: colors.textMuted, marginTop: 4 },
+    greetMain: IS_NATIVE ? { ...serif('600'), fontSize: 28, lineHeight: 34, color: colors.textMain } : { fontSize: 24, fontWeight: '800', color: colors.textMain },
+    greetSub: IS_NATIVE ? { ...sans('400'), fontSize: 16, lineHeight: 23, color: colors.textMuted, marginTop: 4 } : { fontSize: 14, color: colors.textMuted, marginTop: 4 },
 
     rowWrap: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap', marginBottom: 16 },
     rowWrapStretch: { alignItems: 'stretch' },
@@ -652,7 +656,7 @@ function useStyles(colors: any) {
       width: 38, height: 38, borderRadius: 10, backgroundColor: TEAL + '18',
       alignItems: 'center', justifyContent: 'center',
     },
-    cardTitle: { fontSize: 16, fontWeight: '800', color: colors.textMain },
+    cardTitle: IS_NATIVE ? { ...serif('600'), fontSize: 20, color: colors.textMain } : { fontSize: 16, fontWeight: '800', color: colors.textMain },
     cardSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
     cardCheck: {
       width: 18, height: 18, borderRadius: 9, backgroundColor: TEAL,

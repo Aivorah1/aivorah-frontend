@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Platform } from 'react-native';
+import { serif, sans } from './mobile/tokens';
 import { useAuth } from '../../context/AuthContext';
 import FaceLoginCard from '../../components/common/FaceLoginCard';
 import { faceLoginOffered } from '../../services/faceLogin';
@@ -7,6 +8,7 @@ import AUTH_SERVER_URL from '../../config/authServerUrl';
 import {
   HomeThemeProvider, useHomeTheme, AuthShell, AuthCard, AuthHeading, Notice, PrimaryButton, OutlineButton, TextLink, EnvelopeArt, Decorative, ShapeFrame, Sparks, SANS,
 } from './authTheme';
+import MobileAuthLayout from './mobile/MobileAuthLayout';
 
 // ─── Main Screen ─────────────────────────────────────────────────────────────
 export default function VerifyEmailScreen() {
@@ -151,10 +153,9 @@ function VerifyEmailContent() {
   }
 
 
+  const Shell = Platform.OS === 'web' ? WebVerifyShell : NativeVerifyShell;
   return (
-    <AuthShell>
-      <ShapeFrame style={{ maxWidth: 500, alignSelf: 'center' }}>
-        <AuthCard maxWidth={500} style={{ alignItems: 'center' }}>
+    <Shell>
           {/* Illustration: the envelope opens once */}
           <Decorative style={{ marginBottom: 14, marginTop: 4, flexDirection: 'row', alignItems: 'flex-start' }}>
             <EnvelopeArt width={120} />
@@ -165,9 +166,9 @@ function VerifyEmailContent() {
             <AuthHeading title="Check your inbox" subtitle="We sent a verification link to" ornament={false} />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.infoBg, borderRadius: 999, borderWidth: 1, borderColor: t.infoLine, paddingHorizontal: 16, paddingVertical: 8, marginTop: -8, marginBottom: 14, maxWidth: '100%' }}>
-            <Text style={{ fontFamily: SANS, fontSize: 15, fontWeight: '700', color: t.heading, flexShrink: 1 }} numberOfLines={1}>{user?.email || 'your email'}</Text>
+            <Text style={{ ...sans('700', SANS), fontSize: 15, color: t.heading, flexShrink: 1 }} numberOfLines={1}>{user?.email || 'your email'}</Text>
           </View>
-          <Text style={{ fontFamily: SANS, fontSize: 15, lineHeight: 22, color: t.muted, textAlign: 'center', marginBottom: 18 }}>
+          <Text style={{ ...sans(undefined, SANS), fontSize: 15, lineHeight: 22, color: t.muted, textAlign: 'center', marginBottom: 18 }}>
             Open the email and click the link to verify your account, then come back here.
           </Text>
 
@@ -185,8 +186,8 @@ function VerifyEmailContent() {
           <View style={{ width: '100%' }}>
             {/* Spam folder warning */}
             <Notice kind="warn">
-              <Text style={{ fontFamily: SANS, fontSize: 14, fontWeight: '700', color: t.accent, marginBottom: 3 }}>Can&apos;t find the email?</Text>
-              <Text style={{ fontFamily: SANS, fontSize: 13.5, lineHeight: 20, color: t.text }}>
+              <Text style={{ ...sans('700', SANS), fontSize: 14, color: t.accent, marginBottom: 3 }}>Can&apos;t find the email?</Text>
+              <Text style={{ ...sans(undefined, SANS), fontSize: 13.5, lineHeight: 20, color: t.text }}>
                 Check your <Text style={{ fontWeight: '700' }}>Spam</Text> or <Text style={{ fontWeight: '700' }}>Junk</Text> folder.
                 Gmail and Outlook sometimes filter verification emails. If you find it there, mark it as &quot;Not Spam&quot; to receive future emails.
               </Text>
@@ -219,8 +220,25 @@ function VerifyEmailContent() {
           <View style={{ marginTop: 18 }}>
             <TextLink label="Sign out" onPress={logout} />
           </View>
-        </AuthCard>
+    </Shell>
+  );
+}
+
+function WebVerifyShell({ children }: { children: React.ReactNode }) {
+  return (
+    <AuthShell>
+      <ShapeFrame style={{ maxWidth: 500, alignSelf: 'center' }}>
+        <AuthCard maxWidth={500} style={{ alignItems: 'center' }}>{children}</AuthCard>
       </ShapeFrame>
     </AuthShell>
+  );
+}
+
+/** Android / iOS: Phase 1 layout — back-less wordmark header, centred column. */
+function NativeVerifyShell({ children }: { children: React.ReactNode }) {
+  return (
+    <MobileAuthLayout testID="verify-email-screen">
+      <View style={{ alignItems: 'center' }}>{children}</View>
+    </MobileAuthLayout>
   );
 }

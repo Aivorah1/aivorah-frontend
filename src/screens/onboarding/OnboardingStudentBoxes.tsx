@@ -13,6 +13,8 @@ import {
   View, Text, TouchableOpacity, TextInput, ScrollView,
   StyleSheet, Platform, Modal, useWindowDimensions,
 } from 'react-native';
+import { IS_NATIVE, serif, sans } from '../auth/mobile/tokens';
+import { GlobeArt, RulerSetSquareArt } from '../auth/mobile/art';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
@@ -68,7 +70,7 @@ function CompletionBar({ pct, t, width = 150 }: { pct: number; t: HomeTokens; wi
           ...(Platform.OS === 'web' ? { transitionProperty: 'width', transitionDuration: '450ms', transitionTimingFunction: 'ease' } as any : null),
         }} />
       </View>
-      <Text style={{ fontFamily: SANS, fontSize: 14, fontWeight: '700', color: t.heading, minWidth: 38 }}>{v}%</Text>
+      <Text style={{ ...sans('700', SANS), fontSize: 14, color: t.heading, minWidth: 38 }}>{v}%</Text>
     </View>
   );
 }
@@ -349,7 +351,7 @@ function StudentOnboarding() {
         <View style={[styles.row, { zIndex: 20 }]}>
           {/* About You */}
           <View style={[styles.card, styles.col3]}>
-            <CardHeader icon="user" title="About You" subtitle="Let's get to know you better." done={aboutYouDone} styles={styles} accent={t.primary} onAccent={t.onPrimary} />
+            <CardHeader icon="user" title="About You" subtitle="Let's get to know you better." done={aboutYouDone} styles={styles} accent={t.primary} onAccent={t.onPrimary} art={IS_NATIVE ? <RulerSetSquareArt width={72} /> : undefined} />
             <View style={styles.fieldGroup}>
               <Text style={styles.lbl}>Name</Text>
               <TextInput style={styles.input} value={fullName} onChangeText={setFullName} accessibilityLabel="Name"
@@ -404,7 +406,7 @@ function StudentOnboarding() {
 
           {/* School */}
           <View style={[styles.card, styles.col3, { zIndex: 10 }]}>
-            <CardHeader icon="award" title="School" subtitle="Tell us about your school." done={schoolGradeDone} styles={styles} accent={t.primary} onAccent={t.onPrimary} />
+            <CardHeader icon="award" title="School" subtitle="Tell us about your school." done={schoolGradeDone} styles={styles} accent={t.primary} onAccent={t.onPrimary} art={IS_NATIVE ? <GlobeArt width={52} /> : undefined} />
             <View style={styles.fieldGroup}>
               <Text style={styles.lbl}>School Name</Text>
               <AutocompleteField
@@ -636,27 +638,27 @@ function makeStyles(t: HomeTokens, layout: Layout) {
     topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: mobile ? 12 : 20, minHeight: 56 },
     brandCenter: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
     brand: { alignItems: 'center', gap: 4 },
-    logoTxt: { fontFamily: SERIF, fontSize: 24, fontWeight: '600', color: t.heading, letterSpacing: -0.4 },
+    logoTxt: { ...serif('600', SERIF), fontSize: 24, color: t.heading, letterSpacing: -0.4 },
     roleBadge: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, borderWidth: 1.5, borderColor: t.heading },
-    roleBadgeText: { fontFamily: SANS, fontSize: 10, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: t.heading },
+    roleBadgeText: { ...sans('700', SANS), fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase', color: t.heading },
     backBtn: {
       flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44,
       paddingHorizontal: 6, borderRadius: 999,
     },
-    backTxt: { fontFamily: SANS, fontSize: 14, fontWeight: '600', color: t.heading },
+    backTxt: { ...sans('600', SANS), fontSize: 14, color: t.heading },
     topRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     completionRow: {
       flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: mobile ? 10 : 14,
       borderRadius: 999, backgroundColor: t.card, borderWidth: 1, borderColor: t.line,
     },
-    completionLbl: { fontFamily: SANS, fontSize: 13, fontWeight: '700', color: t.heading },
+    completionLbl: { ...sans('700', SANS), fontSize: 13, color: t.heading },
 
     greetWrap: { alignItems: 'center', marginBottom: 24 },
     eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
     eyebrowLine: { width: mobile ? 0 : 0, height: 1, backgroundColor: 'transparent' },
-    eyebrow: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: t.accent },
-    greetMain: { fontFamily: SERIF, fontSize: mobile ? 28 : wide ? 38 : 32, lineHeight: (mobile ? 28 : wide ? 38 : 32) * 1.15, fontWeight: '600', color: t.heading, textAlign: 'center', letterSpacing: -0.5 },
-    greetSub: { fontFamily: SANS, fontSize: 16, lineHeight: 23, color: t.muted, marginTop: 8, textAlign: 'center' },
+    eyebrow: { ...sans('700', SANS), fontSize: 12.5, letterSpacing: 1.2, textTransform: 'uppercase', color: t.accent },
+    greetMain: { ...serif('600', SERIF), fontSize: mobile ? 28 : wide ? 38 : 32, lineHeight: (mobile ? 28 : wide ? 38 : 32) * 1.15, color: t.heading, textAlign: 'center', letterSpacing: -0.5 },
+    greetSub: { ...sans(undefined, SANS), fontSize: 16, lineHeight: 23, color: t.muted, marginTop: 8, textAlign: 'center' },
 
     row: { flexDirection: mobile ? 'column' : 'row', flexWrap: layout === 'tablet' ? 'wrap' : 'nowrap', gap: 16, marginBottom: 16, alignItems: 'stretch' },
     card: {
@@ -676,38 +678,38 @@ function makeStyles(t: HomeTokens, layout: Layout) {
       borderRadius: 14, padding: 14, gap: 12,
     },
     gradeGroupHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    gradeGroupLbl: { flex: 1, fontFamily: SANS, fontSize: 15, fontWeight: '700', color: t.heading },
+    gradeGroupLbl: { flex: 1, ...sans('700', SANS), fontSize: 15, color: t.heading },
 
     // CardHeader (shared component) reads these
     cardHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
     cardIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: t.infoBg, alignItems: 'center', justifyContent: 'center' },
-    cardTitle: { fontFamily: SERIF, fontSize: 21, fontWeight: '600', color: t.heading, letterSpacing: -0.2 },
-    cardSub: { fontFamily: SANS, fontSize: 13.5, color: t.muted, marginTop: 2 },
+    cardTitle: { ...serif('600', SERIF), fontSize: 21, color: t.heading, letterSpacing: -0.2 },
+    cardSub: { ...sans(undefined, SANS), fontSize: 13.5, color: t.muted, marginTop: 2 },
     cardCheck: { width: 20, height: 20, borderRadius: 10, backgroundColor: t.success, alignItems: 'center', justifyContent: 'center' },
 
     fieldGroup: { gap: 7 },
     fieldRow: { flexDirection: mobile ? 'column' : 'row', gap: mobile ? 16 : 12 },
-    lbl: { fontFamily: SANS, fontSize: 14, fontWeight: '600', color: t.heading },
+    lbl: { ...sans('600', SANS), fontSize: 14, color: t.heading },
     lblRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     locateBtn: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, borderRadius: 999,
       borderWidth: 1.5, borderColor: t.heading, backgroundColor: t.card,
     },
-    locateTxt: { fontFamily: SANS, fontSize: 14, fontWeight: '600', color: t.heading },
+    locateTxt: { ...sans('600', SANS), fontSize: 14, color: t.heading },
     // Shared SelectField / AutocompleteField read these
     input: {
       minHeight: 48, backgroundColor: t.input, borderWidth: 1.5, borderColor: t.inputLine,
-      borderRadius: 12, paddingHorizontal: 14, fontFamily: SANS, fontSize: 16, color: t.text,
+      borderRadius: 12, paddingHorizontal: 14, ...sans(undefined, SANS), fontSize: 16, color: t.text,
     },
-    hintTxt: { fontFamily: SANS, fontSize: 12, color: t.muted },
+    hintTxt: { ...sans(undefined, SANS), fontSize: 12, color: t.muted },
     dropdown: {
       marginTop: 6, backgroundColor: t.card, borderWidth: 1, borderColor: t.line,
       borderRadius: 12, overflow: 'hidden',
     },
     dropdownItem: { paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.line },
-    dropdownTxt: { fontFamily: SANS, fontSize: 15, color: t.text },
-    dropdownHint: { fontFamily: SANS, fontSize: 13, color: t.muted, paddingHorizontal: 14, paddingVertical: 10 },
-    warnTxt: { fontFamily: SANS, color: t.danger, fontSize: 13, lineHeight: 18, marginTop: 4 },
+    dropdownTxt: { ...sans(undefined, SANS), fontSize: 15, color: t.text },
+    dropdownHint: { ...sans(undefined, SANS), fontSize: 13, color: t.muted, paddingHorizontal: 14, paddingVertical: 10 },
+    warnTxt: { ...sans(undefined, SANS), color: t.danger, fontSize: 13, lineHeight: 18, marginTop: 4 },
 
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 
@@ -720,11 +722,11 @@ function makeStyles(t: HomeTokens, layout: Layout) {
     radioTileActive: { borderColor: t.primary, backgroundColor: t.primarySoft, borderWidth: 2 },
     radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: t.muted, alignItems: 'center', justifyContent: 'center' },
     radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.primary },
-    tileTxt: { fontFamily: SANS, fontSize: 15, fontWeight: '600', color: t.text },
+    tileTxt: { ...sans('600', SANS), fontSize: 15, color: t.text },
     tileTxtActive: { color: t.heading },
 
     infoBox: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
-    infoTxt: { fontFamily: SANS, fontSize: 13, fontStyle: 'italic', color: t.muted },
+    infoTxt: { ...sans(undefined, SANS), fontSize: 13, fontStyle: 'italic', color: t.muted },
 
     avatarGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     avatarTile: {
@@ -734,7 +736,7 @@ function makeStyles(t: HomeTokens, layout: Layout) {
     },
     avatarTileActive: { borderColor: t.primary, backgroundColor: t.primarySoft },
     avatarCircle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-    avatarLbl: { fontFamily: SANS, fontSize: 13, fontWeight: '600', color: t.muted, textAlign: 'center' },
+    avatarLbl: { ...sans('600', SANS), fontSize: 13, color: t.muted, textAlign: 'center' },
     tileCheck: {
       position: 'absolute', top: 6, right: 6, width: 18, height: 18, borderRadius: 9,
       backgroundColor: t.success, alignItems: 'center', justifyContent: 'center',
@@ -750,30 +752,30 @@ function makeStyles(t: HomeTokens, layout: Layout) {
       position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 10,
       backgroundColor: t.success, alignItems: 'center', justifyContent: 'center',
     },
-    lsLabel: { fontFamily: SANS, fontSize: 15, fontWeight: '700', color: t.heading, textAlign: 'center' },
-    lsDesc: { fontFamily: SANS, fontSize: 12, color: t.muted, lineHeight: 16, textAlign: 'center' },
+    lsLabel: { ...sans('700', SANS), fontSize: 15, color: t.heading, textAlign: 'center' },
+    lsDesc: { ...sans(undefined, SANS), fontSize: 12, color: t.muted, lineHeight: 16, textAlign: 'center' },
 
     errorBox: {
       flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 12, marginBottom: 12,
       backgroundColor: t.dangerSoft, borderWidth: 1, borderColor: t.danger,
     },
-    errorTxt: { flex: 1, fontFamily: SANS, color: t.danger, fontSize: 14, lineHeight: 20 },
+    errorTxt: { flex: 1, ...sans(undefined, SANS), color: t.danger, fontSize: 14, lineHeight: 20 },
 
     footer: {
       flexDirection: mobile ? 'column' : 'row', alignItems: mobile ? 'stretch' : 'center', justifyContent: 'space-between',
       gap: 14, marginTop: 4, paddingVertical: 14,
     },
     footerDivider: { width: 1, alignSelf: 'stretch', backgroundColor: t.line },
-    footBrand: { fontFamily: SERIF, fontSize: 24, fontWeight: '500', color: t.heading, textAlign: 'center', marginTop: 18 },
+    footBrand: { ...serif('500', SERIF), fontSize: 24, color: t.heading, textAlign: 'center', marginTop: 18 },
     secureRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    secureTxt: { fontFamily: SANS, fontSize: 14, color: t.muted },
+    secureTxt: { ...sans(undefined, SANS), fontSize: 14, color: t.muted },
     footerBtns: { flexDirection: mobile ? 'column' : 'row', alignItems: mobile ? 'stretch' : 'center', gap: mobile ? 10 : 16 },
-    requiredHint: { fontFamily: SANS, fontSize: 13, color: t.muted, maxWidth: mobile ? undefined : 260, textAlign: mobile ? 'left' : 'right' },
+    requiredHint: { ...sans(undefined, SANS), fontSize: 13, color: t.muted, maxWidth: mobile ? undefined : 260, textAlign: mobile ? 'left' : 'right' },
     completeBtn: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50,
       backgroundColor: t.primary, paddingHorizontal: 28, borderRadius: 999,
     },
-    completeTxt: { fontFamily: SANS, fontSize: 16, fontWeight: '700', color: t.onPrimary },
+    completeTxt: { ...sans('700', SANS), fontSize: 16, color: t.onPrimary },
 
     confirmOverlay: { flex: 1, backgroundColor: 'rgba(16,24,39,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 },
     confirmBox: {
@@ -784,11 +786,11 @@ function makeStyles(t: HomeTokens, layout: Layout) {
       width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center',
       backgroundColor: t.infoBg, marginBottom: 16,
     },
-    confirmTitle: { fontFamily: SERIF, fontSize: 22, fontWeight: '600', color: t.heading, marginBottom: 10, textAlign: 'center' },
-    confirmBody: { fontFamily: SANS, fontSize: 14.5, color: t.muted, lineHeight: 21, textAlign: 'center', marginBottom: 22 },
+    confirmTitle: { ...serif('600', SERIF), fontSize: 22, color: t.heading, marginBottom: 10, textAlign: 'center' },
+    confirmBody: { ...sans(undefined, SANS), fontSize: 14.5, color: t.muted, lineHeight: 21, textAlign: 'center', marginBottom: 22 },
     confirmPrimary: { width: '100%', minHeight: 48, justifyContent: 'center', backgroundColor: t.primary, borderRadius: 999, alignItems: 'center', marginBottom: 10 },
-    confirmPrimaryTxt: { fontFamily: SANS, fontSize: 15, fontWeight: '700', color: t.onPrimary },
+    confirmPrimaryTxt: { ...sans('700', SANS), fontSize: 15, color: t.onPrimary },
     confirmSecondary: { width: '100%', minHeight: 48, justifyContent: 'center', alignItems: 'center', borderRadius: 999, borderWidth: 1.5, borderColor: t.heading },
-    confirmSecondaryTxt: { fontFamily: SANS, fontSize: 14, fontWeight: '600', color: t.heading },
+    confirmSecondaryTxt: { ...sans('600', SANS), fontSize: 14, color: t.heading },
   });
 }

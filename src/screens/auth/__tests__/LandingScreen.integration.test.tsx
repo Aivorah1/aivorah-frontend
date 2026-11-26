@@ -61,14 +61,14 @@ describe('Login', () => {
   test('opens the login modal from the landing page', async () => {
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
     expect(await screen.findByPlaceholderText('you@example.com')).toBeTruthy();
   });
 
   test('submitting with empty fields shows a validation error, never calls signIn', async () => {
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
     await screen.findByPlaceholderText('you@example.com');
 
     await user.press(screen.getByText('Sign In'));
@@ -81,7 +81,7 @@ describe('Login', () => {
     mockSignInWithEmail.mockResolvedValueOnce(undefined);
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
 
     await user.type(await screen.findByPlaceholderText('you@example.com'), 'a@a.com');
     await user.type(screen.getByPlaceholderText('••••••••'), 'secret1');
@@ -94,7 +94,7 @@ describe('Login', () => {
     mockSignInWithEmail.mockRejectedValueOnce(new Error('Invalid email or password.'));
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
 
     await user.type(await screen.findByPlaceholderText('you@example.com'), 'a@a.com');
     await user.type(screen.getByPlaceholderText('••••••••'), 'wrongpass');
@@ -107,7 +107,7 @@ describe('Login', () => {
     mockSignInWithGoogle.mockResolvedValueOnce(undefined);
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
 
     await user.press(await screen.findByText('Sign in with Google'));
 
@@ -118,7 +118,7 @@ describe('Login', () => {
     mockSignInWithGoogle.mockRejectedValueOnce(new Error('NEW_GOOGLE_USER:a@a.com'));
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
 
     await user.press(await screen.findByText('Sign in with Google'));
 
@@ -130,7 +130,7 @@ describe('Login', () => {
     mockSignInWithGoogle.mockRejectedValueOnce(new Error('Network error, please try again.'));
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
 
     await user.press(await screen.findByText('Sign in with Google'));
 
@@ -146,7 +146,7 @@ describe('Forgot password', () => {
   test('opens from the login modal', async () => {
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
     await user.press(await screen.findByText('Forgot password?'));
 
     expect(await screen.findByText('Reset your password')).toBeTruthy();
@@ -156,7 +156,7 @@ describe('Forgot password', () => {
     (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true });
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
     await user.press(await screen.findByText('Forgot password?'));
 
     await user.type(await screen.findByPlaceholderText('you@example.com'), 'a@a.com');
@@ -174,7 +174,7 @@ describe('Forgot password', () => {
     const alertSpy = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => {});
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
     await user.press(await screen.findByText('Forgot password?'));
 
     await user.type(await screen.findByPlaceholderText('you@example.com'), 'a@a.com');
@@ -191,14 +191,14 @@ describe('Signup', () => {
   test('opens the signup modal from the landing page', async () => {
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Join Early Access'));
+    await user.press(screen.getByTestId('welcome-get-started'));
     expect(await screen.findByPlaceholderText('Jane Smith')).toBeTruthy();
   });
 
   test('submitting with no name shows the name validation error, never calls signUp', async () => {
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Join Early Access'));
+    await user.press(screen.getByTestId('welcome-get-started'));
     await screen.findByPlaceholderText('Jane Smith');
 
     await user.press(screen.getByText('Create Free Account'));
@@ -210,7 +210,7 @@ describe('Signup', () => {
   test('malformed email shows the email format error', async () => {
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Join Early Access'));
+    await user.press(screen.getByTestId('welcome-get-started'));
 
     await user.type(await screen.findByPlaceholderText('Jane Smith'), 'A Student');
     await user.type(screen.getByPlaceholderText('you@example.com'), 'not-an-email');
@@ -224,7 +224,7 @@ describe('Face login', () => {
   test('no "Use face authentication" where the device cannot do it', async () => {
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
     await screen.findByPlaceholderText('you@example.com');
     expect(screen.queryByText('Use face authentication')).toBeNull();
   });
@@ -233,7 +233,7 @@ describe('Face login', () => {
     mockFaceAvailable.mockResolvedValue(true);
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
     await user.press(await screen.findByText('Use face authentication'));
     expect(mockSignInWithFace).toHaveBeenCalledTimes(1);
     expect(mockSignInWithEmail).not.toHaveBeenCalled();
@@ -244,7 +244,7 @@ describe('Face login', () => {
     mockSignInWithFace.mockRejectedValueOnce(new Error('Face login did not match an Aivorah account on this device.'));
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Login'));
+    await user.press(screen.getByTestId('welcome-signin'));
     await user.press(await screen.findByText('Use face authentication'));
     expect(await screen.findByText('Face login did not match an Aivorah account on this device.')).toBeTruthy();
   });
@@ -253,7 +253,7 @@ describe('Face login', () => {
     mockFaceAvailable.mockResolvedValue(true);
     const user = userEvent.setup();
     await render(<LandingScreen />);
-    await user.press(screen.getByText('Join Early Access'));
+    await user.press(screen.getByTestId('welcome-get-started'));
     const toggle = await screen.findByTestId('signup-add-face');
     expect(toggle.props.accessibilityState).toEqual({ checked: false });
     await user.press(toggle);

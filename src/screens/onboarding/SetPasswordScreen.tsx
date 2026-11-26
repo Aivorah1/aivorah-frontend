@@ -15,6 +15,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { spacing, radius } from '../../theme';
 import type { AppColors } from '../../theme';
 import AUTH_SERVER_URL from '../../config/authServerUrl';
+import { KeyArt } from '../auth/mobile/art';
+import { IS_NATIVE, P1, serif, sans } from '../auth/mobile/tokens';
 import PROFILE_SERVER_URL from '../../config/profileServerUrl';
 
 const TEAL = '#5F8A86';
@@ -140,7 +142,7 @@ export default function SetPasswordScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <LinearGradient
-        colors={isDark ? ['#0B0B0B', '#141414', '#1C1A12'] : ['#F5F1E6', '#FAF7F0', '#FFFFFF']}
+        colors={IS_NATIVE ? [P1.canvas, P1.canvas, P1.canvas] : isDark ? ['#0B0B0B', '#141414', '#1C1A12'] : ['#F5F1E6', '#FAF7F0', '#FFFFFF']}
         style={{ flex: 1 }}
       >
         {/* Top bar — back navigation (signs out to the login/landing screen) */}
@@ -154,11 +156,16 @@ export default function SetPasswordScreen() {
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           {/* Header */}
           <View style={styles.header}>
-            <View style={styles.iconWrap}>
-              <Feather name="lock" size={28} color={TEAL} />
-            </View>
-            <Text style={styles.title}>Set Your Password</Text>
-            <Text style={styles.subtitle}>
+            {IS_NATIVE ? (
+              // Phase 1 (Board 02): small key illustration instead of the icon badge.
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ marginBottom: 8 }}><KeyArt width={150} /></View>
+            ) : (
+              <View style={styles.iconWrap}>
+                <Feather name="lock" size={28} color={TEAL} />
+              </View>
+            )}
+            <Text style={[styles.title, IS_NATIVE ? { ...serif('600'), fontSize: 30, lineHeight: 36 } : null]}>Set Your Password</Text>
+            <Text style={[styles.subtitle, IS_NATIVE ? { ...sans('400'), fontSize: 16, lineHeight: 23 } : null]}>
               Welcome, {user?.name?.split(' ')[0] || 'there'}! Your account was created with a temporary password.{'\n'}
               Please set your own password to continue.
             </Text>

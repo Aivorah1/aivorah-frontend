@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Platform, StyleProp, View, ViewStyle } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
+import NotebookLoader from '../../screens/auth/mobile/NotebookLoader';
 
 /**
  * Aivorah loader — replaces the platform's indeterminate circular spinner.
@@ -89,9 +90,19 @@ export function LoadingDots({ color, dot = 7, style }: { color?: string; dot?: n
 export default function AivorahLoader({
   size = 'small', color, style, animating = true, hidesWhenStopped = true, testID, accessibilityLabel = 'Loading',
 }: Props) {
-  const { colors } = useTheme();
+  const { colors, portal } = useTheme();
   if (!animating && hidesWhenStopped) return null;
   const large = size === 'large' || (typeof size === 'number' && size >= 30);
+  // Phase 1 screens on Android / iOS use the notebook-rule loader (Board 04):
+  // compact inside busy buttons, wide on startup / link-checking screens.
+  if (portal === 'phase1' && Platform.OS !== 'web') {
+    return (
+      <View style={style}>
+        <NotebookLoader testID={testID} accessibilityLabel={accessibilityLabel} variant={large ? 'wide' : 'compact'}
+          color={!large && color ? color : undefined} track={!large && color ? color + '55' : undefined} />
+      </View>
+    );
+  }
   const a11y = {
     testID,
     accessible: true,

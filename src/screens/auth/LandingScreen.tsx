@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Platform, Alert, Modal, BackHandler, Pressable } from 'react-native';
+import { serif, sans } from './mobile/tokens';
 import ActivityIndicator from '../../components/common/AivorahLoader';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
@@ -14,6 +15,10 @@ import {
   PasswordEye, PrimaryButton, OutlineButton, OrDivider, Notice, TextLink, SelectChip, RoleTile, Checkbox,
   ShapeFrame, PencilArt, GlidingPlane, RulerArt, Sparks, FadeIn, Decorative, focusRing, SANS, SERIF,
 } from './authTheme';
+import MobileAuthLayout from './mobile/MobileAuthLayout';
+import WelcomeScreen from './mobile/WelcomeScreen';
+import { FaqsScreen, HelpScreen } from './mobile/InfoScreens';
+import { BooksStackArt, NotebookPencilArt, PadlockBookmarkArt, SubjectFoldersArt } from './mobile/art';
 
 // Cards switch to two columns when the page is wide enough (desktop / TV boards).
 const SplitContext = createContext(false);
@@ -57,7 +62,7 @@ function FooterLine({ text, link, onPress, tone = 'accent' }: { text: string; li
   const { t } = useHomeTheme();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 18 }}>
-      <Text style={{ fontFamily: SANS, fontSize: 15, color: t.text }}>{text}</Text>
+      <Text style={{ ...sans(undefined, SANS), fontSize: 15, color: t.text }}>{text}</Text>
       <TextLink label={link} onPress={onPress} tone={tone} />
     </View>
   );
@@ -138,7 +143,7 @@ function DobPicker({ label, value, onChange }: { label: string; value: string; o
           borderWidth: 1.5, borderColor: open ? t.focus : t.inputLine, backgroundColor: t.input, paddingHorizontal: 14,
         }}
       >
-        <Text style={{ fontFamily: SANS, fontSize: 16, color: parsed ? t.text : t.placeholder }}>{displayText}</Text>
+        <Text style={{ ...sans(undefined, SANS), fontSize: 16, color: parsed ? t.text : t.placeholder }}>{displayText}</Text>
         <Feather name="calendar" size={17} color={t.muted} />
       </Pressable>
 
@@ -150,7 +155,7 @@ function DobPicker({ label, value, onChange }: { label: string; value: string; o
               <TouchableOpacity accessibilityLabel="Previous month" onPress={() => shiftMonth(-1)} style={navBtn}><Feather name="chevron-left" size={16} color={t.heading} /></TouchableOpacity>
             </View>
             <TouchableOpacity onPress={() => setMode(mode === 'years' ? 'days' : 'years')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Text style={{ fontFamily: SANS, fontSize: 15, fontWeight: '600', color: t.heading }}>{MONTH_NAMES[view.m]} {view.y}</Text>
+              <Text style={{ ...sans('600', SANS), fontSize: 15, color: t.heading }}>{MONTH_NAMES[view.m]} {view.y}</Text>
               <Feather name="chevron-down" size={14} color={t.muted} />
             </TouchableOpacity>
             <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -173,7 +178,7 @@ function DobPicker({ label, value, onChange }: { label: string; value: string; o
           ) : (
             <>
               <View style={{ flexDirection: 'row' }}>
-                {WEEKDAYS.map(w => <Text key={w} style={{ flex: 1, textAlign: 'center', fontFamily: SANS, fontSize: 12, color: t.muted, paddingVertical: 4 }}>{w}</Text>)}
+                {WEEKDAYS.map(w => <Text key={w} style={{ flex: 1, textAlign: 'center', ...sans(undefined, SANS), fontSize: 12, color: t.muted, paddingVertical: 4 }}>{w}</Text>)}
               </View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
                 {cells.map((d, i) => {
@@ -484,6 +489,8 @@ function SignupForm({ onDone, onSwitchLogin, signUpEmail, signInGoogle, addParen
 
   const roleGroup = (
     <>
+      {/* Native: subject folders with a distinct treatment per selected role (Board 02). */}
+      {!IS_WEB && <Decorative style={{ alignItems: 'center', marginBottom: 6 }}><SubjectFoldersArt role={role as 'student' | 'teacher' | 'parent'} width={170} /></Decorative>}
       {/* Role FIRST — chosen before Google SSO (and used for email signup too) */}
       <FieldLabel>I&apos;m creating an account as</FieldLabel>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14, marginTop: 4 }}>
@@ -664,8 +671,22 @@ function AuthPageLayout({ copy, onBack, children, cardMax, splitMax, art, corner
   );
 }
 
+/** Android / iOS: Phase 1 layout — back + wordmark header, artwork, heading, form. */
+function NativeAuthLayout({ copy, art, wideArt, onBack, children }: { copy: Copy; art?: React.ReactNode; wideArt?: React.ReactNode; onBack: () => void; children: React.ReactNode }) {
+  return (
+    <MobileAuthLayout onBack={onBack} backLabel="Back to Welcome" art={art} wideArt={wideArt}>
+      <AuthHeading title={copy.title} subtitle={copy.subtitle} />
+      {children}
+    </MobileAuthLayout>
+  );
+}
+
 function SignInLayout({ children, onBack, copy = PAGE_COPY.signin, canSplit = false }: { children: React.ReactNode; onBack: () => void; copy?: Copy; canSplit?: boolean }) {
   const { isTV } = useAuthLayout();
+  if (!IS_WEB) {
+    const Art = copy === PAGE_COPY.forgot ? PadlockBookmarkArt : NotebookPencilArt;
+    return <NativeAuthLayout copy={copy} onBack={onBack} art={<Art width={145} />} wideArt={<Art width={340} />}>{children}</NativeAuthLayout>;
+  }
   const art = (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: 8 }}>
       <GlidingPlane width={isTV ? 150 : 120} />
@@ -681,6 +702,7 @@ function SignInLayout({ children, onBack, copy = PAGE_COPY.signin, canSplit = fa
 
 function SignUpLayout({ children, onBack }: { children: React.ReactNode; onBack: () => void }) {
   const { isTV } = useAuthLayout();
+  if (!IS_WEB) return <NativeAuthLayout copy={PAGE_COPY.signup} onBack={onBack} wideArt={<BooksStackArt width={340} />}>{children}</NativeAuthLayout>;
   const art = (
     <View style={{ marginTop: 10 }}>
       <RulerArt width={isTV ? 220 : 180} />
@@ -705,6 +727,9 @@ export default function LandingScreen() {
   );
 }
 
+/** Android / iOS only: pre-login FAQs and Help opened from the Welcome menu. */
+type NativeInfoPage = 'faqs' | 'help';
+
 function initialPage(): AuthPage {
   if (!IS_WEB || typeof window === 'undefined') return 'home';
   // ?signin=1 (used after email verification in another browser) opens Sign In.
@@ -715,17 +740,17 @@ function initialPage(): AuthPage {
 function LandingRoutes() {
   const { t } = useHomeTheme();
   const { signInWithEmail, signUpWithEmail, signInWithGoogle, demoLogin, addParentRoleToTeacher, addParentRoleToTeacherSSO, authError, clearAuthError, logout } = useAuth();
-  const [page, setPage] = useState<AuthPage>(initialPage);
+  const [page, setPage] = useState<AuthPage | NativeInfoPage>(initialPage);
   const faceAvailable = useFaceAvailable();
   const [teacherAddParentEmail, setTeacherAddParentEmail] = useState<string | null>(null);
   const [addingParentRole, setAddingParentRole] = useState(false);
 
   // Navigate between the homepage and the signed-out pages. On web each page
   // has its own URL, so browser Back/Forward and direct visits work.
-  function go(next: AuthPage, replace = false) {
+  function go(next: AuthPage | NativeInfoPage, replace = false) {
     if (page === 'signin' && next !== 'signin') clearAuthError();
     if (IS_WEB && typeof window !== 'undefined') {
-      const url = next === 'home' ? '/' : AUTH_PAGE_PATHS[next];
+      const url = next === 'home' || next === 'faqs' || next === 'help' ? '/' : AUTH_PAGE_PATHS[next];
       if (window.location.pathname + window.location.search !== url) {
         if (replace) window.history.replaceState(null, '', url);
         else window.history.pushState(null, '', url);
@@ -863,13 +888,19 @@ function LandingRoutes() {
       title: 'Aivorah',
       style: { border: 'none', width: '100%', height: '100%', position: 'absolute', top: 0, left: 0 },
     });
+  } else if (page === 'faqs') {
+    content = <FaqsScreen onBack={toHome} />;
+  } else if (page === 'help') {
+    content = <HelpScreen onBack={toHome} />;
   } else {
+    // Native Welcome (Board 01): Get started → registration, both Sign in → sign-in.
     content = (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
-        <Text style={{ fontFamily: SERIF, fontSize: 32, fontWeight: '600', color: t.heading, marginBottom: 12 }}>Aivorah</Text>
-        <PrimaryButton label="Login" onPress={() => go('signin')} style={{ alignSelf: 'stretch' }} />
-        <OutlineButton label="Join Early Access" onPress={() => go('signup')} style={{ alignSelf: 'stretch' }} />
-      </View>
+      <WelcomeScreen
+        onGetStarted={() => go('signup')}
+        onSignIn={() => go('signin')}
+        onFaqs={() => go('faqs')}
+        onHelp={() => go('help')}
+      />
     );
   }
 
@@ -886,11 +917,11 @@ function LandingRoutes() {
               <Feather name="users" size={26} color={t.heading} />
             </View>
             {/* Title */}
-            <Text style={{ fontFamily: SERIF, fontSize: 24, fontWeight: '600', color: t.heading, textAlign: 'center' }}>
+            <Text style={{ ...serif('600', SERIF), fontSize: 24, color: t.heading, textAlign: 'center' }}>
               Teacher Account Found
             </Text>
             {/* Body */}
-            <Text style={{ fontFamily: SANS, fontSize: 15, color: t.text, textAlign: 'center', lineHeight: 22 }}>
+            <Text style={{ ...sans(undefined, SANS), fontSize: 15, color: t.text, textAlign: 'center', lineHeight: 22 }}>
               This email is already registered as a{' '}
               <Text style={{ color: t.heading, fontWeight: '700' }}>Teacher</Text>.
               {'\n\n'}
@@ -918,7 +949,7 @@ function LandingRoutes() {
             />
             {/* No button */}
             <Pressable accessibilityRole="button" style={(st: any) => [{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8 }, focusRing(t, st.focused)]} onPress={() => { setTeacherAddParentEmail(null); logout(); }}>
-              <Text style={{ fontFamily: SANS, color: t.text, fontSize: 14, fontWeight: '600', textDecorationLine: 'underline' }}>No, sign out</Text>
+              <Text style={{ ...sans('600', SANS), color: t.text, fontSize: 14, textDecorationLine: 'underline' }}>No, sign out</Text>
             </Pressable>
           </View>
         </View>

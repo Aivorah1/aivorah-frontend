@@ -17,7 +17,7 @@ interface ThemeContextType {
   colors: AppColors;
   isDark: boolean;
   /** Set only inside the Student Portal (StudentThemeProvider). */
-  portal?: 'student' | 'teacher' | 'parent' | 'schoolAdmin' | 'companyAdmin';
+  portal?: 'student' | 'teacher' | 'parent' | 'schoolAdmin' | 'companyAdmin' | 'phase1';
 }
 
 const ThemeContext = createContext<ThemeContextType>({
@@ -226,6 +226,32 @@ function PortalThemeProvider({ portal, children }: { portal: 'student' | 'teache
   const value = useMemo(
     () => ({ ...parent, colors, portal }),
     [parent, colors, portal],
+  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+// ── Phase 1 (signed-out, verification, onboarding) on Android / iOS ─────────
+// The approved mobile opening/auth/onboarding design is Light only, even when
+// the device or the saved app theme is Dark. Children that read useTheme()
+// (onboarding forms, loaders) get the Phase 1 cream / navy palette here; the
+// saved theme is untouched and applies again in the signed-in portal.
+export const phase1Colors: AppColors = {
+  ...lightColors,
+  bgDark: '#F7F3E9', cardDark: '#FFFCF6', cardHover: '#F1E8D8', sidebarDark: '#F7F3E9',
+  borderColor: '#D8CFC0',
+  textMain: '#192129', textHeading: '#192129', textMuted: '#505963', textDim: '#505963',
+  primary: '#184D7A', primaryHover: '#123D62', primaryGlow: 'rgba(24,77,122,0.10)',
+  accentBlue: '#184D7A', accentGreen: '#286145', accentYellow: '#B84312', accentYellowGlow: 'rgba(184,67,18,0.10)',
+  accentRed: '#A52C2C', accentCyan: '#184D7A', accentOrange: '#B84312', accent: '#B84312',
+  onPrimary: '#FFFFFF', surfaceSubtle: '#F1E8D8', navActiveBg: 'rgba(24,77,122,0.08)', navActiveText: '#184D7A',
+  tintLilac: '#F1E8D8', tintMint: '#EEF0E2', tintBlue: '#E7EEF3', tintPeach: '#F8E6D2',
+} as AppColors;
+
+export function Phase1ThemeProvider({ children }: { children: ReactNode }) {
+  const parent = useContext(ThemeContext);
+  const value = useMemo(
+    () => ({ ...parent, colors: phase1Colors, isDark: false, portal: 'phase1' as const }),
+    [parent],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

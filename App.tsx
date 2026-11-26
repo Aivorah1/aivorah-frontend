@@ -222,6 +222,9 @@ import OnboardingStudentBoxes from './src/screens/onboarding/OnboardingStudentBo
 import OnboardingTeacherBoxes from './src/screens/onboarding/OnboardingTeacherBoxes';
 import OnboardingParentBoxes from './src/screens/parent/onboarding/OnboardingParentBoxes';
 import SetPasswordScreen from './src/screens/onboarding/SetPasswordScreen';
+import LaunchScreen from './src/screens/auth/mobile/LaunchScreen';
+import Phase1Surface from './src/screens/auth/mobile/Phase1Surface';
+import { MOBILE_FONTS } from './src/theme/mobileFonts';
 import { AuthProvider, useAuth, getPendingReturnRole } from './src/context/AuthContext';
 import { StudentDataProvider } from './src/context/StudentDataContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
@@ -735,6 +738,10 @@ export function isPathAllowedForRole(path: string, role?: string): boolean {
 
 function RootNavigator() {
   const { isAuthenticated, loading, user, logout } = useAuth();
+  // Android / iOS cold launch: the AIVORAH letter reveal plays while the
+  // existing session restore runs; routing continues once both are done.
+  const [launchDone, setLaunchDone] = useState(Platform.OS === 'web');
+  const finishLaunch = useCallback(() => setLaunchDone(true), []);
   const { colors: c } = useTheme();
   const [verifyDone, setVerifyDone] = useState(false);
 
@@ -918,11 +925,17 @@ function RootNavigator() {
     return <OnboardingParentBoxes />;
   }
 
+  if (!launchDone) {
+    return <Phase1Surface><LaunchScreen resolved={!loading} onDone={finishLaunch} /></Phase1Surface>;
+  }
+
   if (loading) {
     return (
-      <View style={[styles.loadingScreen, { backgroundColor: c.bgDark }]}>
-        <ActivityIndicator size="large" color={c.primary} />
-      </View>
+      <Phase1Surface>
+        <View style={[styles.loadingScreen, { backgroundColor: Platform.OS === 'web' ? c.bgDark : '#F7F3E9' }]}>
+          <ActivityIndicator size="large" color={c.primary} />
+        </View>
+      </Phase1Surface>
     );
   }
 
@@ -933,7 +946,7 @@ function RootNavigator() {
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location.pathname !== '/' && !isAuthPagePath(window.location.pathname)) {
       window.history.replaceState(null, '', '/');
     }
-    return <LandingScreen />;
+    return <Phase1Surface><LandingScreen /></Phase1Surface>;
   }
 
   // Stale half-registered session: show the landing page immediately while the
@@ -942,7 +955,7 @@ function RootNavigator() {
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location.pathname !== '/') {
       window.history.replaceState(null, '', '/');
     }
-    return <LandingScreen />;
+    return <Phase1Surface><LandingScreen /></Phase1Surface>;
   }
 
   // Show email verification screen for real (non-demo) accounts
@@ -967,7 +980,7 @@ function RootNavigator() {
 
   if (needsEmailVerification) {
     console.log('[Auth] Verification required, showing VerifyEmailScreen');
-    return <VerifyEmailScreen />;
+    return <Phase1Surface><VerifyEmailScreen /></Phase1Surface>;
   }
 
   // Aivorah Admin -- a real, separate persona gated by email (ADMIN_EMAILS),
@@ -987,12 +1000,12 @@ function RootNavigator() {
   const isAdminRole = user?.role === 'school_admin' || user?.role === 'super_admin';
   if (!isDemoOrTest && !isAdminRole && user?.onboardingComplete !== true) {
     console.log('[Auth] Onboarding incomplete, showing OnboardingScreen');
-    return <OnboardingScreen />;
+    return <Phase1Surface><OnboardingScreen /></Phase1Surface>;
   }
 
   // First-time password setup — auto-generated student accounts must set their own password
   if (user?.mustChangePassword) {
-    return <SetPasswordScreen />;
+    return <Phase1Surface><SetPasswordScreen /></Phase1Surface>;
   }
 
   console.log(`[Auth] Routing to ${user?.role} navigator`);
@@ -1062,10 +1075,14 @@ function ThemedRoot() {
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
     ...Feather.font,
+    ...MOBILE_FONTS, // Fraunces + DM Sans on Android / iOS (empty on web)
   });
 
   // Proceed even if fonts fail — don't block the whole app on a font decode error
   if (!fontsLoaded && !fontError) {
+    // Native: plain warm-paper canvas (matches the splash) until the launch
+    // animation can render with its fonts.
+    if (Platform.OS !== 'web') return <View style={[styles.loadingScreen, { backgroundColor: '#F7F3E9' }]} />;
     return (
       <View style={[styles.loadingScreen, { backgroundColor: colors.bgDark }]}>
         <ActivityIndicator size="large" color={colors.primary} />

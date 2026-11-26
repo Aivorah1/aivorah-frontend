@@ -11,6 +11,9 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth, getPendingReturnRole } from '../../../context/AuthContext';
+import { Decorative } from '../../auth/authTheme';
+import { HomeDeskArt } from '../../auth/mobile/art';
+import { IS_NATIVE, serif, sans } from '../../auth/mobile/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { computeParentCompletion } from './utils/parentCompletion';
 import { PhoneOtpModal } from '../../onboarding/phoneOtpVerification';
@@ -128,6 +131,7 @@ export default function OnboardingParentBoxes() {
           </View>
           <Text style={styles.greetMain}>Welcome — let&apos;s set up your family profile</Text>
           <Text style={styles.greetSub}>Fill in each section so we can connect you with your child&apos;s learning journey.</Text>
+          {IS_NATIVE && <Decorative style={{ marginTop: 10 }}><HomeDeskArt width={120} /></Decorative>}
         </View>
 
         {/* ── Row 1: Personal Info / Your Child(ren) ── */}
@@ -317,8 +321,8 @@ function useStyles(colors: any) {
     completionPct: { fontSize: 11, fontWeight: '800', color: TEAL },
 
     greetWrap: { marginBottom: 24 },
-    greetMain: { fontSize: 24, fontWeight: '800', color: colors.textMain },
-    greetSub: { fontSize: 14, color: colors.textMuted, marginTop: 4 },
+    greetMain: IS_NATIVE ? { ...serif('600'), fontSize: 28, lineHeight: 34, color: colors.textMain } : { fontSize: 24, fontWeight: '800', color: colors.textMain },
+    greetSub: IS_NATIVE ? { ...sans('400'), fontSize: 16, lineHeight: 23, color: colors.textMuted, marginTop: 4 } : { fontSize: 14, color: colors.textMuted, marginTop: 4 },
 
     rowWrap: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap', marginBottom: 16 },
     rowWrapStretch: { alignItems: 'stretch' },
@@ -334,7 +338,7 @@ function useStyles(colors: any) {
       width: 38, height: 38, borderRadius: 10, backgroundColor: TEAL + '18',
       alignItems: 'center', justifyContent: 'center',
     },
-    cardTitle: { fontSize: 16, fontWeight: '800', color: colors.textMain },
+    cardTitle: IS_NATIVE ? { ...serif('600'), fontSize: 20, color: colors.textMain } : { fontSize: 16, fontWeight: '800', color: colors.textMain },
     cardSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
     cardCheck: {
       width: 18, height: 18, borderRadius: 9, backgroundColor: TEAL,

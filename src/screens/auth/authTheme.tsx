@@ -14,6 +14,7 @@ import {
   AccessibilityInfo, Animated, Appearance, Easing, Platform, Pressable, ScrollView, StyleProp, Text, TextInput,
   TextInputProps, View, ViewStyle, useWindowDimensions,
 } from 'react-native';
+import { serif, sans } from './mobile/tokens';
 import ActivityIndicator from '../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import Svg, { Path, Rect, G } from 'react-native-svg';
@@ -102,7 +103,12 @@ export function HomeThemeProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
   }, []);
-  const value = useMemo(() => ({ mode, t: HOME_TOKENS[mode], toggle }), [mode, toggle]);
+  // Android / iOS: the signed-out, verification and onboarding screens are
+  // Light only (approved mobile Phase 1); web keeps its light/dark switch.
+  const value = useMemo(
+    () => (IS_WEB ? { mode, t: HOME_TOKENS[mode], toggle } : { mode: 'light' as HomeMode, t: HOME_TOKENS.light, toggle: () => {} }),
+    [mode, toggle],
+  );
   return <HomeThemeContext.Provider value={value}>{children}</HomeThemeContext.Provider>;
 }
 
@@ -161,7 +167,7 @@ export function BrandMark({ size = 28 }: { size?: number }) {
   const { t } = useHomeTheme();
   return (
     <Text accessibilityRole="header" accessibilityLabel="Aivorah"
-      style={{ fontFamily: SERIF, fontSize: size, fontWeight: '600', color: t.heading, letterSpacing: -0.4, ...colorTransition() }}>
+      style={{ ...serif('600', SERIF), fontSize: size, color: t.heading, letterSpacing: -0.4, ...colorTransition() }}>
       Aivorah
     </Text>
   );
@@ -171,6 +177,8 @@ export function BrandMark({ size = 28 }: { size?: number }) {
 export function ThemeSwitch() {
   const { mode, t, toggle } = useHomeTheme();
   const { isTV } = useAuthLayout();
+  // Android / iOS Phase 1 screens are Light only, so there is no switch there.
+  if (!IS_WEB) return null;
   const dark = mode === 'dark';
   const w = isTV ? 100 : 84, h = isTV ? 50 : 42;
   return (
@@ -242,7 +250,7 @@ export function AuthShell({
                   }, focusRing(t, s.focused)]}
                 >
                   <Feather name={backIcon as any} size={isTablet ? 17 : 16} color={t.heading} />
-                  {isTablet && <Text style={{ fontFamily: SANS, fontSize: isTV ? 18 : 15, fontWeight: '600', color: t.heading }}>{backLabel}</Text>}
+                  {isTablet && <Text style={{ ...sans('600', SANS), fontSize: isTV ? 18 : 15, color: t.heading }}>{backLabel}</Text>}
                 </Pressable>
               )}
               <ThemeSwitch />
@@ -314,8 +322,8 @@ export function AuthHeading({ title, subtitle, align = 'center', size }: {
   const fs = size ?? headingSize;
   return (
     <View style={{ alignItems: align === 'center' ? 'center' : 'flex-start', marginBottom: 18 }}>
-      <Text accessibilityRole="header" style={{ fontFamily: SERIF, fontSize: fs, lineHeight: fs * 1.08, fontWeight: '600', color: t.heading, letterSpacing: -0.6, textAlign: align }}>{title}</Text>
-      {!!subtitle && <Text style={{ fontFamily: SANS, fontSize: fs >= 44 ? 18 : 16, lineHeight: fs >= 44 ? 26 : 23, color: t.text, marginTop: 8, textAlign: align, maxWidth: 420 }}>{subtitle}</Text>}
+      <Text accessibilityRole="header" style={{ ...serif('600', SERIF), fontSize: fs, lineHeight: fs * 1.08, color: t.heading, letterSpacing: -0.6, textAlign: align }}>{title}</Text>
+      {!!subtitle && <Text style={{ ...sans(undefined, SANS), fontSize: fs >= 44 ? 18 : 16, lineHeight: fs >= 44 ? 26 : 23, color: t.text, marginTop: 8, textAlign: align, maxWidth: 420 }}>{subtitle}</Text>}
     </View>
   );
 }
@@ -325,7 +333,7 @@ export function FieldLabel({ children, right }: { children: React.ReactNode; rig
   const { isTV } = useAuthLayout();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-      <Text style={{ fontFamily: SANS, fontSize: isTV ? 17 : 14.5, fontWeight: '600', color: t.heading }}>{children}</Text>
+      <Text style={{ ...sans('600', SANS), fontSize: isTV ? 17 : 14.5, color: t.heading }}>{children}</Text>
       {right}
     </View>
   );
@@ -346,18 +354,29 @@ export function AuthField({ label, labelRight, invalid, rightEl, style, ...input
         backgroundColor: t.input, borderColor: invalid ? t.danger : focused ? t.focus : t.inputLine, ...colorTransition(),
         ...(IS_WEB && focused ? { boxShadow: `0 0 0 3px ${t.focus}33` } as any : null),
       }}>
+        {!!fieldIcon(input) && <Feather name={fieldIcon(input) as any} size={18} color={t.muted} style={{ marginRight: 10 }} />}
         <TextInput
           {...input}
           accessibilityLabel={label}
           placeholderTextColor={t.placeholder}
           onFocus={(e) => { setFocused(true); input.onFocus?.(e); }}
           onBlur={(e) => { setFocused(false); input.onBlur?.(e); }}
-          style={[{ flex: 1, minWidth: 0, fontFamily: SANS, fontSize: isTV ? 18 : 16, color: t.text, paddingVertical: 11 }, IS_WEB ? ({ outlineStyle: 'none' } as any) : null]}
+          style={[{ flex: 1, minWidth: 0, ...sans(undefined, SANS), fontSize: isTV ? 18 : 16, color: t.text, paddingVertical: 11 }, IS_WEB ? ({ outlineStyle: 'none' } as any) : null]}
         />
         {rightEl}
       </View>
     </View>
   );
+}
+
+/** Native: one rounded-outline icon family before email / password / name fields (Board 02). */
+function fieldIcon(input: TextInputProps): string | null {
+  if (IS_WEB) return null;
+  const k = input.textContentType;
+  if (k === 'emailAddress' || input.keyboardType === 'email-address') return 'mail';
+  if (k === 'password' || k === 'newPassword' || input.secureTextEntry !== undefined) return 'lock';
+  if (k === 'name') return 'user';
+  return null;
 }
 
 export function PasswordEye({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
@@ -395,7 +414,7 @@ export function PrimaryButton({ label, onPress, loading, disabled, icon, style, 
     >
       {loading ? <ActivityIndicator color={t.onPrimary} size="small" /> : (
         <>
-          <Text style={{ fontFamily: SANS, fontSize: isTV ? 19 : 16.5, fontWeight: '700', color: t.onPrimary }}>{label}</Text>
+          <Text style={{ ...sans('700', SANS), fontSize: isTV ? 19 : 16.5, color: t.onPrimary }}>{label}</Text>
           {icon && <Feather name={icon as any} size={17} color={t.onPrimary} />}
         </>
       )}
@@ -424,7 +443,7 @@ export function OutlineButton({ label, onPress, loading, disabled, icon, leading
       }, focusRing(t, s.focused), style]}
     >
       {loading ? <ActivityIndicator color={t.heading} size="small" /> : (leading ?? (icon ? <Feather name={icon as any} size={17} color={t.heading} /> : null))}
-      <Text style={{ fontFamily: SANS, fontSize: isTV ? 19 : 16, fontWeight: '700', color: t.heading }}>{label}</Text>
+      <Text style={{ ...sans('700', SANS), fontSize: isTV ? 19 : 16, color: t.heading }}>{label}</Text>
     </Pressable>
   );
 }
@@ -434,7 +453,7 @@ export function OrDivider({ label = 'or continue with email' }: { label?: string
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginVertical: 14 }}>
       <View style={{ flex: 1, height: 1, backgroundColor: t.line }} />
-      <Text style={{ fontFamily: SANS, fontSize: 14, color: t.muted }}>{label}</Text>
+      <Text style={{ ...sans(undefined, SANS), fontSize: 14, color: t.muted }}>{label}</Text>
       <View style={{ flex: 1, height: 1, backgroundColor: t.line }} />
     </View>
   );
@@ -463,7 +482,7 @@ export function Notice({ kind, children, style }: { kind: 'error' | 'success' | 
       <Feather name={map.icon as any} size={16} color={map.fg} style={{ marginTop: 2 }} />
       <View style={{ flex: 1 }}>
         {typeof children === 'string'
-          ? <Text style={{ fontFamily: SANS, fontSize: 13.5, lineHeight: 19, color: kind === 'info' ? t.text : map.fg }}>{children}</Text>
+          ? <Text style={{ ...sans(undefined, SANS), fontSize: 13.5, lineHeight: 19, color: kind === 'info' ? t.text : map.fg }}>{children}</Text>
           : children}
       </View>
     </Animated.View>
@@ -474,7 +493,7 @@ export function TextLink({ label, onPress }: { label: string; onPress: () => voi
   const { t } = useHomeTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="link" hitSlop={6} style={(s: any) => [{ borderRadius: 4 }, focusRing(t, s.focused)]}>
-      <Text style={{ fontFamily: SANS, fontSize: 15, fontWeight: '700', color: t.link, textDecorationLine: 'underline' }}>{label}</Text>
+      <Text style={{ ...sans('700', SANS), fontSize: 15, color: t.link, textDecorationLine: 'underline' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -494,7 +513,7 @@ export function SelectChip({ label, selected, onPress }: { label: string; select
       }, focusRing(t, s.focused)]}
     >
       {selected && <Feather name="check" size={14} color={t.onPrimary} />}
-      <Text style={{ fontFamily: SANS, fontSize: 14.5, fontWeight: '600', color: selected ? t.onPrimary : t.text }}>{label}</Text>
+      <Text style={{ ...sans('600', SANS), fontSize: 14.5, color: selected ? t.onPrimary : t.text }}>{label}</Text>
     </Pressable>
   );
 }
@@ -518,7 +537,7 @@ export function RoleTile({ label, selected, onPress, icon }: { label: string; se
       }, focusRing(t, s.focused)]}
     >
       {icon?.(fg)}
-      <Text style={{ fontFamily: SANS, fontSize: 15, fontWeight: '700', color: fg }}>{label}</Text>
+      <Text style={{ ...sans('700', SANS), fontSize: 15, color: fg }}>{label}</Text>
       {selected && (
         <View testID="role-tile-check" style={{
           position: 'absolute', top: -7, right: -7, width: 22, height: 22, borderRadius: 11, backgroundColor: t.success,
@@ -548,8 +567,8 @@ export function Checkbox({ label, help, checked, onToggle, testID }: { label: st
         {checked && <Feather name="check" size={13} color={t.onPrimary} />}
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: SANS, fontSize: 15, fontWeight: '600', color: t.heading }}>{label}</Text>
-        {!!help && <Text style={{ fontFamily: SANS, fontSize: 13, lineHeight: 19, color: t.muted, marginTop: 2 }}>{help}</Text>}
+        <Text style={{ ...sans('600', SANS), fontSize: 15, color: t.heading }}>{label}</Text>
+        {!!help && <Text style={{ ...sans(undefined, SANS), fontSize: 13, lineHeight: 19, color: t.muted, marginTop: 2 }}>{help}</Text>}
       </View>
     </Pressable>
   );
