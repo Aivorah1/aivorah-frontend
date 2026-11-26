@@ -5,6 +5,8 @@ import { useResponsive } from '../../hooks/useResponsive';
 import Sidebar from './Sidebar';
 import StudentTabBar from '../../screens/student/mobile/StudentTabBar';
 import TeacherTabBar from '../../screens/teacher/mobile/TeacherTabBar';
+import ParentTabBar from '../../screens/parent/mobile/ParentTabBar';
+import SchoolAdminTabBar from '../../screens/school-admin/mobile/SchoolAdminTabBar';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import TeacherAIPanel from './TeacherAIPanel';
@@ -287,13 +289,16 @@ export default function ScreenLayout({ children, hideAIPanel }: ScreenLayoutProp
     </View>
   ) : null;
 
-  // Android / iOS Student and Teacher apps: one shell on phones and tablets — the shared
+  // Android / iOS Student, Teacher, Parent and School Admin apps: one shell on phones and tablets — the shared
   // header (rendered by each screen) and the five-tab bottom bar.
-  if (Platform.OS !== 'web' && (isStudent || user?.role === 'teacher')) {
+  const nativeShellRole = Platform.OS !== 'web' ? user?.role : undefined;
+  if (nativeShellRole === 'student' || nativeShellRole === 'teacher' || nativeShellRole === 'parent' || nativeShellRole === 'school_admin') {
     return (
       <View style={styles.mobileContainer}>
         <View style={{ flex: 1 }}>{content}</View>
-        {isStudent ? <StudentTabBar /> : <TeacherTabBar />}
+        {nativeShellRole === 'student' ? <StudentTabBar />
+          : nativeShellRole === 'teacher' ? <TeacherTabBar />
+          : nativeShellRole === 'parent' ? <ParentTabBar /> : <SchoolAdminTabBar />}
         {fullscreenLock}
       </View>
     );

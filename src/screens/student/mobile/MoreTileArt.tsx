@@ -130,6 +130,61 @@ const MOTIFS: Record<string, { colors: [string, string]; draw: (c: P) => React.R
     <G transform="rotate(-8 18 20)"><Rect x={10} y={9} width={14} height={18} rx={1.5} fill={W} /><Circle cx={17} cy={15} r={3} fill="#E0573A" /></G>
     <G transform="rotate(7 30 18)"><Rect x={23} y={8} width={14} height={18} rx={1.5} fill={W} /><Path d="M25 22 L29 16 L32 20 L35 17" stroke={b} strokeWidth={1.6} fill="none" /></G>
     <Path d="M5 22 H43 V40 H5Z" fill={h} /></G>) },
+  // ── Parent shortcuts ────────────────────────────────────────────────────
+  // Open book and bookmark
+  ParentLearning: { colors: ['#245C99', '#86C9FA'], draw: ({ b, h }) => (<G>
+    <Path d="M5 12 Q14 8 24 12 L24 40 Q14 36 5 40Z" fill={h} /><Path d="M24 12 Q34 8 43 12 L43 40 Q34 36 24 40Z" fill={b} />
+    <Path d="M9 19 H20 M9 24 H20 M28 19 H39 M28 24 H36" stroke={W} strokeWidth={1.8} strokeLinecap="round" />
+    <Path d="M33 8 V22 L36 19 L39 22 V8Z" fill="#E0573A" /></G>) },
+  // Checklist and sprout
+  DailyTasks: { colors: ['#3B783C', '#B5E58A'], draw: ({ b, h }) => (<G>
+    <Rect x={6} y={6} width={26} height={34} rx={3} fill={W} stroke={b} strokeWidth={2} />
+    {[14, 22, 30].map((y) => (<G key={y}><Path d={`M10 ${y} l2 2 l3.5 -4`} stroke={b} strokeWidth={2} fill="none" strokeLinecap="round" /><Path d={`M18 ${y} H28`} stroke={h} strokeWidth={2} strokeLinecap="round" /></G>))}
+    <Path d="M32 42 H44 L42 36 H34Z" fill="#C8834E" /><Path d="M38 36 V28" stroke={b} strokeWidth={2} />
+    <Path d="M38 30 C36 24 32 23 29 24 C30 28 34 30 38 30Z M38 29 C40 23 44 22 46 23 C45 27 42 29 38 29Z" fill={h} /></G>) },
+  // Report, chart and sparkle
+  AIProgressReport: { colors: ['#21659D', '#9CCBFF'], draw: ({ b, h }) => (<G>
+    <Rect x={6} y={8} width={28} height={34} rx={3} fill={W} stroke={b} strokeWidth={2} />
+    <Path d="M11 15 H29" stroke={b} strokeWidth={2.2} strokeLinecap="round" />
+    <Rect x={11} y={28} width={4.5} height={9} rx={1} fill={h} /><Rect x={18} y={23} width={4.5} height={14} rx={1} fill={b} /><Rect x={25} y={20} width={4.5} height={17} rx={1} fill={h} />
+    <Path d="M39 4 L41 10 L47 12 L41 14 L39 20 L37 14 L31 12 L37 10Z" fill="#F6C931" /></G>) },
+  // Indigo shield with sliders
+  ParentalControls: { colors: ['#42579B', '#A9BDF7'], draw: ({ b, h }) => (<G>
+    <Path d="M24 4 L41 10 V22 C41 33 33 40 24 44 C15 40 7 33 7 22 V10Z" fill={b} />
+    {[16, 24, 32].map((y, i) => (<G key={y}><Path d={`M14 ${y} H34`} stroke={h} strokeWidth={2.2} strokeLinecap="round" /><Circle cx={[20, 29, 23][i]} cy={y} r={3} fill={W} /></G>))}</G>) },
+  // Wallet with receipt
+  PlansBilling: { colors: ['#9B601B', '#FFD980'], draw: ({ b, h }) => (<G>
+    <Path d="M14 4 H32 V22 L29 20 L26 22 L23 20 L20 22 L17 20 L14 22Z" fill={W} stroke={b} strokeWidth={1.5} />
+    <Path d="M18 9 H28 M18 14 H25" stroke={h} strokeWidth={2} strokeLinecap="round" />
+    <Rect x={5} y={17} width={38} height={25} rx={5} fill={b} /><Rect x={29} y={25} width={14} height={10} rx={3} fill={h} /><Circle cx={34} cy={30} r={2} fill={b} /></G>) },
+  // ── School Administrator shortcuts ──────────────────────────────────────
+  // Stacked school books with tabs
+  GradesSections: { colors: ['#245C99', '#86C9FA'], draw: ({ b, h }) => (<G>
+    <Rect x={6} y={30} width={34} height={9} rx={2} fill={b} /><Rect x={9} y={20} width={32} height={9} rx={2} fill={h} /><Rect x={7} y={10} width={30} height={9} rx={2} fill={b} />
+    <Rect x={38} y={11} width={5} height={5} rx={1} fill="#F6C931" /><Rect x={41} y={22} width={5} height={5} rx={1} fill="#E0573A" /><Rect x={40} y={32} width={5} height={5} rx={1} fill="#7BC47F" />
+    <Path d="M11 14.5 H30 M13 24.5 H33 M10 34.5 H32" stroke={W} strokeWidth={1.6} strokeLinecap="round" /></G>) },
+  // Educator and classroom board
+  Teachers: { colors: ['#42579B', '#A9BDF7'], draw: ({ b, h }) => (<G>
+    <Rect x={16} y={6} width={28} height={20} rx={2} fill={b} /><Path d="M21 13 H33 M21 18 H38" stroke={h} strokeWidth={2} strokeLinecap="round" />
+    <Circle cx={12} cy={20} r={6} fill={h} /><Path d="M2 42 C3 31 21 31 22 42Z" fill={b} /><Path d="M18 31 L26 24" stroke="#C8834E" strokeWidth={2} strokeLinecap="round" /></G>) },
+  // Parent and guardian figures
+  Parents: { colors: ['#A95620', '#FFC277'], draw: ({ b, h }) => (<G>
+    <Circle cx={16} cy={13} r={6.5} fill={b} /><Path d="M4 42 C5 27 27 27 28 42Z" fill={b} />
+    <Circle cx={33} cy={17} r={5.5} fill={h} /><Path d="M22 42 C23 30 43 30 44 42Z" fill={h} />
+    <Path d="M24 26 C24 23 28 23 28 26 C28 23 32 23 32 26 C32 29 28 31 28 31 C28 31 24 29 24 26Z" fill="#E0573A" /></G>) },
+  // Two overlapping chat bubbles
+  Messages: { colors: ['#226B9F', '#9AD7F4'], draw: ({ b, h }) => (<G>
+    <Path d="M4 8 H30 V28 H14 L7 34 V28 H4Z" fill={b} /><Path d="M9 15 H25 M9 21 H20" stroke={W} strokeWidth={2} strokeLinecap="round" />
+    <Path d="M18 22 H44 V38 H41 V44 L34 38 H18Z" fill={h} /><Circle cx={26} cy={30} r={2} fill={b} /><Circle cx={31} cy={30} r={2} fill={b} /><Circle cx={36} cy={30} r={2} fill={b} /></G>) },
+  // Import tray with history marker
+  ImportHistory: { colors: ['#28704E', '#A1DFB2'], draw: ({ b, h }) => (<G>
+    <Path d="M4 28 H14 L17 33 H31 L34 28 H44 V42 H4Z" fill={b} /><Path d="M24 6 V24 M18 18 L24 24 L30 18" stroke={b} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <Circle cx={38} cy={12} r={8} fill={h} /><Path d="M38 8 V12 L41 14" stroke={b} strokeWidth={2} fill="none" strokeLinecap="round" /></G>) },
+  // Gear with school-building motif
+  WorkspaceSettings: { colors: ['#2A5D9C', '#9CCBFF'], draw: ({ b, h }) => (<G>
+    {[0, 45, 90, 135].map((a) => <Rect key={a} x={21} y={3} width={6} height={42} rx={2} fill={b} transform={`rotate(${a} 24 24)`} />)}
+    <Circle cx={24} cy={24} r={15} fill={b} /><Circle cx={24} cy={24} r={11} fill={h} />
+    <Path d="M16 24 L24 18 L32 24Z" fill={b} /><Rect x={18} y={24} width={12} height={8} fill={W} /><Rect x={22.5} y={27} width={3} height={5} fill={b} /></G>) },
 };
 
 export const MORE_TILE_ART_IDS = Object.keys(MOTIFS);

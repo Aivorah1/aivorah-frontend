@@ -84,6 +84,8 @@ export type ParentDrawerParamList = {
   Timetable: undefined;
   Resources: undefined;
   Channels: undefined;
+  /** Android / iOS Parent More tab. */
+  ParentMore: undefined;
 };
 
 export type TeacherDrawerParamList = {

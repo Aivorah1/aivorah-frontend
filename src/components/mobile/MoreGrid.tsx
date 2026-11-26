@@ -13,14 +13,20 @@ export type MoreSection = { title: string; tiles: MoreTile[] };
  * label below the art (the label is the accessible name), 3 columns on phones,
  * 2 when narrow or with large text, up to 5 on wide tablets.
  */
-export default function MoreGrid({ sections, testID, maxCols = 5 }: { sections: MoreSection[]; testID?: string; maxCols?: number }) {
+export default function MoreGrid({ sections, testID, maxCols = 5, phoneCols = 3 }: {
+  sections: MoreSection[]; testID?: string;
+  /** Most columns on wide tablets. */ maxCols?: number;
+  /** Columns on an ordinary phone (Parent and School Admin use 2). */ phoneCols?: number;
+}) {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const fontScale = PixelRatio.getFontScale();
   const gutter = width >= 600 ? 28 : 16;
   const usable = width - gutter * 2;
-  const auto = usable >= 860 ? 5 : usable >= 640 ? 4 : usable < 300 || fontScale > 1.3 ? 2 : 3;
+  // Very narrow or very large text drops to one column when the phone layout is already two.
+  const small = usable < 300 || fontScale > 1.3;
+  const auto = usable >= 860 ? 5 : usable >= 640 ? 4 : small ? Math.max(1, phoneCols - 1) : phoneCols;
   const cols = Math.min(auto, maxCols);
   const gap = 12;
   const tileW = Math.floor((usable - gap * (cols - 1)) / cols);

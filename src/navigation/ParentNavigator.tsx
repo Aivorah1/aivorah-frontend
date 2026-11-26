@@ -1,5 +1,7 @@
 import React from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
+// Android / iOS: the More tab of the bottom bar.
+import ParentMoreScreen from '../screens/parent/mobile/ParentMoreScreen';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { ParentDrawerParamList } from './types';
 import { useTheme, ParentThemeProvider } from '../context/ThemeContext';
@@ -65,7 +67,8 @@ function ParentPortalNavigator() {
           ? { width: 0, opacity: 0, pointerEvents: 'none' as const }
           : { width: 260, backgroundColor: colors.sidebarDark },
         overlayColor: 'rgba(0,0,0,0.5)',
-        swipeEnabled: !isLargeScreen,
+        // Android / iOS use the bottom tab bar instead of the side drawer.
+        swipeEnabled: !isLargeScreen && Platform.OS === 'web',
         sceneContainerStyle: { backgroundColor: colors.bgDark },
         animationEnabled: false,
       } as any}
@@ -94,6 +97,7 @@ function ParentPortalNavigator() {
       <Drawer.Screen name="Timetable" component={TimetableScreen} />
       <Drawer.Screen name="Resources" component={ResourcesScreen} />
       <Drawer.Screen name="Channels" component={ChannelsScreen} />
+      <Drawer.Screen name="ParentMore" component={ParentMoreScreen} />
     </Drawer.Navigator>
   );
 }

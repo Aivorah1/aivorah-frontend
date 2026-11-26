@@ -72,9 +72,25 @@ export default function Header({
   // Android / iOS Student app: bottom tab bar instead of the side menu; the
   // wordmark returns to Overview and the avatar sheet holds the account links.
   // (Student and Teacher share this mobile shell; each has its own tabs and menu.)
-  const nativeStudent = Platform.OS !== 'web' && (portal === 'student' || portal === 'teacher');
+  const nativeStudent = Platform.OS !== 'web' && (portal === 'student' || portal === 'teacher' || portal === 'parent' || portal === 'schoolAdmin');
   const nativeTeacher = nativeStudent && portal === 'teacher';
-  const homeScreen = nativeTeacher ? 'TeacherDashboard' : 'Dashboard';
+  const homeScreen = portal === 'teacher' ? 'TeacherDashboard' : portal === 'parent' ? 'ParentDashboard' : portal === 'schoolAdmin' ? 'SchoolAdminDashboard' : 'Dashboard';
+  // Approved avatar-menu shortcuts per role (labels are the existing page names).
+  const menuRows: { label: string; icon: string; screen: string }[] =
+    portal === 'teacher' ? [
+      { label: 'Settings', icon: 'settings', screen: 'TeacherSettings' },
+      { label: 'Help Center', icon: 'help-circle', screen: 'TeacherHelp' },
+    ] : portal === 'parent' ? [
+      { label: 'Profile', icon: 'user', screen: 'ParentProfile' },
+      { label: 'Settings', icon: 'settings', screen: 'ParentSettings' },
+      { label: 'Help Center', icon: 'help-circle', screen: 'ParentHelp' },
+    ] : portal === 'schoolAdmin' ? [
+      { label: 'Help & Support', icon: 'help-circle', screen: 'TeacherHelp' },
+    ] : [
+      { label: 'Profile', icon: 'user', screen: 'Profile' },
+      { label: 'Help Center', icon: 'help-circle', screen: 'HelpCenter' },
+      { label: 'Settings', icon: 'settings', screen: 'Settings' },
+    ];
   const insets = useInsets();
   // Redesigned portals (student, teacher) share these nav/header styles.
   const isStudentPortal = !!portal; // student, teacher or parent
@@ -714,16 +730,7 @@ const [editingName, setEditingName] = useState(false);
                   {/* Android / iOS Student: profile area shortcuts and theme (Light / Dark / Auto). */}
                   {nativeStudent && (
                     <View style={{ marginTop: 12, gap: 8 }}>
-                      {(nativeTeacher
-                        ? [
-                          { label: 'Settings', icon: 'settings', screen: 'TeacherSettings' },
-                          { label: 'Help Center', icon: 'help-circle', screen: 'TeacherHelp' },
-                        ]
-                        : [
-                          { label: 'Profile', icon: 'user', screen: 'Profile' },
-                          { label: 'Help Center', icon: 'help-circle', screen: 'HelpCenter' },
-                          { label: 'Settings', icon: 'settings', screen: 'Settings' },
-                        ]).map((row) => (
+                      {menuRows.map((row) => (
                         <TouchableOpacity key={row.screen} testID={`profile-menu-${row.screen}`} accessibilityRole="button"
                           onPress={() => { setProfileVisible(false); navigation.navigate(row.screen); }}
                           style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.borderColor, backgroundColor: colors.cardDark }}>

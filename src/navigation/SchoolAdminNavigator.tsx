@@ -6,7 +6,9 @@
  * per-item copy rather than being faked or omitted from the nav.
  */
 import React from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
+// Android / iOS: the More tab of the bottom bar.
+import SchoolAdminMoreScreen from '../screens/school-admin/mobile/SchoolAdminMoreScreen';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { useTheme, SchoolAdminThemeProvider } from '../context/ThemeContext';
 
@@ -44,6 +46,8 @@ const ResourcesScreen = screens.lazyScreen(() => import('../screens/shared/resou
 
 export type SchoolAdminDrawerParamList = {
   SchoolAdminDashboard: undefined;
+  /** Android / iOS School Admin More tab. */
+  SchoolAdminMore: undefined;
   SchoolAdminPeople: { initialTab?: 'all' | 'student' | 'teacher' | 'parent' } | undefined;
   SchoolAdminStudents: { openAdd?: boolean; initialStatus?: 'all' | 'invited' | 'active' | 'inactive' | 'archived' } | undefined;
   SchoolAdminArchivedStudents: { initialStatus?: 'archived' } | undefined;
@@ -99,7 +103,8 @@ function SchoolAdminPortalNavigator() {
           ? { width: 0, opacity: 0, pointerEvents: 'none' as const }
           : { width: 260, backgroundColor: colors.sidebarDark },
         overlayColor: 'rgba(0,0,0,0.5)',
-        swipeEnabled: !isLargeScreen,
+        // Android / iOS use the bottom tab bar instead of the side drawer.
+        swipeEnabled: !isLargeScreen && Platform.OS === 'web',
         sceneContainerStyle: { backgroundColor: colors.bgDark },
         animationEnabled: false,
       } as any}
@@ -142,6 +147,7 @@ function SchoolAdminPortalNavigator() {
       <Drawer.Screen name="Messages" component={SchoolAdminMessagesScreen} />
       <Drawer.Screen name="Timetable" component={TimetableScreen} />
       <Drawer.Screen name="Resources" component={ResourcesScreen} />
+      <Drawer.Screen name="SchoolAdminMore" component={SchoolAdminMoreScreen} />
     </Drawer.Navigator>
   );
 }
