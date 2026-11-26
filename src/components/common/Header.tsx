@@ -21,6 +21,8 @@ import { roleLabel } from '../../constants/roleLabels';
 import FontPresetMenu from './FontPresetMenu';
 import Icon from './Icon';
 import PortalThemeSwitch from './PortalThemeSwitch';
+import { sans as p1Sans, useInsets } from '../../screens/auth/mobile/tokens';
+import type { ThemeMode } from '../../context/ThemeContext';
 
 function formatNotifTime(iso: string): string {
   try {
@@ -65,14 +67,18 @@ export default function Header({
   actions,
 }: HeaderProps) {
   const { isMobile } = useResponsive();
-  const { colors, portal } = useTheme();
+  const { colors, portal, themeMode, setThemeMode } = useTheme();
+  // Android / iOS Student app: bottom tab bar instead of the side menu; the
+  // wordmark returns to Overview and the avatar sheet holds the account links.
+  const nativeStudent = Platform.OS !== 'web' && portal === 'student';
+  const insets = useInsets();
   // Redesigned portals (student, teacher) share these nav/header styles.
   const isStudentPortal = !!portal; // student, teacher or parent
   // Website Redesign, Phase 3 (Student Portal only): sun/moon switch in the
   // header; on phones the top row reads Aivorah → actions → switch → menu and
   // the page title sits on its own row below.
   const isStudentRole = !!portal; // every signed-in portal is redesigned (Phases 3–7)
-  const studentMobile = isStudentRole && isMobile;
+  const studentMobile = isStudentRole && (isMobile || nativeStudent); // native Student: phone header on tablets too
   const { user, updateUser, logout } = useAuth();
   const navigation = useNavigation<any>();
   const styles = useMemo(() => makeStyles(colors, isStudentPortal, isStudentRole, studentMobile), [colors, isStudentPortal, isStudentRole, studentMobile]);
@@ -548,7 +554,7 @@ const [editingName, setEditingName] = useState(false);
           </TouchableOpacity>
 
           {isStudentRole && <PortalThemeSwitch />}
-          {studentMobile && (
+          {studentMobile && !nativeStudent && (
             <TouchableOpacity style={styles.menuBtn} onPress={onMenuPress} testID="header-menu-button" accessibilityRole="button" accessibilityLabel="Open menu">
               <Icon name="menu" size={24} color={colors.textHeading} />
             </TouchableOpacity>
@@ -701,6 +707,39 @@ const [editingName, setEditingName] = useState(false);
                   )}
 
 
+                  {/* Android / iOS Student: profile area shortcuts and theme (Light / Dark / Auto). */}
+                  {nativeStudent && (
+                    <View style={{ marginTop: 12, gap: 8 }}>
+                      {[
+                        { label: 'Profile', icon: 'user', screen: 'Profile' },
+                        { label: 'Help Center', icon: 'help-circle', screen: 'HelpCenter' },
+                        { label: 'Settings', icon: 'settings', screen: 'Settings' },
+                      ].map((row) => (
+                        <TouchableOpacity key={row.screen} testID={`profile-menu-${row.screen}`} accessibilityRole="button"
+                          onPress={() => { setProfileVisible(false); navigation.navigate(row.screen); }}
+                          style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.borderColor, backgroundColor: colors.cardDark }}>
+                          <Feather name={row.icon as any} size={18} color={colors.textMain} />
+                          <Text style={{ ...p1Sans('600'), flex: 1, fontSize: 15, color: colors.textMain }}>{row.label}</Text>
+                          <Feather name="chevron-right" size={18} color={colors.textMuted} />
+                        </TouchableOpacity>
+                      ))}
+                      <View accessibilityRole="radiogroup" accessibilityLabel="Theme" style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                        {([['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['auto', 'Auto', 'monitor']] as [ThemeMode, string, string][]).map(([mode, label, icon]) => {
+                          const sel = themeMode === mode;
+                          return (
+                            <TouchableOpacity key={mode} testID={`theme-${mode}`} accessibilityRole="radio" accessibilityState={{ selected: sel, checked: sel }}
+                              onPress={() => setThemeMode(mode)}
+                              style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, borderWidth: 1.5,
+                                borderColor: sel ? colors.accent : colors.borderColor, backgroundColor: sel ? colors.navActiveBg : colors.cardDark }}>
+                              <Feather name={(sel ? 'check' : icon) as any} size={15} color={sel ? colors.accent : colors.textMain} />
+                              <Text style={{ ...p1Sans('600'), fontSize: 14, color: sel ? colors.accent : colors.textMain }}>{label}</Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
                   {/* Logout */}
                   <TouchableOpacity
                     style={styles.logoutBtn}
@@ -722,9 +761,16 @@ const [editingName, setEditingName] = useState(false);
 
   if (studentMobile) {
     return (
-      <View style={styles.mobileWrap}>
+      <View style={[styles.mobileWrap, nativeStudent && { paddingTop: insets.top + 4 }]}>
         <View style={styles.mobileTop}>
-          <Text style={styles.wordmark} accessibilityRole="header">Aivorah</Text>
+          {nativeStudent ? (
+            <TouchableOpacity testID="header-wordmark" accessibilityRole="button" accessibilityLabel="Aivorah, go to Overview"
+              onPress={() => navigation.navigate('Dashboard')} style={{ minHeight: 48, justifyContent: 'center' }}>
+              <Text style={styles.wordmark}>Aivorah</Text>
+            </TouchableOpacity>
+          ) : (
+            <Text style={styles.wordmark} accessibilityRole="header">Aivorah</Text>
+          )}
           {rightEl}
         </View>
         {/* Page actions sit beside the title on phones, so the top row keeps

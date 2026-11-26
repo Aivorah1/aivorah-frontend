@@ -1,8 +1,9 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, Text } from 'react-native';
+import { View, StyleSheet, Text, Platform } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useResponsive } from '../../hooks/useResponsive';
 import Sidebar from './Sidebar';
+import StudentTabBar from '../../screens/student/mobile/StudentTabBar';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import TeacherAIPanel from './TeacherAIPanel';
@@ -284,6 +285,18 @@ export default function ScreenLayout({ children, hideAIPanel }: ScreenLayoutProp
       )}
     </View>
   ) : null;
+
+  // Android / iOS Student app: one shell on phones and tablets — the shared
+  // header (rendered by each screen) and the five-tab bottom bar.
+  if (Platform.OS !== 'web' && isStudent) {
+    return (
+      <View style={styles.mobileContainer}>
+        <View style={{ flex: 1 }}>{content}</View>
+        <StudentTabBar />
+        {fullscreenLock}
+      </View>
+    );
+  }
 
   if (!showPermanentSidebar) {
     return <View style={styles.mobileContainer}>{content}{fullscreenLock}</View>;

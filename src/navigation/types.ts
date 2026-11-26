@@ -55,6 +55,8 @@ export type DrawerParamList = {
   MyClasses: undefined;
   ClassDetail: ClassDetailParams;
   MathLesson: undefined;
+  /** Android / iOS Student More tab. */
+  StudentMore: undefined;
 };
 
 export type ParentDrawerParamList = {

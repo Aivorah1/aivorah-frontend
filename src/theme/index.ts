@@ -155,6 +155,12 @@ export const studentDarkColors: typeof darkColors = {
   tintPeach: '#3A2C24',
 };
 
+/** Student app shell tokens (Android / iOS bottom bar), matched to the Student palette above. */
+export const STUDENT_APP_TOKENS = {
+  light: { divider: '#E9DDCB', micCircle: '#184D7A', micIcon: '#FFFFFF', micBorder: '#FFFCF6' },
+  dark: { divider: '#2C3D57', micCircle: '#184D7A', micIcon: '#FFFFFF', micBorder: '#C6E6F2' },
+};
+
 /** Decorative shapes used sparingly in the Student Portal (welcome panel). */
 export const studentShapeColors = {
   light: { green: '#77B742', yellow: '#F6C931', orange: '#F58B3A', blue: '#61ABD7' },
@@ -207,7 +213,11 @@ export const radius = {
 // Student Portal defines the variables (StudentThemeProvider), so other roles
 // render exactly as before.
 const SYS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-const webFont = (v: string) => (Platform.OS === 'web' ? `var(${v}, Inter), system-ui, sans-serif` : 'system');
+// Android / iOS: the bundled Fraunces / DM Sans files (theme/mobileFonts.native.ts).
+const NATIVE_FONT: Record<string, string> = {
+  '--av-heading': 'Fraunces-SemiBold', '--av-body': 'DMSans-Regular', '--av-nav': 'Fraunces-Bold', '--av-card': 'DMSans-SemiBold',
+};
+const webFont = (v: string) => (Platform.OS === 'web' ? `var(${v}, Inter), system-ui, sans-serif` : NATIVE_FONT[v] ?? 'DMSans-Regular');
 export const fonts = {
   serif: webFont('--av-heading'),   // headings: Baloo 2 (student)
   sans:  webFont('--av-body'),      // UI / forms: Karla (student)
@@ -215,12 +225,12 @@ export const fonts = {
   card:  webFont('--av-card'),      // card titles / metrics: Quicksand (student)
   // Same idea, but falling back to the system stack: for text that used no
   // fontFamily before, so other roles keep their current rendering.
-  nav:   Platform.OS === 'web' ? `var(--av-nav, ${SYS})` : 'system',
-  title: Platform.OS === 'web' ? `var(--av-heading, ${SYS})` : 'system',
-  ui:    Platform.OS === 'web' ? `var(--av-card, ${SYS})` : 'system',
+  nav:   Platform.OS === 'web' ? `var(--av-nav, ${SYS})` : 'DMSans-Medium',
+  title: Platform.OS === 'web' ? `var(--av-heading, ${SYS})` : 'Fraunces-SemiBold',
+  ui:    Platform.OS === 'web' ? `var(--av-card, ${SYS})` : 'DMSans-SemiBold',
   // Subheadings: the font preset's subheading face, else the portal's body font.
-  sub:   Platform.OS === 'web' ? `var(--av-sub, var(--av-body, ${SYS}))` : 'system',
-  reading: Platform.OS === 'web' ? 'var(--av-reading, Inter), Georgia, serif' : 'system', // passages: Lora
+  sub:   Platform.OS === 'web' ? `var(--av-sub, var(--av-body, ${SYS}))` : 'DMSans-Medium',
+  reading: Platform.OS === 'web' ? 'var(--av-reading, Inter), Georgia, serif' : 'DMSans-Regular', // passages: Lora
 };
 
 export const typography = {

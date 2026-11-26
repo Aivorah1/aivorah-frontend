@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { Appearance, Platform } from 'react-native';
 import { darkColors, lightColors, studentDarkColors, studentLightColors, teacherDarkColors, teacherLightColors, parentDarkColors, parentLightColors, schoolAdminDarkColors, schoolAdminLightColors, companyAdminDarkColors, companyAdminLightColors, AppColors } from '../theme';
 import { applyStudentAccent } from '../theme/studentAccent';
 import { applyDocumentChrome } from '../utils/documentChrome';
@@ -34,9 +34,15 @@ function isNightTime(): boolean {
 }
 
 function useSystemDark(): boolean {
-  const [dark, setDark] = useState<boolean>(isNightTime);
+  // Android / iOS: Auto follows the device appearance (approved mobile design).
+  // Web keeps the time-based rule below.
+  const [dark, setDark] = useState<boolean>(() => (Platform.OS === 'web' ? isNightTime() : Appearance.getColorScheme() === 'dark'));
 
   useEffect(() => {
+    if (Platform.OS !== 'web') {
+      const sub = Appearance.addChangeListener(({ colorScheme }) => setDark(colorScheme === 'dark'));
+      return () => sub.remove();
+    }
     // Re-check every minute so it switches exactly at 6AM/6PM
     const interval = setInterval(() => setDark(isNightTime()), 60 * 1000);
     return () => clearInterval(interval);

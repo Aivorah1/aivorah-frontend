@@ -1,5 +1,5 @@
 import React from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { DrawerParamList } from './types';
 import { useTheme, StudentThemeProvider } from '../context/ThemeContext';
@@ -55,6 +55,8 @@ const CurrentAffairsQuizScreen = screens.lazyScreen(() => import('../screens/sha
 const MyClassesScreen = screens.lazyScreen(() => import('../features/classes/components/MyClassesScreen'));
 const ClassDetailScreen = screens.lazyScreen(() => import('../features/classes/components/ClassDetailScreen'));
 const StudentAttendanceScreen = screens.lazyScreen(() => import('../screens/student/attendance/StudentAttendanceScreen'));
+// Android / iOS: the More tab of the Student bottom bar.
+const StudentMoreScreen = screens.lazyScreen(() => import('../screens/student/mobile/StudentMoreScreen'));
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
 
@@ -87,7 +89,8 @@ function StudentNavigator() {
           ? { width: 0, opacity: 0, pointerEvents: 'none' as const } // Hidden — ScreenLayout renders sidebar
           : { width: 260, backgroundColor: colors.sidebarDark },
         overlayColor: 'rgba(0,0,0,0.5)',
-        swipeEnabled: !isLargeScreen,
+        // Android / iOS use the bottom tab bar instead of the side drawer.
+        swipeEnabled: !isLargeScreen && Platform.OS === 'web',
         sceneContainerStyle: { backgroundColor: colors.bgDark },
         animationEnabled: false,
       } as any}
@@ -136,6 +139,7 @@ function StudentNavigator() {
       <Drawer.Screen name="StudentAttendance" component={StudentAttendanceScreen} />
       <Drawer.Screen name="MyClasses" component={MyClassesScreen} />
       <Drawer.Screen name="ClassDetail" component={ClassDetailScreen} />
+      <Drawer.Screen name="StudentMore" component={StudentMoreScreen} />
     </Drawer.Navigator>
     </View>
   );
