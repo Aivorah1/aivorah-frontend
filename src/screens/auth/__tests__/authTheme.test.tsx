@@ -41,13 +41,44 @@ describe('shared controls', () => {
     expect(screen.queryByText(/Æ/)).toBeNull();
   });
 
-  it('switches between Light and Dark with one sun/moon switch, keeping state', async () => {
-    const user = userEvent.setup();
+  it('on Android / iOS the signed-out pages are Light only, with no switch', async () => {
     await render(
       <HomeThemeProvider>
         <ThemeSwitch />
         <ModeProbe />
       </HomeThemeProvider>,
+    );
+    expect(screen.queryByRole('switch', { name: 'Dark mode' })).toBeNull();
+    expect(screen.getByTestId('mode')).toHaveTextContent('light');
+  });
+
+  it('on the website, switches between Light and Dark with one sun/moon switch, keeping state', async () => {
+    // authTheme reads Platform.OS when it loads, so load a web copy of it.
+    let web: typeof import('../authTheme') = undefined as any;
+    const RN = require('react-native');
+    const ReactLib = require('react');
+    const prev = RN.Platform.OS;
+    jest.isolateModules(() => {
+      // Share the test's React / React Native so hooks and host components match.
+      jest.doMock('react', () => ReactLib);
+      jest.doMock('react-native', () => RN);
+      RN.Platform.OS = 'web';
+      try { web = require('../authTheme'); } finally { RN.Platform.OS = prev; }
+    });
+    // The web provider listens for theme changes from other tabs.
+    const w = globalThis as any;
+    if (typeof w.window?.addEventListener !== 'function') {
+      w.window = w.window ?? w;
+      w.window.addEventListener = jest.fn();
+      w.window.removeEventListener = jest.fn();
+    }
+    const WebModeProbe = () => <Text testID="mode">{web.useHomeTheme().mode}</Text>;
+    const user = userEvent.setup();
+    await render(
+      <web.HomeThemeProvider>
+        <web.ThemeSwitch />
+        <WebModeProbe />
+      </web.HomeThemeProvider>,
     );
     const sw = screen.getByRole('switch', { name: 'Dark mode' });
     expect(screen.getByTestId('mode')).toHaveTextContent('light');
