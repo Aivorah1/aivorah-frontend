@@ -99,7 +99,7 @@ test('Refresh rebuilds the Preview from the edited quiz (an added picture shows)
   const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
   const setQuiz = jest.fn();
   const edited = { ...generated(), _editMode: false, _previewHTML: '<html>old</html>' };
-  edited.tasks[0].sharedImageUrl = 'https://x.test/added.png';
+  (edited.tasks[0] as any).sharedImageUrl = 'https://x.test/added.png';
   await render(<InteractiveQuizPreviewModal quiz={edited} setQuiz={setQuiz} onClose={jest.fn()} />);
   await user.press(screen.getByTestId('quiz-preview-refresh'));
   const sent = JSON.parse((global as any).fetch.mock.calls.at(-1)[1].body).quiz;

@@ -126,11 +126,11 @@ describe('phone drawer', () => {
   test('on the phone app, sections with no allowed screens get no heading', async () => {
     Object.defineProperty(Platform, 'OS', { get: () => 'ios', configurable: true });
     await render(<DrawerContent state={{ routes: [{ name: 'TeacherDashboard' }], index: 0 }} navigation={nav()} />);
-    // RESOURCES now renders on mobile because School Policies (Resources) is allowed;
-    // only that one item appears since Student Report and Portfolio stay web-only.
+    // RESOURCES renders on mobile: School Policies and (since the Teacher More
+    // hub, mobile Phases 4-5) Student Report are both allowed on the phone app.
     expect(screen.getByText('RESOURCES')).toBeTruthy();
     expect(screen.getByText('School Policies')).toBeTruthy();
-    expect(screen.queryByText('Student Report')).toBeNull();
+    expect(screen.getByText('Student Report')).toBeTruthy();
     expect(screen.queryByText('TEACHING DEVELOPMENT')).toBeNull();
     expect(screen.getByText('CLASS')).toBeTruthy();
   });

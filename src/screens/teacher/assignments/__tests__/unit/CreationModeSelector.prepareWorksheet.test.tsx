@@ -1,5 +1,6 @@
 // Create Assignment popup: the options in the client's priority order, Prepare Worksheet first.
 import React from 'react';
+import { Alert, Platform } from 'react-native';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { CreationModeSelector } from '../../components/CreationModeSelector';
 
@@ -22,7 +23,15 @@ test('options are Prepare Worksheet, Upload Worksheet, Generate AI Assignment, B
   expect(titles).toEqual(['Prepare Worksheet', 'Upload Worksheet (PDF / Image)', 'Generate AI Assignment', 'Bulk Upload (Multiple Worksheets)']);
   expect(screen.getByText('Create and edit a worksheet in a Word-style editor, then assign it to students.')).toBeTruthy();
 
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await user.press(screen.getByTestId('create-mode-prepare-worksheet'));
-  expect(onPrepareWorksheet).toHaveBeenCalledTimes(1);
+  if (Platform.OS === 'web') {
+    expect(onPrepareWorksheet).toHaveBeenCalledTimes(1);
+  } else {
+    // On Android/iOS Prepare Worksheet stays web-only and explains that (mobile Phase 1 behaviour).
+    expect(onPrepareWorksheet).not.toHaveBeenCalled();
+    expect(alertSpy).toHaveBeenCalledWith('Prepare Worksheet', expect.any(String), expect.any(Array));
+  }
   expect(setCreateMode).not.toHaveBeenCalled();
+  alertSpy.mockRestore();
 });
