@@ -253,9 +253,9 @@ function makeStyles(colors: AppColors) {
 
     drawerActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 4 },
     bulkBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.borderColor, backgroundColor: colors.cardDark },
-    bulkBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textMuted },
+    bulkBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textMuted },
     bulkBtnDanger: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.sm, borderWidth: 1, borderColor: `${colors.accentRed}55`, backgroundColor: `${colors.accentRed}14` },
-    bulkBtnDangerText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.accentRed },
+    bulkBtnDangerText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.accentRed },
 
     deleteRowBtn: { minHeight: 44, justifyContent: 'center',
       flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start',

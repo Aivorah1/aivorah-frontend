@@ -75,8 +75,8 @@ function makeStyles(colors: AppColors) {
     promptErr: { fontFamily: fonts.serif, fontSize: 14, color: colors.accentRed, marginTop: 8 },
     promptFooter: { flexDirection: 'row', gap: 10, marginTop: 18 },
     cancelBtn: { minHeight: 44, justifyContent: 'center', flex: 1, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, paddingVertical: 11, alignItems: 'center' },
-    cancelBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textMuted },
+    cancelBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textMuted },
     saveBtn: { minHeight: 44, justifyContent: 'center', flex: 1, backgroundColor: colors.accentYellow, borderRadius: radius.sm, paddingVertical: 11, alignItems: 'center' },
-    saveBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
+    saveBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
   });
 }

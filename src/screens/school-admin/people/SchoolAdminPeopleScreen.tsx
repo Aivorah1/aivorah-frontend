@@ -13,6 +13,7 @@
  * Name, Email, Role, Grade, Joined.
  */
 import React, { useState, useCallback, useMemo } from 'react';
+import HScrollTable from '../../../components/common/HScrollTable';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, RefreshControl, TextInput, Pressable, Platform } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
@@ -230,7 +231,7 @@ export default function SchoolAdminPeopleScreen({ navigation, route }: any) {
             })
           ) : (
             // Desktop/tablet: real sortable table.
-            <View style={styles.table}>
+            <HScrollTable minWidth={720}><View style={styles.table}>
               <View style={styles.theadRow}>
                 <View style={styles.thNameCol}>{renderSortHeader('Name', 'name')}</View>
                 <View style={styles.thEmailCol}>{renderSortHeader('Email', 'email')}</View>
@@ -275,7 +276,7 @@ export default function SchoolAdminPeopleScreen({ navigation, route }: any) {
                   </Pressable>
                 );
               })}
-            </View>
+            </View></HScrollTable>
           )}
         </ScrollView>
       </View>

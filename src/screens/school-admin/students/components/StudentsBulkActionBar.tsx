@@ -52,12 +52,12 @@ function makeStyles(colors: AppColors) {
     bulkBarText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textHeading },
     bulkBarActions: { flexDirection: 'row', gap: 8 },
     bulkBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.borderColor, backgroundColor: colors.cardDark },
-    bulkBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textMuted },
+    bulkBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textMuted },
     bulkBtnDanger: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.sm, borderWidth: 1, borderColor: `${colors.accentRed}55`, backgroundColor: `${colors.accentRed}14` },
-    bulkBtnDangerText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.accentRed },
+    bulkBtnDangerText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.accentRed },
     bulkBtnGhost: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 7 },
-    bulkBtnGhostText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textDim },
+    bulkBtnGhostText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textDim },
     bulkBtnPrimary: { minHeight: 44, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.sm, backgroundColor: colors.accentYellow },
-    bulkBtnPrimaryText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
+    bulkBtnPrimaryText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
   });
 }

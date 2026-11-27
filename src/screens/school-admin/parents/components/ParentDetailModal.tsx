@@ -87,6 +87,6 @@ function makeStyles(colors: AppColors) {
     modalValue: { fontFamily: fonts.serif, fontSize: 14, color: colors.textMuted },
     linkedStudentRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
     modalCloseBtn: { minHeight: 44, justifyContent: 'center', marginTop: 18, alignSelf: 'center', borderRadius: 20, paddingVertical: 9, paddingHorizontal: 22, backgroundColor: colors.accentYellow },
-    modalCloseBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
+    modalCloseBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
   });
 }

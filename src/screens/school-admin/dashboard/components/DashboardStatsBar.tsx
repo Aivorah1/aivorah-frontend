@@ -28,13 +28,27 @@ export default function DashboardStatsBar({
       testID="dashboard-stats-bar"
       style={[styles.statBar, { backgroundColor: colors.cardDark, borderColor: colors.borderColor }, isMobile && styles.statBarMobile]}
     >
-      <StatItem value={students} label="Students" colors={colors} />
-      <View style={[styles.statDivider, { backgroundColor: colors.borderColor }]} />
-      <StatItem value={teachers} label="Teachers" colors={colors} />
-      <View style={[styles.statDivider, { backgroundColor: colors.borderColor }]} />
-      <StatItem value={parents} label="Parents" colors={colors} />
-      <View style={[styles.statDivider, { backgroundColor: colors.borderColor }]} />
-      <StatItem value={activeAnnouncements} label="Active announcements" colors={colors} />
+      {isMobile ? (
+        // Phones: a 2x2 grid. Stacked in one column with the vertical
+        // dividers, the four numbers made a tall card with stray lines.
+        <View style={styles.grid}>
+          {([[students, 'Students'], [teachers, 'Teachers'], [parents, 'Parents'], [activeAnnouncements, 'Active announcements']] as [number, string][]).map(([v, l]) => (
+            <View key={l} style={styles.cell}>
+              <StatItem value={v} label={l} colors={colors} />
+            </View>
+          ))}
+        </View>
+      ) : (
+        <>
+          <StatItem value={students} label="Students" colors={colors} />
+          <View style={[styles.statDivider, { backgroundColor: colors.borderColor }]} />
+          <StatItem value={teachers} label="Teachers" colors={colors} />
+          <View style={[styles.statDivider, { backgroundColor: colors.borderColor }]} />
+          <StatItem value={parents} label="Parents" colors={colors} />
+          <View style={[styles.statDivider, { backgroundColor: colors.borderColor }]} />
+          <StatItem value={activeAnnouncements} label="Active announcements" colors={colors} />
+        </>
+      )}
     </View>
   );
 }
@@ -65,10 +79,11 @@ const styles = StyleSheet.create({
   },
   statBarMobile: {
     flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: 16,
-    padding: 20,
+    alignItems: 'stretch',
+    padding: 8,
   },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  cell: { width: '50%', paddingVertical: 14, paddingHorizontal: 14 },
   statDivider: {
     width: 1,
     height: 32,

@@ -857,7 +857,7 @@ function makeStyles(colors: AppColors) {
       backgroundColor: colors.bgDark, borderWidth: 1, borderColor: colors.borderColor,
       borderRadius: radius.sm, paddingHorizontal: 14, height: 38,
     },
-    templateBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textHeading },
+    templateBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textHeading },
 
     fileChip: {
       flexDirection: 'row', alignItems: 'center', gap: 8,
@@ -874,13 +874,13 @@ function makeStyles(colors: AppColors) {
       backgroundColor: colors.accentYellow, borderRadius: radius.sm, paddingHorizontal: 18, height: 42,
     },
     primaryBtnDisabled: { minHeight: 44, justifyContent: 'center', opacity: 0.45 },
-    primaryBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
+    primaryBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
     secondaryBtn: { minHeight: 44,
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
       backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor,
       borderRadius: radius.sm, paddingHorizontal: 16, height: 42,
     },
-    secondaryBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textHeading },
+    secondaryBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textHeading },
 
     // ── Generic card ──────────────────────────────────────────────────────
     card: {

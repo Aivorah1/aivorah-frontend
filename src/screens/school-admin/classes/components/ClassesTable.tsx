@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import HScrollTable from '../../../../components/common/HScrollTable';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { radius, fonts } from '../../../../theme';
 import type { AppColors } from '../../../../theme';
@@ -13,7 +14,7 @@ interface ClassesTableProps {
 export function ClassesTable({ classes, colors, onAssign }: ClassesTableProps) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
-    <View style={styles.table}>
+    <HScrollTable minWidth={680}><View style={styles.table}>
       <View style={styles.theadRow}>
         <View style={styles.colClass}><Text style={styles.thText}>Class</Text></View>
         <View style={styles.colTeacher}><Text style={styles.thText}>Class Teacher</Text></View>
@@ -39,7 +40,7 @@ export function ClassesTable({ classes, colors, onAssign }: ClassesTableProps) {
           </View>
         );
       })}
-    </View>
+    </View></HScrollTable>
   );
 }
 

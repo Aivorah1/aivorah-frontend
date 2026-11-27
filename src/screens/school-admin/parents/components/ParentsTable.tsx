@@ -1,4 +1,5 @@
 import React from 'react';
+import HScrollTable from '../../../../components/common/HScrollTable';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useTheme } from '../../../../context/ThemeContext';
 import { spacing, radius, fonts } from '../../../../theme';
@@ -15,7 +16,7 @@ export default function ParentsTable({ items, onSelect }: Props) {
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
 
   return (
-    <View style={styles.table}>
+    <HScrollTable minWidth={640}><View style={styles.table}>
       <View style={styles.theadRow}>
         <View style={styles.thNameCol}><Text style={styles.thText}>Parent / Guardian</Text></View>
         <View style={styles.thLinkCol}><Text style={styles.thText}>Linked students</Text></View>
@@ -52,7 +53,7 @@ export default function ParentsTable({ items, onSelect }: Props) {
           </TouchableOpacity>
         );
       })}
-    </View>
+    </View></HScrollTable>
   );
 }
 

@@ -129,12 +129,12 @@ function makeStyles(colors: AppColors) {
 
     topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg, gap: 12, flexWrap: 'wrap' },
     ghostBtn: { minHeight: 44, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.sm },
-    ghostBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textMuted },
+    ghostBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textMuted },
     addBtn: { minHeight: 44,
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
       backgroundColor: colors.accentYellow, borderRadius: radius.sm, paddingHorizontal: 16, height: 40, marginLeft: 'auto',
     },
-    addBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
+    addBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
 
     table: { backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.md, overflow: 'hidden' },
 

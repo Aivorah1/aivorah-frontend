@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import { fonts } from '../../../../theme';
 import type { AppColors } from '../../../../theme';
 import { GradeRow as GradeRowData } from '../types';
@@ -14,7 +14,8 @@ interface Props {
 }
 
 export default function GradeRow({ grade, isLast, colors, onRename, onAddSection, onToggleArchive }: Props) {
-  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+  const narrow = useWindowDimensions().width < 600;
+  const styles = React.useMemo(() => makeStyles(colors, narrow), [colors, narrow]);
 
   return (
     <View style={[styles.gradeRow, isLast && styles.gradeRowLast, grade.archived && styles.gradeRowArchived]}>
@@ -60,18 +61,21 @@ export default function GradeRow({ grade, isLast, colors, onRename, onAddSection
   );
 }
 
-function makeStyles(colors: AppColors) {
+// `narrow` = phone width (< 600): name, chips and actions side by side left the
+// section chips almost no width, so they rendered as thin vertical strips. On
+// phones each grade row stacks: name, then chips, then the actions.
+function makeStyles(colors: AppColors, narrow = false) {
   return StyleSheet.create({
-    gradeRow: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 16, paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: colors.borderColor },
+    gradeRow: { flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'stretch' : 'center', gap: narrow ? 10 : 16, paddingVertical: 16, paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: colors.borderColor },
     gradeRowLast: { borderBottomWidth: 0 },
     gradeRowArchived: { opacity: 0.6 },
-    gradeNameCol: { width: 130, flexShrink: 0 },
+    gradeNameCol: narrow ? {} : { width: 130, flexShrink: 0 },
     gradeName: { fontFamily: fonts.serif, fontSize: 15, fontWeight: '700', color: colors.textHeading },
     gradeTotal: { fontFamily: fonts.serif, fontSize: 14, color: colors.textDim, marginTop: 3 },
     archivedTag: { alignSelf: 'flex-start', backgroundColor: `${colors.textDim}22`, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1, marginTop: 4 },
     archivedTagText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.4 },
 
-    chipsCol: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8, minWidth: 0 },
+    chipsCol: narrow ? { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } : { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8, minWidth: 0 },
     noSections: { fontFamily: fonts.serif, fontSize: 14, color: colors.textDim, fontStyle: 'italic' },
     chip: {
       flexDirection: 'row', alignItems: 'center', gap: 4,
@@ -83,7 +87,7 @@ function makeStyles(colors: AppColors) {
     chipText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textHeading },
     chipCount: { fontFamily: fonts.serif, fontSize: 14, color: colors.textMuted },
 
-    actionsCol: { flexDirection: 'row', alignItems: 'center', gap: 16, flexShrink: 0 },
+    actionsCol: { flexDirection: 'row', alignItems: 'center', gap: 16, flexShrink: 0, ...(narrow ? { flexWrap: 'wrap', paddingTop: 2 } : null) },
     actionLink: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.accentYellow },
     actionLinkMuted: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textMuted },
   });

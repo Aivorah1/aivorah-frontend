@@ -58,12 +58,12 @@ function makeStyles(colors: AppColors) {
       backgroundColor: colors.accentYellow, borderRadius: radius.sm,
       paddingHorizontal: 14, height: 36,
     },
-    addBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
+    addBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
     importBtn: { minHeight: 44, justifyContent: 'center',
       flexDirection: 'row', alignItems: 'center', gap: 6,
       backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor,
       borderRadius: radius.sm, paddingHorizontal: 14, height: 36,
     },
-    importBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textHeading },
+    importBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textHeading },
   });
 }

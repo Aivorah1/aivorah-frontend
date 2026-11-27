@@ -82,7 +82,7 @@ function makeStyles(colors: AppColors) {
       flexDirection: 'row', alignItems: 'center', gap: 7,
       backgroundColor: colors.accentYellow, borderRadius: radius.sm, paddingHorizontal: 16, height: 38,
     },
-    newImportBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
+    newImportBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
     emptyBox: { alignItems: 'center', paddingTop: 56, gap: 12, paddingHorizontal: 24 },
     emptyText: { fontFamily: fonts.serif, fontSize: 14, color: colors.textMuted, textAlign: 'center', lineHeight: 19, maxWidth: 420 },
     retryBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.borderColor },

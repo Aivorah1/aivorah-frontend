@@ -20,6 +20,7 @@
  * see Sidebar.tsx / DrawerContent.tsx for the matching nav-item split.
  */
 import React, { useState, useCallback, useMemo } from 'react';
+import HScrollTable from '../../../components/common/HScrollTable';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, RefreshControl, TextInput, Pressable, Platform, Modal } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
@@ -282,7 +283,7 @@ export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
               );
             })
           ) : (
-            <View style={styles.table}>
+            <HScrollTable minWidth={860}><View style={styles.table}>
               <View style={styles.theadRow}>
                 <View style={styles.thCheckCol}>
                   <Pressable onPress={toggleSelectAll} style={styles.checkbox} accessibilityRole="checkbox" accessibilityLabel="Select all students">
@@ -342,7 +343,7 @@ export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
                   </Pressable>
                 );
               })}
-            </View>
+            </View></HScrollTable>
           )}
         </ScrollView>
       </View>

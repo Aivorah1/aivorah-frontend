@@ -1,4 +1,5 @@
 import React from 'react';
+import HScrollTable from '../../../../components/common/HScrollTable';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../../context/ThemeContext';
@@ -16,7 +17,7 @@ export default function TeachersTable({ items, onEdit }: Props) {
   const styles = React.useMemo(() => makeStyles(colors), [colors]);
 
   return (
-    <View style={styles.table}>
+    <HScrollTable minWidth={780}><View style={styles.table}>
       <View style={styles.theadRow}>
         <View style={styles.thNameCol}><Text style={styles.thText}>Teacher</Text></View>
         <View style={styles.thGradeCol}><Text style={styles.thText}>Grades taught</Text></View>
@@ -61,7 +62,7 @@ export default function TeachersTable({ items, onEdit }: Props) {
           </View>
         );
       })}
-    </View>
+    </View></HScrollTable>
   );
 }
 

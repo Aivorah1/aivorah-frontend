@@ -167,7 +167,7 @@ function makeStyles(colors: AppColors) {
     childCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     childCardTitle: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textDim, textTransform: 'uppercase', letterSpacing: 0.4 },
     addChildBtn: { minHeight: 44, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, alignSelf: 'flex-start' },
-    addChildBtnText: { minHeight: 44, justifyContent: 'center', fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.accentYellow },
+    addChildBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.accentYellow },
     rowError: { fontFamily: fonts.serif, fontSize: 14, color: colors.accentRed, marginTop: 8 },
     formInput: { borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, paddingHorizontal: 12, height: 40, backgroundColor: colors.bgDark, justifyContent: 'center' },
     ddTriggerText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textHeading, flexShrink: 1 },

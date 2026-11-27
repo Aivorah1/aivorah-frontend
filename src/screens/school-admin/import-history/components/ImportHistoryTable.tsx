@@ -1,4 +1,5 @@
 import React from 'react';
+import HScrollTable from '../../../../components/common/HScrollTable';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { radius, fonts } from '../../../../theme';
 import type { AppColors } from '../../../../theme';
@@ -15,7 +16,7 @@ interface Props {
 export default function ImportHistoryTable({ colors, runs, userEmail, onSelect }: Props) {
   const styles = makeStyles(colors);
   return (
-    <View style={styles.table}>
+    <HScrollTable minWidth={720}><View style={styles.table}>
       {/* Narrow widths scroll inside the table instead of clipping columns. */}
       <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1 }}>
       <View style={{ flexGrow: 1, minWidth: 640 }} accessibilityRole={'table' as any}>
@@ -54,7 +55,7 @@ export default function ImportHistoryTable({ colors, runs, userEmail, onSelect }
       })}
       </View>
       </ScrollView>
-    </View>
+    </View></HScrollTable>
   );
 }
 
