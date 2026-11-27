@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import { spacing } from '../../../theme';
@@ -29,7 +29,8 @@ followStudentAccent((a) => { GOLD = a; });
 export default function TeacherChallengesScreen({ navigation }: any) {
   const { colors, isDark } = useTheme();
   const gold = colors.accentYellow;
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const narrow = useWindowDimensions().width < 600;
+  const styles = useMemo(() => makeStyles(colors, narrow), [colors, narrow]);
   const { user } = useAuth();
   const teacherCurriculum = (user as any)?.teaches?.[0]?.curriculum || (user as any)?.curriculum || 'IB PYP';
 

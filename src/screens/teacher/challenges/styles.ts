@@ -7,7 +7,9 @@ import { followStudentAccent } from '../../../theme/studentAccent';
 let GOLD = '#0E6E86'; // leaderboard accents
 followStudentAccent((a) => { GOLD = a; });
 
-export const makeStyles = (c: AppColors) => StyleSheet.create({
+// `narrow` = phone width (< 600): the top-3 podium cards had minWidth 150 each,
+// so three of them overflowed the card on phones; they now shrink to fit.
+export const makeStyles = (c: AppColors, narrow = false) => StyleSheet.create({
   screen:   { flex: 1, backgroundColor: c.bgDark },
   scroll:   { flex: 1 },
   content:  { padding: spacing.xl, paddingBottom: 48, gap: spacing.lg },
@@ -95,8 +97,8 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   lbWrap:        { width: '100%', maxWidth: 1180, alignSelf: 'center', gap: spacing.lg },
   statRow:       { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   statCard:      { flexGrow: 1, flexBasis: '22%', minWidth: 150, flexDirection: 'row', alignItems: 'center', gap: 12,
-                   backgroundColor: c.cardDark, borderWidth: 1, borderColor: c.borderColor, borderRadius: radius.xl, padding: spacing.lg },
-  statIcon:      { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+                   backgroundColor: c.cardDark, borderWidth: 1, borderColor: c.borderColor, borderRadius: radius.xl, padding: narrow ? spacing.md : spacing.lg },
+  statIcon:      { width: narrow ? 36 : 42, height: narrow ? 36 : 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   statValue:     { fontSize: 22, fontWeight: '800', color: c.textMain },
   statLabel:     { fontSize: 12, color: c.textDim, marginTop: 1 },
 
@@ -118,15 +120,15 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   datePickerWrap:{ maxWidth: 300, zIndex: 10 },
   lbEmptyText:   { color: c.textMuted, textAlign: 'center', paddingVertical: 24, fontSize: 13 },
 
-  podiumRow:     { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: spacing.lg, paddingTop: 22 },
-  podiumCard:    { flexGrow: 1, flexBasis: 0, maxWidth: 300, minWidth: 150, alignItems: 'center', borderWidth: 1, borderRadius: radius.xl,
-                   paddingTop: 32, paddingBottom: spacing.lg, paddingHorizontal: spacing.md, gap: 3, overflow: 'visible' },
-  podiumCardTop: { paddingTop: 44, paddingBottom: spacing.xl, borderWidth: 1.5 },
+  podiumRow:     { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: narrow ? spacing.sm : spacing.lg, paddingTop: 22 },
+  podiumCard:    { flexGrow: 1, flexBasis: 0, maxWidth: 300, minWidth: narrow ? 0 : 150, alignItems: 'center', borderWidth: 1, borderRadius: radius.xl,
+                   paddingTop: narrow ? 26 : 32, paddingBottom: spacing.lg, paddingHorizontal: narrow ? 6 : spacing.md, gap: 3, overflow: 'visible' },
+  podiumCardTop: { paddingTop: narrow ? 34 : 44, paddingBottom: spacing.xl, borderWidth: 1.5 },
   podiumBadge:   { position: 'absolute', top: -16, alignSelf: 'center', width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
   podiumBadgeNum:{ fontSize: 13, fontWeight: '800', color: '#fff' },
-  podiumAvatar:  { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 2, marginBottom: 4 },
+  podiumAvatar:  { width: narrow ? 40 : 48, height: narrow ? 40 : 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 2, marginBottom: 4 },
   podiumInitials:{ fontSize: 15, fontWeight: '800' },
-  podiumName:    { fontSize: 14, fontWeight: '700', color: c.textMain, textAlign: 'center' },
+  podiumName:    { fontSize: narrow ? 13 : 14, fontWeight: '700', color: c.textMain, textAlign: 'center' },
   podiumGrade:   { fontSize: 11, color: c.textDim },
   podiumXP:      { fontSize: 17, fontWeight: '800', color: c.textMain, marginTop: 4 },
   podiumXPUnit:  { fontSize: 11, fontWeight: '700', color: c.textDim },

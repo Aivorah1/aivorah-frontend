@@ -29,7 +29,7 @@ export function StatCard({ icon, tint, value, label, styles }: {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
-        <Text style={styles.statLabel} numberOfLines={1}>{label}</Text>
+        <Text style={styles.statLabel} numberOfLines={2}>{label}</Text>
       </View>
     </View>
   );
@@ -48,7 +48,7 @@ export function PodiumCard({ entry, place, colors, styles, isDark, elevated }: {
       <View style={[styles.podiumAvatar, { backgroundColor: GOLD + '22', borderColor: medal }]}>
         <Text style={[styles.podiumInitials, { color: GOLD }]}>{initials(entry.name)}</Text>
       </View>
-      <Text style={styles.podiumName} numberOfLines={1}>{entry.name}</Text>
+      <Text style={styles.podiumName} numberOfLines={2}>{entry.name}</Text>
       <Text style={styles.podiumGrade}>{entry.grade}</Text>
       <Text style={[styles.podiumXP, elevated && { color: medal, fontSize: 22 }]}>
         {entry.score.toLocaleString()} <Text style={styles.podiumXPUnit}>XP</Text>
