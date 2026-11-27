@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import AI_COACH_SERVER_URL from '../config/aiCoachServerUrl';
 
 export interface AskImage {
@@ -74,6 +75,15 @@ export async function askAIMentorStream(
   history?: ChatHistoryTurn[],
   onToken?: (token: string) => void,
 ): Promise<{ answer: string; sources: AskResponse['sources']; images: AskImage[]; error?: string; limitReached?: boolean }> {
+  // React Native's fetch has no readable response body, so on Android/iOS the
+  // stream below always failed and Ask Aivorah only ever showed "Sorry, I had
+  // trouble connecting". Phones use the same service's non-streaming /ask and
+  // deliver the whole answer as one chunk.
+  if (Platform.OS !== 'web') {
+    const res = await askAIMentor(question, grade, subject, curriculum || 'IB_PYP', topic, userEmail, role, history);
+    if (!res.error && res.answer) onToken?.(res.answer);
+    return res;
+  }
   try {
     const payload: any = {
       question,

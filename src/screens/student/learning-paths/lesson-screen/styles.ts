@@ -2,7 +2,9 @@ import { StyleSheet } from 'react-native';
 import { spacing, radius, fonts } from '../../../../theme';
 import type { AppColors } from '../../../../theme';
 
-export const makeStyles = (c: AppColors) => StyleSheet.create({
+// `narrow` = phone width (< 600): the four lesson tabs become a 2x2 grid with
+// View in Book under them, and the side-by-side panes stack vertically.
+export const makeStyles = (c: AppColors, narrow = false) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.bgDark },
   content: { padding: spacing.xl, paddingBottom: 40 },
   centerWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -10,21 +12,25 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   // remaining screen height so the bottom bar can never be pushed off-screen.
   listenModeWrap: { flex: 1, minHeight: 0 },
 
-  tabBarRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: spacing.xl },
+  tabBarRow: narrow
+    ? { flexDirection: 'column', alignItems: 'stretch', gap: 8, marginHorizontal: spacing.lg, marginTop: 8 }
+    : { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: spacing.xl },
   // Website Redesign, Phase 3: pill tabs; the active one is filled with the primary colour.
-  tabBar: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tab: { flexGrow: 1, flexBasis: 120, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5 },
+  tabBar: narrow
+    ? { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }
+    : { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tab: { ...(narrow ? { width: '48.5%' } : { flexGrow: 1, flexBasis: 120 }), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, paddingHorizontal: narrow ? 10 : 14, borderRadius: 999, borderWidth: 1.5 },
   tabText: { fontSize: 14.5, fontWeight: '700' },
-  viewInBookBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1.5, borderRadius: 999, minHeight: 44, paddingHorizontal: 16 },
+  viewInBookBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderRadius: 999, minHeight: 44, paddingHorizontal: 16 },
   viewInBookText: { fontSize: 14.5, fontWeight: '700' },
 
-  dualPane: { flex: 1, flexDirection: 'row', minHeight: 0 },
-  leftPane: { flex: 0.6, minHeight: 0 },
+  dualPane: { flex: 1, flexDirection: narrow ? 'column' : 'row', minHeight: 0 },
+  leftPane: narrow ? { flex: 1, minHeight: 0 } : { flex: 0.6, minHeight: 0 },
   leftScroll: { flex: 1 },
   // Fixed under the scrolling text (Listen / AI Tutor play controls).
   listenControls: { borderTopWidth: 1, paddingHorizontal: spacing.xl, paddingVertical: 10, gap: 8 },
   leftPaneFull: { flex: 1 },
-  rightPane: { flex: 0.4, borderLeftWidth: 1, padding: spacing.lg, gap: 8 },
+  rightPane: narrow ? { maxHeight: '42%', borderTopWidth: 1, padding: spacing.md, gap: 8 } : { flex: 0.4, borderLeftWidth: 1, padding: spacing.lg, gap: 8 },
   paneLabel: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, marginHorizontal: spacing.xl },
   paneLabelText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   bookFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, padding: 20 },

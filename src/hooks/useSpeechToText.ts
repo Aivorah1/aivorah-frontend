@@ -7,11 +7,17 @@
  * minute; while the user hasn't pressed stop it is restarted silently, and the
  * text heard so far is kept.
  *
- * Not available on the native app or in Firefox: `supported` is false, so
- * callers hide the mic (chat) or fall back to typing (practice question).
+ * Android / iOS: phones have no browser recogniser, so the mic records with
+ * expo-av and, on stop, sends the clip to the learning-paths service's
+ * /read-aloud/transcribe (Whisper) and puts the returned text in `transcript`.
+ * Firefox has neither: `supported` is false, so callers hide the mic (chat) or
+ * fall back to typing (practice question).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
+// expo-av is loaded only on Android / iOS (web + Jest never load the native module).
+const nativeAudio = (): typeof import('expo-av')['Audio'] => require('expo-av').Audio;
+import LEARNING_PATHS_SERVER_URL from '../config/learningPathsServerUrl';
 
 export type SpeechError = 'not-allowed' | 'no-microphone' | 'network' | 'unsupported' | 'other';
 
@@ -21,7 +27,18 @@ function recognitionClass(): any {
 }
 
 export function speechToTextSupported(): boolean {
-  return !!recognitionClass();
+  return Platform.OS !== 'web' || !!recognitionClass();
+}
+
+/** Uploads a recorded clip and returns the spoken text ('' when nothing was heard). */
+async function transcribeClip(uri: string): Promise<string> {
+  const form = new FormData();
+  const ext = uri.split('.').pop()?.toLowerCase() || 'm4a';
+  form.append('audio', { uri, name: `speech.${ext}`, type: ext === 'wav' ? 'audio/wav' : 'audio/m4a' } as any);
+  const res = await fetch(`${LEARNING_PATHS_SERVER_URL}/read-aloud/transcribe`, { method: 'POST', body: form });
+  if (!res.ok) throw new Error(`transcribe ${res.status}`);
+  const data = await res.json();
+  return String(data?.transcript || '').trim();
 }
 
 const join = (...parts: string[]) => parts.map((p) => p.trim()).filter(Boolean).join(' ');
@@ -33,6 +50,8 @@ export function useSpeechToText({ lang = 'en-IN' }: { lang?: string } = {}) {
   const [error, setError] = useState<SpeechError | null>(null);
 
   const recRef = useRef<any>(null);
+  const nativeRef = useRef<any>(null);
+  const aliveRef = useRef(true);
   const wantRef = useRef(false);   // user has not pressed stop yet
   const finalRef = useRef('');     // text confirmed by the recogniser so far
 
@@ -86,6 +105,28 @@ export function useSpeechToText({ lang = 'en-IN' }: { lang?: string } = {}) {
   // Begins a NEW recording: the previous text is cleared.
   const start = useCallback(() => {
     if (!supported) { setError('unsupported'); return; }
+    if (Platform.OS !== 'web') {
+      if (nativeRef.current) return;
+      finalRef.current = '';
+      setTranscript('');
+      setError(null);
+      (async () => {
+        try {
+          const Audio = nativeAudio();
+          const perm = await Audio.requestPermissionsAsync();
+          if (!perm.granted) { setError('not-allowed'); return; }
+          await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
+          const { recording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+          if (!aliveRef.current) { recording.stopAndUnloadAsync().catch(() => {}); return; }
+          nativeRef.current = recording;
+          setListening(true);
+        } catch {
+          setError('no-microphone');
+          setListening(false);
+        }
+      })();
+      return;
+    }
     if (recRef.current) return;
     finalRef.current = '';
     setTranscript('');
@@ -95,6 +136,25 @@ export function useSpeechToText({ lang = 'en-IN' }: { lang?: string } = {}) {
   }, [supported, startSession]);
 
   const stop = useCallback(() => {
+    if (Platform.OS !== 'web') {
+      const rec = nativeRef.current;
+      nativeRef.current = null;
+      setListening(false);
+      if (!rec) return;
+      (async () => {
+        try {
+          await rec.stopAndUnloadAsync();
+          await nativeAudio().setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true }).catch(() => {});
+          const uri = rec.getURI();
+          if (!uri) { setError('other'); return; }
+          const text = await transcribeClip(uri);
+          if (aliveRef.current) { finalRef.current = text; setTranscript(text); }
+        } catch {
+          if (aliveRef.current) setError('network');
+        }
+      })();
+      return;
+    }
     wantRef.current = false;
     const rec = recRef.current;
     if (rec) { try { rec.stop(); } catch { /* already stopped */ } }
@@ -102,6 +162,9 @@ export function useSpeechToText({ lang = 'en-IN' }: { lang?: string } = {}) {
   }, []);
 
   const reset = useCallback(() => {
+    const nat = nativeRef.current;
+    nativeRef.current = null;
+    if (nat) nat.stopAndUnloadAsync().catch(() => {});
     wantRef.current = false;
     const rec = recRef.current;
     recRef.current = null;
@@ -114,6 +177,10 @@ export function useSpeechToText({ lang = 'en-IN' }: { lang?: string } = {}) {
 
   // Never leave the microphone on after the screen goes away.
   useEffect(() => () => {
+    aliveRef.current = false;
+    const nat = nativeRef.current;
+    nativeRef.current = null;
+    if (nat) nat.stopAndUnloadAsync().catch(() => {});
     wantRef.current = false;
     const rec = recRef.current;
     recRef.current = null;
@@ -125,9 +192,11 @@ export function useSpeechToText({ lang = 'en-IN' }: { lang?: string } = {}) {
 
 export function speechErrorMessage(error: SpeechError | null): string {
   switch (error) {
-    case 'not-allowed': return 'Microphone access is blocked. Allow the microphone for this site in your browser, then try again.';
+    case 'not-allowed': return Platform.OS === 'web'
+      ? 'Microphone access is blocked. Allow the microphone for this site in your browser, then try again.'
+      : 'Microphone access is off. Allow Aivorah to use the microphone in your phone settings, then try again.';
     case 'no-microphone': return 'No microphone was found. Connect one and try again.';
-    case 'network': return 'Speech recognition needs an internet connection. Check your connection and try again.';
+    case 'network': return 'Could not turn your voice into text. Check your connection and try again.';
     case 'unsupported': return 'Voice input is not available in this browser. Try Chrome or Edge, or type instead.';
     case 'other': return 'Something went wrong with the microphone. Please try again.';
     default: return '';

@@ -8,7 +8,7 @@
  * TopicLesson's existing scene-based viewer for anything not yet curated.
  */
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Platform, useWindowDimensions } from 'react-native';
 import ActivityIndicator from '../../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import Icon from '../../../../components/common/Icon';
@@ -109,7 +109,9 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
   const contentReady = isTeacherContentBacked ? true : fetchedContentReady;
 
   const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { width: winW } = useWindowDimensions();
+  const narrow = winW < 600;
+  const styles = useMemo(() => makeStyles(colors, narrow), [colors, narrow]);
   // Allow the visual-QA harness (and deep links) to open a specific tab directly
   // via ?mode=listen|practice|ask — far more reliable than simulating tab clicks.
   const initialMode = ((): Mode => {

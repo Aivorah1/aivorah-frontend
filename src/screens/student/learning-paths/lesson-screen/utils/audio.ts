@@ -1,4 +1,23 @@
 import { Platform } from 'react-native';
+// Loaded only on Android / iOS, so the web bundle and Jest never touch the native modules.
+const nativeSpeech = (): typeof import('expo-speech') => require('expo-speech');
+const nativeAv = (): typeof import('expo-av') => require('expo-av');
+
+// Android / iOS (mobile Phase fix): the lesson voice used to work on the web
+// only — on phones speakWithBoundary ended instantly and playClip refused, so
+// Listen and the AI tutor were silent. Phones now speak through the device's
+// text-to-speech (expo-speech, with word boundaries for the karaoke highlight)
+// and play recorded lines with expo-av.
+let nativeAudioReady = false;
+function prepareNativeAudio() {
+  if (nativeAudioReady) return;
+  nativeAudioReady = true;
+  nativeAv().Audio.setAudioModeAsync({ playsInSilentModeIOS: true, shouldDuckAndroid: true }).catch(() => {});
+}
+function nativeLang(text: string, lang?: string): string | undefined {
+  const l = lang || (/[؀-ۿ]/.test(text) ? 'ur' : /[ऀ-ॿ]/.test(text) ? 'hi' : undefined);
+  return l === 'ur' ? 'ur-PK' : l === 'hi' ? 'hi-IN' : l;
+}
 
 // Speaks text and reports word-boundary positions so the UI can highlight
 // the word currently being read (karaoke-style), and calls onEnd when done.
@@ -27,7 +46,25 @@ export function speakWithBoundary(
   profile?: VoiceProfile,
   onStart?: () => void,
 ): void {
-  if (Platform.OS !== 'web' || !(window as any).speechSynthesis) { onEnd(); return; }
+  if (Platform.OS !== 'web') {
+    prepareNativeAudio();
+    const Speech = nativeSpeech();
+    Speech.stop();
+    Speech.speak(text, {
+      language: nativeLang(text, profile?.lang),
+      // Browser rate 0.78 sounds like the device's ~0.9; keep the same relative speed controls.
+      rate: Math.max(0.5, Math.min(1.6, rate * (profile?.rate ?? 1) * 1.15)),
+      pitch: profile?.pitch ?? 1.05,
+      onStart: () => onStart?.(),
+      onBoundary: (e: any) => onWordBoundary(e?.charIndex ?? 0),
+      // Same as the browser path: a cancelled or failed line also ends.
+      onDone: onEnd,
+      onStopped: onEnd,
+      onError: () => onEnd(),
+    });
+    return;
+  }
+  if (!(window as any).speechSynthesis) { onEnd(); return; }
   const synth = (window as any).speechSynthesis as SpeechSynthesis;
   const wasTalking = synth.speaking || synth.pending || Date.now() - interruptedAt < RESTART_GAP_MS;
   clearRestart();
@@ -77,12 +114,33 @@ export function speakWithBoundary(
 }
 
 let currentClip: HTMLAudioElement | null = null;
+let nativeClip: any = null;
 
-// Plays a recorded line. Returns false when it cannot (not web), so the caller can fall back to browser speech.
+function stopNativeClip() {
+  const c = nativeClip; nativeClip = null;
+  if (c) { c.setOnPlaybackStatusUpdate(null); c.unloadAsync().catch(() => {}); }
+}
+
+// Plays a recorded line. Returns false when it cannot, so the caller can fall back to speech.
 export function playClip(url: string, rate: number, onEnd: () => void, onFail: () => void): boolean {
-  if (Platform.OS !== 'web' || typeof Audio === 'undefined') return false;
+  if (Platform.OS !== 'web') {
+    prepareNativeAudio();
+    stopNativeClip();
+    nativeAv().Audio.Sound.createAsync({ uri: url }, { shouldPlay: true, rate, shouldCorrectPitch: true })
+      .then(({ sound }: any) => {
+        nativeClip = sound;
+        sound.setOnPlaybackStatusUpdate((st: any) => {
+          if (nativeClip !== sound) return;
+          if (st?.didJustFinish) { stopNativeClip(); onEnd(); }
+          else if (st && !st.isLoaded && st.error) { stopNativeClip(); onFail(); }
+        });
+      })
+      .catch(() => onFail());
+    return true;
+  }
+  if (typeof window === 'undefined' || typeof (window as any).Audio === 'undefined') return false;
   try { currentClip?.pause(); } catch {}
-  const clip = new Audio(url);
+  const clip = new (window as any).Audio(url) as HTMLAudioElement;
   currentClip = clip;
   clip.playbackRate = rate;
   clip.onended = () => { if (currentClip === clip) currentClip = null; onEnd(); };
@@ -93,6 +151,7 @@ export function playClip(url: string, rate: number, onEnd: () => void, onFail: (
 }
 
 export function stopSpeaking() {
+  if (Platform.OS !== 'web') { stopNativeClip(); try { nativeSpeech().stop(); } catch { /* no TTS */ } return; }
   if (currentClip) {
     try { currentClip.pause(); } catch {}
     currentClip.onended = null; currentClip.onerror = null; currentClip = null;

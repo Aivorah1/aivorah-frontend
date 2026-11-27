@@ -13,7 +13,10 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.aivorah.app"
+      "bundleIdentifier": "com.aivorah.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Aivorah uses the microphone so you can speak your questions and answers."
+      }
     },
     "android": {
       "package": "com.aivorah.app",
@@ -25,7 +28,8 @@
       },
       "permissions": [
         "NOTIFICATIONS",
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "RECORD_AUDIO"
       ],
       "predictiveBackGestureEnabled": false
     },

@@ -550,7 +550,7 @@ export default function ListenTab({
         </View>
 
         {/* ── Right pane: illustration + New Word ── */}
-        <ScrollView style={styles.rightPane} contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>
+        <ScrollView style={[styles.rightPane, { borderColor: colors.borderColor }]} contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>
           {isMath && !step?.math && listenSteps.some((st) => st.math) && (
             <IntroBoard
               intro={step?.keyIdea || step?.text || ''}

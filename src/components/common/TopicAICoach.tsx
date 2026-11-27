@@ -4,7 +4,7 @@
  * Scopes the AI to the current topic — e.g., "Fractions" only answers about Fractions.
  */
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Animated, Keyboard, Platform, KeyboardAvoidingView, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Animated, Keyboard, Platform, KeyboardAvoidingView, Image, Alert } from 'react-native';
 import ActivityIndicator from './AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -13,6 +13,7 @@ import { askAIMentorStream, type ChatHistoryTurn, type AskImage } from '../../se
 import { spacing, radius } from '../../theme';
 import SERVER_URL from '../../config/serverUrl';
 import { useReplyReader } from '../../hooks/useReplyReader';
+import { useSpeechToText, speechErrorMessage } from '../../hooks/useSpeechToText';
 import AIReplyText from './AIReplyText';
 
 // ── Web Speech API helpers ──────────────────────────────────────────────────
@@ -147,6 +148,22 @@ export default function TopicAICoach({
   const { speakingKey: speakingIdx, position: readPosition, toggle: handleSpeak } = useReplyReader<number>();
   const [recording, setRecording] = useState(false);
   const recognitionRef = useRef<any>(null);
+  // Android / iOS: the browser recogniser below does not exist, so the mic
+  // records and transcribes through the shared hook, then auto-sends.
+  const nativeSpeech = useSpeechToText();
+  const isNativeMic = Platform.OS !== 'web';
+  useEffect(() => {
+    if (!isNativeMic) return;
+    setRecording(nativeSpeech.listening);
+  }, [isNativeMic, nativeSpeech.listening]);
+  useEffect(() => {
+    if (!isNativeMic || nativeSpeech.listening || !nativeSpeech.transcript) return;
+    pendingSendRef.current = nativeSpeech.transcript;
+    setInput(nativeSpeech.transcript);
+  }, [isNativeMic, nativeSpeech.listening, nativeSpeech.transcript]);
+  useEffect(() => {
+    if (isNativeMic && nativeSpeech.error) Alert.alert('Microphone', speechErrorMessage(nativeSpeech.error));
+  }, [isNativeMic, nativeSpeech.error]);
   const slideAnim = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef<ScrollView>(null);
 
@@ -196,6 +213,10 @@ export default function TopicAICoach({
   const pendingSendRef = useRef<string | null>(null);
 
   function toggleMic() {
+    if (isNativeMic) {
+      if (nativeSpeech.listening) nativeSpeech.stop(); else nativeSpeech.start();
+      return;
+    }
     if (recording) {
       recognitionRef.current?.stop();
       setRecording(false);
