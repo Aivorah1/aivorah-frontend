@@ -9,6 +9,8 @@ import type { Assignment } from '../types';
 import { SUBJECT_COLORS } from '../constants';
 import { daysUntil, formatDate } from '../utils/helpers';
 import { getAnsweredQuizHtml } from '../utils/quizHtml';
+import { themeWorksheetHtml } from '../utils/worksheetTheme';
+import { useTheme } from '../../../../context/ThemeContext';
 import { normalizeCurriculum } from '../../../../utils/curriculum';
 
 // The assignment Detail modal (Overview / Students / Questions tabs) —
@@ -56,6 +58,7 @@ export function AssignmentDetailModal({
   gold: string;
   styles: any;
 }) {
+  const { isDark } = useTheme();
   // Per-question teacher comments being typed for the expanded student
   // (question number -> text). Until the teacher types, the inputs show the
   // comments already saved on that student's submission, so they can edit them.
@@ -588,8 +591,8 @@ export function AssignmentDetailModal({
                     <Text style={{ fontSize: 11, color: colors.textDim, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 }}>Generated Interactive Quiz</Text>
                     {Platform.OS === 'web' ? (
                       <iframe
-                        srcDoc={(a as any).interactiveQuizHtml}
-                        style={{ width: '100%', height: 650, border: 'none', borderRadius: 8, backgroundColor: '#1C1C1C' }}
+                        srcDoc={themeWorksheetHtml((a as any).interactiveQuizHtml, isDark ? 'dark' : 'light')}
+                        style={{ width: '100%', height: 650, border: 'none', borderRadius: 8, backgroundColor: colors.bgDark }}
                       />
                     ) : (
                       <TouchableOpacity
