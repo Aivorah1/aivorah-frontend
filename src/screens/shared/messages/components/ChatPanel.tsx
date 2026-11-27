@@ -44,6 +44,8 @@ interface Props {
   inputText: string;
   setInputText: (v: string) => void;
   sendMessage: () => void;
+  /** Phones: back from the open chat to the conversation list. */
+  onBack?: () => void;
 }
 
 export default function ChatPanel({
@@ -52,12 +54,12 @@ export default function ChatPanel({
   focusedMsgId, setFocusedMsgId, copiedMsgId, setContextMenu, startEdit, toggleReaction,
   showEmoji, setShowEmoji, emojiCategory, setEmojiCategory,
   replyTo, setReplyTo, attachment, removeAttachment, uploading, sending, pickFile,
-  inputText, setInputText, sendMessage,
+  inputText, setInputText, sendMessage, onBack,
 }: Props) {
   return (
     <View style={styles.chatPanel}>
       {activeChannel ? (
-        <ChannelThreadView channel={activeChannel} onBack={() => { onCloseChannel(); onChannelsReload(); }} />
+        <ChannelThreadView channel={activeChannel} onBack={() => { onCloseChannel(); onChannelsReload(); onBack?.(); }} />
       ) : !activeConvo ? (
         <View style={styles.noConvoState}>
           <Feather name="message-circle" size={48} color={colors.textDim} />
@@ -74,7 +76,22 @@ export default function ChatPanel({
           behavior={KEYBOARD_BEHAVIOR}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
         >
-          <ChatHeader activeConvo={activeConvo} colors={colors} styles={styles} />
+          {onBack ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <TouchableOpacity
+                testID="messages-back"
+                onPress={onBack}
+                accessibilityRole="button"
+                accessibilityLabel="Back to conversations"
+                style={{ width: 44, height: 44, marginLeft: 4, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Feather name="arrow-left" size={22} color={colors.textMain} />
+              </TouchableOpacity>
+              <View style={{ flex: 1 }}><ChatHeader activeConvo={activeConvo} colors={colors} styles={styles} /></View>
+            </View>
+          ) : (
+            <ChatHeader activeConvo={activeConvo} colors={colors} styles={styles} />
+          )}
 
           {loadingThread ? (
             <ActivityIndicator color={colors.accentYellow} style={{ flex: 1 }} />

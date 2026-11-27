@@ -30,6 +30,8 @@ interface Props {
   conversations: Conversation[];
   newBtnRef: React.RefObject<any>;
   onNewPress: () => void;
+  /** Phones: the page header shows the title and New, so the list skips its own. */
+  hideTitle?: boolean;
   onOpenChannel: (ch: Channel) => void;
   onOpenConversation: (c: Conversation) => void;
   onAivorahBannerPress: () => void;
@@ -38,12 +40,13 @@ interface Props {
 export default function ConversationList({
   colors, styles, userRole, loadingConvos, unifiedInbox, activeConvoEmail,
   convoFilter, setConvoFilter, convoSearch, setConvoSearch, showChannels,
-  channels, totalUnread, conversations, newBtnRef, onNewPress,
+  channels, totalUnread, conversations, newBtnRef, onNewPress, hideTitle,
   onOpenChannel, onOpenConversation, onAivorahBannerPress,
 }: Props) {
   return (
     <View style={styles.sidebar}>
       {/* Big header */}
+      {!hideTitle && (
       <View style={styles.sidebarHeader}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Feather name="star" size={20} color={colors.accentYellow} />
@@ -65,6 +68,7 @@ export default function ConversationList({
           </TouchableOpacity>
         )}
       </View>
+      )}
 
       {/* Search — filters conversations & channels by name, WhatsApp-style. */}
       <View style={styles.convoSearchBar}>

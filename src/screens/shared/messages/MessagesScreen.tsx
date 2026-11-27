@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, TouchableOpacity, BackHandler, useWindowDimensions } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import Header from '../../../components/common/Header';
 import ScreenLayout from '../../../components/common/ScreenLayout';
 import { useTheme } from '../../../context/ThemeContext';
@@ -118,12 +119,39 @@ export default function MessagesScreen(_props: any) {
     else thread.startConversation({ id: AIVORAH_EMAIL, email: AIVORAH_EMAIL, name: 'Aivorah', role: 'teacher', context: '' });
   }
 
+  // Phones (< 600 px): the list and the chat were drawn side by side (a 280 px
+  // list plus a squeezed "Select a conversation" panel) with no page header, so
+  // the title ran under the status bar. Phones now get the shared header with
+  // New, then either the full-width list or the open chat with a back arrow.
+  const narrow = useWindowDimensions().width < 600;
+  const chatOpen = !!(thread.activeConvo || thread.activeChannel);
+  const closeChat = () => { thread.setActiveConvo(null); thread.setActiveChannel(null); };
+  useEffect(() => {
+    if (!narrow || !chatOpen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeChat(); return true; });
+    return () => sub.remove();
+  }, [narrow, chatOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const listStyles = narrow ? { ...styles, sidebar: [styles.sidebar, { width: '100%', flex: 1, borderRightWidth: 0 }] } : styles;
+
   return (
     <ScreenLayout>
-      <View style={styles.container}>
-        <ConversationList
+      {narrow && !chatOpen && (
+        <Header
+          title="Messages"
+          subtitle="Stay connected with Aivorah"
+          actions={userRole !== 'student' ? (
+            <TouchableOpacity testID="messages-new-button" ref={newBtnRef} style={styles.newBtn} onPress={onNewPress} activeOpacity={0.7}>
+              <Feather name="edit" size={13} color={colors.accentYellow} />
+              <Text style={styles.newBtnText}>New</Text>
+            </TouchableOpacity>
+          ) : undefined}
+        />
+      )}
+      <View style={[styles.container, narrow && { flexDirection: 'column' }]}>
+        {(!narrow || !chatOpen) && <ConversationList
+          hideTitle={narrow}
           colors={colors}
-          styles={styles}
+          styles={listStyles as any}
           userRole={userRole}
           loadingConvos={loadingConvos}
           unifiedInbox={unifiedInbox}
@@ -141,9 +169,10 @@ export default function MessagesScreen(_props: any) {
           onOpenChannel={thread.openChannel}
           onOpenConversation={thread.openConversation}
           onAivorahBannerPress={onAivorahBannerPress}
-        />
+        />}
 
-        <ChatPanel
+        {(!narrow || chatOpen) && <ChatPanel
+          onBack={narrow ? closeChat : undefined}
           colors={colors}
           styles={styles}
           userRole={userRole}
@@ -175,7 +204,7 @@ export default function MessagesScreen(_props: any) {
           inputText={thread.inputText}
           setInputText={thread.setInputText}
           sendMessage={thread.sendMessage}
-        />
+        />}
       </View>
 
       <EditMessageModal
