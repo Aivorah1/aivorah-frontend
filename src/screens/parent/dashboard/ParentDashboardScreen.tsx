@@ -27,6 +27,7 @@ import { WelcomeShapes } from '../../../components/common/WelcomeShapes';
 import ReportModal from './components/modals/ReportModal';
 import CredentialsModal from './components/modals/CredentialsModal';
 import AttendanceHistoryModal from './components/modals/AttendanceHistoryModal';
+import { WRAP_FLEX } from '../../../theme/wrapFlex';
 
 export default function ParentDashboardScreen({ navigation, route }: any) {
   const { colors, isDark } = useTheme();
@@ -443,7 +444,7 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
 
   // Achievements / Badges
   badgeGrid: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
-  badgeItem: { alignItems: 'center', gap: 6, flex: 1, minWidth: 60 },
+  badgeItem: { alignItems: 'center', gap: 6, ...WRAP_FLEX, minWidth: 60 },
   badgeIconWrap: {
     width: 48, height: 48, borderRadius: 12,
     backgroundColor: c.accentYellow + '18', borderWidth: 1, borderColor: c.accentYellow + '30',
@@ -459,7 +460,7 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
   },
   eventsLabel: { fontSize: 13, fontWeight: '700', color: c.textMain, fontFamily: fonts.serif, minWidth: 80 },
   eventsList: { flex: 1, flexDirection: 'row', gap: 16, flexWrap: 'wrap' },
-  eventItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 140 },
+  eventItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, ...WRAP_FLEX, minWidth: 140 },
   eventIconWrap: {
     width: 34, height: 34, borderRadius: 8,
     backgroundColor: c.accentYellow + '18', alignItems: 'center', justifyContent: 'center',

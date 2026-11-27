@@ -14,6 +14,7 @@ import { pdfSafeDeep } from './utils/pdfSafeText';
 import { enableUnicodeText } from './utils/pdfUnicodeText';
 import { textAfterFirstLine } from './utils/pdfLines';
 import { normalizeCurriculum } from '../../../utils/curriculum';
+import { WRAP_FLEX } from '../../../theme/wrapFlex';
 
 export default function ParentAIProgressReportScreen({ navigation, route }: any) {
   const { colors } = useTheme();
@@ -866,7 +867,7 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
 
   metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   metricCard: {
-    flex: 1, minWidth: 90, backgroundColor: c.cardDark, borderRadius: radius.lg,
+    ...WRAP_FLEX, minWidth: 90, backgroundColor: c.cardDark, borderRadius: radius.lg,
     borderWidth: 1, borderColor: c.borderColor, padding: spacing.md,
     alignItems: 'center', gap: 6,
   },
@@ -970,7 +971,7 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
   insideTitle: { fontSize: 16, fontWeight: '700', color: c.textMain, fontFamily: fonts.serif },
   insideGrid: { flexDirection: 'row', flexWrap: 'wrap', padding: spacing.md, gap: spacing.md, paddingTop: 0 },
   insideItem: {
-    flex: 1, minWidth: 160, backgroundColor: c.bgDark, borderRadius: radius.lg,
+    ...WRAP_FLEX, minWidth: 160, backgroundColor: c.bgDark, borderRadius: radius.lg,
     borderWidth: 1, borderColor: c.borderColor, padding: spacing.lg, gap: 6,
   },
   insideItemTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },

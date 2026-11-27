@@ -19,6 +19,7 @@ import ActivityOverviewCard from './components/ActivityOverviewCard';
 import SecurityAccountCard from './components/SecurityAccountCard';
 import ChangePasswordModal from './components/modals/ChangePasswordModal';
 import EditProfileModal from './components/modals/EditProfileModal';
+import { WRAP_FLEX } from '../../../theme/wrapFlex';
 
 export default function ParentProfileScreen({ navigation }: any) {
   const { colors } = useTheme();
@@ -175,7 +176,7 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
 
   // Quote panel
   heroQuote: {
-    flex: 1, minWidth: 180, backgroundColor: c.cardDark, borderRadius: 14,
+    ...WRAP_FLEX, minWidth: 180, backgroundColor: c.cardDark, borderRadius: 14,
     borderWidth: 1, borderColor: c.accentYellow + '30',
     padding: 18, gap: 4, justifyContent: 'center',
   },
@@ -195,7 +196,7 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
   // ── Two-col layout ──
   twoCol: { flexDirection: 'row', gap: spacing.lg, flexWrap: 'wrap' },
   card: {
-    flex: 1, minWidth: 280,
+    ...WRAP_FLEX, minWidth: 280,
     backgroundColor: c.cardDark, borderWidth: 1, borderColor: c.borderColor,
     borderRadius: radius.xl, padding: spacing.xl, overflow: 'hidden',
   },
@@ -237,7 +238,7 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
 
   secTilesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   secTile: {
-    flex: 1, minWidth: 180, flexDirection: 'row', alignItems: 'center', gap: 12,
+    ...WRAP_FLEX, minWidth: 180, flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: c.bgDark, borderWidth: 1, borderColor: c.borderColor,
     borderRadius: 14, padding: 14,
   },

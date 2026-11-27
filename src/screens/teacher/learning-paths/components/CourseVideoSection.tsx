@@ -4,6 +4,20 @@ import { Feather } from '@expo/vector-icons';
 import type { AppColors } from '../../../../theme';
 import type { CourseVideo } from '../types';
 
+// Android / iOS: plays the same course video file with expo-av (loaded only on
+// phones, so the web bundle and Jest never load the native module).
+function NativeCourseVideo({ url }: { url: string }) {
+  const { Video, ResizeMode } = require('expo-av');
+  return (
+    <Video
+      source={{ uri: url }}
+      useNativeControls
+      resizeMode={ResizeMode.CONTAIN}
+      style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 16, backgroundColor: '#050505' }}
+    />
+  );
+}
+
 interface Props {
   video: CourseVideo;
   vIndex: number;
@@ -37,12 +51,7 @@ export default function CourseVideoSection({ video, vIndex, isWide, colors, gold
                   display: 'block',
                 },
               })
-            : (
-              <View style={styles.nativeVideoFallback}>
-                <Feather name="play-circle" size={44} color={gold} />
-                <Text style={styles.nativeVideoText}>Course video available on web</Text>
-              </View>
-            )}
+            : <NativeCourseVideo url={video.url} />}
         </View>
 
         <View style={styles.videoSidePanel}>

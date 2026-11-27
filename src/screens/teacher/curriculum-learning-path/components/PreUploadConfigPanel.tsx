@@ -6,6 +6,7 @@ import { useTheme } from '../../../../context/ThemeContext';
 import { spacing, radius } from '../../../../theme';
 import type { AppColors } from '../../../../theme';
 import { CurriculumStatus, CurriculumProgress, UploadPhase } from '../types';
+import { WRAP_FLEX } from '../../../../theme/wrapFlex';
 
 export const CURRICULA = ['IB PYP', 'IB MYP', 'IB DP', 'CBSE', 'ICSE', 'Cambridge'];
 
@@ -272,7 +273,7 @@ const makeStyles = (colors: AppColors) => StyleSheet.create({
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   pill: { borderWidth: 1, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 9 },
   grid: { flexDirection: 'row', gap: spacing.lg, flexWrap: 'wrap' },
-  panel: { flex: 1, minWidth: 260, borderWidth: 1, borderRadius: radius.lg, padding: 18 },
+  panel: { ...WRAP_FLEX, minWidth: 260, borderWidth: 1, borderRadius: radius.lg, padding: 18 },
   dropZone: { borderWidth: 2, borderStyle: 'dashed', borderRadius: radius.lg, paddingVertical: 24, alignItems: 'center', justifyContent: 'center' },
   chooseBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.md },
   fileChip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: radius.md, padding: 10, marginTop: 12 },

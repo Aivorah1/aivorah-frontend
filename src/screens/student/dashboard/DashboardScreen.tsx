@@ -49,6 +49,7 @@ import { QuickActionsGrid } from './components/QuickActionsGrid';
 import { ContinueLearningCard } from './components/ContinueLearningCard';
 import { AICoachBanner } from './components/AICoachBanner';
 import { LearningPathCard } from './components/LearningPathCard';
+import { WRAP_FLEX } from '../../../theme/wrapFlex';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
@@ -728,7 +729,7 @@ export const makeStyles = (c: AppColors, isMobile: boolean, isDark: boolean) => 
   perfViewAll:     { borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
   perfViewAllTxt:  { fontSize: 11, fontWeight: '700' },
   perfInsightRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  perfInsightPill: { minWidth: 110, flex: 1, borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 9 },
+  perfInsightPill: { minWidth: 110, ...WRAP_FLEX, borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 9 },
   perfInsightPillWide: { minWidth: 130 },
   perfInsightValue: { fontSize: 17, fontWeight: '900', letterSpacing: -0.6 },
   perfInsightLabel: { fontSize: 10, marginTop: 2 },

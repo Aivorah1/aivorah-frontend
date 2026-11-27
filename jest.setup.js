@@ -17,6 +17,8 @@ jest.mock('expo-speech', () => ({
 // expo-av's native module (ExponentAV) does not exist under Jest. Clips and
 // recordings fail cleanly, so callers take their fallback / error paths.
 jest.mock('expo-av', () => ({
+  Video: (props) => require('react').createElement('Video', props),
+  ResizeMode: { CONTAIN: 'contain', COVER: 'cover', STRETCH: 'stretch' },
   Audio: {
     setAudioModeAsync: jest.fn(() => Promise.resolve()),
     requestPermissionsAsync: jest.fn(() => Promise.resolve({ granted: false })),

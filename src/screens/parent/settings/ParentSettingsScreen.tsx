@@ -27,6 +27,7 @@ import PasswordModal from './components/PasswordModal';
 import SsoInfoModal from './components/SsoInfoModal';
 import DeleteAccountModal from './components/DeleteAccountModal';
 import type { NotificationPrefs } from './types';
+import { WRAP_FLEX } from '../../../theme/wrapFlex';
 
 export default function ParentSettingsScreen({ navigation }: any) {
   const { colors, themeMode, setThemeMode } = useTheme();
@@ -166,7 +167,7 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
   scroll: { flex: 1 },
   content: { padding: spacing.xl, paddingBottom: 48 },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, alignItems: 'flex-start' },
-  col: { flex: 1, flexBasis: 0, minWidth: 340, gap: spacing.md },
+  col: { ...WRAP_FLEX, flexBasis: 0, minWidth: 340, gap: spacing.md },
 
   sectionLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.sm },
   sectionLabel: { fontFamily: fonts.serif, fontSize: 13, fontWeight: '700', color: c.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 },
@@ -205,7 +206,7 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
 
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, marginTop: spacing.sm },
   actionBtn: {
-    flex: 1, flexBasis: 0, minWidth: 220, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    ...WRAP_FLEX, flexBasis: 0, minWidth: 220, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
     paddingVertical: 16, borderRadius: radius.md, borderWidth: 1, borderColor: c.accentRed + '40', backgroundColor: c.accentRed + '0A',
   },
   actionBtnText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700' },

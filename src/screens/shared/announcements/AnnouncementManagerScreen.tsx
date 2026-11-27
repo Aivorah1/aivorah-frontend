@@ -32,6 +32,7 @@ import { SEVERITY_LABEL, severityColor } from './utils/severity';
 import { audienceLabel } from './utils/audience';
 import { displayStatus, DisplayStatus } from './utils/displayStatus';
 import { Announcement, AnnouncementAttachment } from './types';
+import { WRAP_FLEX } from '../../../theme/wrapFlex';
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Draft', scheduled: 'Scheduled', published: 'Published', expired: 'Expired', archived: 'Archived',
@@ -722,7 +723,7 @@ function makeStyles(colors: AppColors) {
       backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor,
       borderRadius: radius.md, padding: spacing.lg, marginBottom: 10, flexWrap: 'wrap',
     },
-    cardMain: { flex: 1, minWidth: 240 },
+    cardMain: { ...WRAP_FLEX, minWidth: 240 },
     cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     sevDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
     cardTitle: { flex: 1, fontFamily: fonts.serif, fontSize: 14.5, fontWeight: '700', color: colors.textHeading },

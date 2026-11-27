@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { spacing, radius, fonts } from '../../../theme';
 import type { AppColors } from '../../../theme';
+import { WRAP_FLEX } from '../../../theme/wrapFlex';
 
 export const makeStyles = (c: AppColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.bgDark },
@@ -20,7 +21,7 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   cardsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, alignItems: 'flex-start' },
 
   childCard: {
-    flex: 1, minWidth: 280, maxWidth: 380,
+    ...WRAP_FLEX, minWidth: 280, maxWidth: 380,
     backgroundColor: c.cardDark, borderWidth: 1,
     borderColor: c.borderColor, borderRadius: radius.xl,
     padding: spacing.xl, gap: spacing.lg,
@@ -58,12 +59,12 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   activityRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   activityText: { fontSize: 12, color: c.textMuted, flex: 1 },
 
-  emptyState: { flex: 1, minWidth: 280, alignItems: 'center', paddingVertical: 40, paddingHorizontal: 20, gap: spacing.md, borderRadius: 16, borderWidth: 1, borderColor: c.borderColor, backgroundColor: c.cardDark },
+  emptyState: { ...WRAP_FLEX, minWidth: 280, alignItems: 'center', paddingVertical: 40, paddingHorizontal: 20, gap: spacing.md, borderRadius: 16, borderWidth: 1, borderColor: c.borderColor, backgroundColor: c.cardDark },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: c.textHeading },
   emptySub: { fontSize: 15, lineHeight: 23, color: c.textMuted, textAlign: 'center', maxWidth: 420 },
 
   addChildCard: {
-    flex: 1, minWidth: 200,
+    ...WRAP_FLEX, minWidth: 200,
     backgroundColor: c.cardDark, borderWidth: 1,
     borderColor: c.borderColor, borderStyle: 'dashed',
     borderRadius: radius.xl, padding: spacing.xxl,

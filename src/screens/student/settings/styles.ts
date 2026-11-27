@@ -1,6 +1,7 @@
 import { StyleSheet, Platform } from 'react-native';
 import { spacing, radius, fonts } from '../../../theme';
 import type { AppColors } from '../../../theme';
+import { WRAP_FLEX } from '../../../theme/wrapFlex';
 
 export const makeStyles = (c: AppColors, isDark: boolean) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.bgDark },
@@ -59,7 +60,7 @@ export const makeStyles = (c: AppColors, isDark: boolean) => StyleSheet.create({
   iconRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 14 },
   iconBox: { width: 40, height: 40, borderRadius: radius.sm, borderWidth: 1, borderColor: c.borderColor, backgroundColor: 'rgba(255,255,255,0.02)', alignItems: 'center', justifyContent: 'center' },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, alignItems: 'flex-start' },
-  col: { flex: 1, flexBasis: 0, minWidth: 340 },
+  col: { ...WRAP_FLEX, flexBasis: 0, minWidth: 340 },
   gridWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   gridCell: { width: '48%', flexGrow: 1, minWidth: 200, borderWidth: 1, borderColor: c.borderColor, borderRadius: radius.md, padding: spacing.md, backgroundColor: c.cardDark },
   fieldLabel: { fontSize: 14, fontWeight: '600', color: c.textMain, marginBottom: 2 },
@@ -129,7 +130,7 @@ export const makeStyles = (c: AppColors, isDark: boolean) => StyleSheet.create({
   dangerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 2 },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, marginTop: spacing.lg },
   actionBtn: {
-    flex: 1, flexBasis: 0, minWidth: 280, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    ...WRAP_FLEX, flexBasis: 0, minWidth: 280, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
     paddingVertical: 18, borderRadius: radius.md,
     borderWidth: 1, borderColor: c.accentRed + '40',
     backgroundColor: c.accentRed + '0A',
