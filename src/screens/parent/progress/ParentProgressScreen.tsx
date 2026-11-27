@@ -193,6 +193,25 @@ export default function ParentProgressScreen({ navigation, route }: any) {
               <ActivityIndicator color='#BAA467' size="large" />
               <Text style={{ color: colors.textDim, fontFamily: fonts.serif, fontSize: 13 }}>Loading {child?.name}&apos;s progress...</Text>
             </View>
+          ) : !child ? (
+            // Mobile Phase 6 (3.3): with no linked child the page used to show a
+            // made-up "Student" card with zero XP / streak / study time. Show the
+            // dashboard's existing no-children state and Add Child action instead.
+            <View style={{ alignItems: 'center', paddingTop: 48, paddingHorizontal: 16, gap: 10 }} testID="parent-progress-no-children">
+              <Text style={{ fontSize: 18, fontWeight: '700', color: colors.textHeading, textAlign: 'center' }}>No children linked yet</Text>
+              <Text style={{ fontSize: 14.5, lineHeight: 21, color: colors.textMuted, textAlign: 'center', maxWidth: 420 }}>
+                Add a child to track learning, tasks, attendance and progress.
+              </Text>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('ParentMyKids')}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                style={{ marginTop: 8, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 22, borderRadius: 12, backgroundColor: colors.primary }}
+              >
+                <Feather name="plus" size={18} color={colors.onPrimary} />
+                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.onPrimary }}>Add Child</Text>
+              </TouchableOpacity>
+            </View>
           ) : (
             <>
               {/* ── ROW 1: Hero ── */}
