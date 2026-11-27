@@ -837,7 +837,11 @@ const makeStyles = (c: AppColors, s = false, st = false, sm = false) => StyleShe
     // Redesigned portals: controls wrap below the title instead of crushing it.
     ...(st ? { flexWrap: 'wrap', rowGap: 10, columnGap: 16 } : null),
   },
-  left: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, ...(st ? { flexShrink: 1, flexGrow: 1, flexBasis: 360, minWidth: 0 } : null) },
+  // flexBasis 360 sizes the title block inside the web header ROW. In the
+  // phone header (`mobileWrap`, a column) the same basis became a 360-pt
+  // HEIGHT, leaving the page title floating in a half-screen empty block on
+  // every native portal — so phones only shrink, never grow, the title block.
+  left: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, ...(st ? (sm ? { flexShrink: 1, minWidth: 0 } : { flexShrink: 1, flexGrow: 1, flexBasis: 360, minWidth: 0 }) : null) },
   menuBtn: {
     width: s ? 44 : 36, height: s ? 44 : 36, borderRadius: s ? 12 : radius.sm,
     backgroundColor: sm ? 'transparent' : c.cardDark, alignItems: 'center', justifyContent: 'center',
