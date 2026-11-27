@@ -73,13 +73,26 @@ class WebAudio implements PlatformAudio {
     if (this.audio) (this.audio as any).playbackRate = rate;
   }
 
+  // Bedtime Stories was silent on the web: this only marked the clip as
+  // "playing" (so the words highlighted) but never started the <audio>.
   async play() {
-    if (!this.audio) return;
-    if (this._loaded) {
-      this.emit('playing');
-    } else {
-      this._wantPlay = true;
+    const audio = this.audio as any;
+    if (!audio) return;
+    if (typeof audio.play === 'function') {
+      // The browser starts as soon as it has data; a rejection means it was blocked or failed.
+      try {
+        const started = audio.play();
+        if (started && typeof started.catch === 'function') {
+          started.catch((e: any) => { this._wantPlay = false; this.emit('error'); this.errorCb?.(e); });
+        }
+      } catch (e) {
+        this.emit('error');
+        this.errorCb?.(e);
+        return;
+      }
     }
+    // Report "playing" once the clip has data (the reader shows its loader until then).
+    if (this._loaded) this.emit('playing'); else this._wantPlay = true;
   }
 
   async pause() {
@@ -129,11 +142,14 @@ class NativeAudio implements PlatformAudio {
     this.statusCb?.(status, this._position, this._duration);
   }
 
+  // Phones were silent too: this called Audio.createAsync (which does not
+  // exist), passed the audio mode where expo-av expects a status callback,
+  // and listened with a method name expo-av does not have.
   private async ensureLoaded() {
     if (this.Sound) return;
     const expoAv = await import('expo-av');
     this.Sound = expoAv.Audio;
-    await this.Sound.createAsync({}, undefined, { shouldPlay: false });
+    await this.Sound.setAudioModeAsync({ playsInSilentModeIOS: true, shouldDuckAndroid: true }).catch(() => {});
   }
 
   async load(uri: string) {
@@ -142,34 +158,27 @@ class NativeAudio implements PlatformAudio {
     this.emit('loading');
     const { sound, status } = await this.Sound.Sound.createAsync(
       { uri },
-      { shouldPlay: false, isMuted: false },
-      { playsInSilentModeIOS: true },
+      { shouldPlay: false, isMuted: false, progressUpdateIntervalMillis: 200 },
     );
     this.sound = sound;
     this._duration = status.durationMillis ? status.durationMillis / 1000 : 0;
     this._position = status.positionMillis ? status.positionMillis / 1000 : 0;
     this._status = status.isLoaded ? 'idle' : 'loading';
 
-    this.sound.setOnPlaybackStatusUpdateListener((s: any) => {
+    this.sound.setOnPlaybackStatusUpdate((s: any) => {
       if (!s.isLoaded) {
-        this.emit('error');
-        this.errorCb?.(s.error);
+        if (s.error) { this.emit('error'); this.errorCb?.(s.error); }
         return;
       }
-      this._position = s.positionMillis / 1000;
-      this._duration = s.durationMillis / 1000;
-      if (s.isLoaded && s.didJustFinish) {
+      this._position = (s.positionMillis ?? 0) / 1000;
+      this._duration = (s.durationMillis ?? 0) / 1000;
+      if (s.didJustFinish) {
         this.emit('ended');
         this.endedCb?.();
         return;
       }
-      if (s.isPlaying) {
-        this.emit('playing');
-      } else if (s.isPaused) {
-        this.emit('paused');
-      } else if (this._status !== 'ended' && this._status !== 'error') {
-        this.emit('idle');
-      }
+      if (s.isPlaying) this.emit('playing');
+      else if (this._status === 'playing') this.emit('paused');
     });
   }
 
@@ -211,7 +220,7 @@ class NativeAudio implements PlatformAudio {
 
   async unload() {
     if (this.sound) {
-      try { this.sound.setOnPlaybackStatusUpdateListener(null); await this.sound.unloadAsync(); } catch {}
+      try { this.sound.setOnPlaybackStatusUpdate(null); await this.sound.unloadAsync(); } catch {}
       this.sound = null;
     }
     this._position = 0;
