@@ -12,6 +12,7 @@ import { useChildDeepLink } from '../../../hooks/useChildDeepLink';
 import { makeStyles } from './styles';
 import AssignmentDetailModal from './components/AssignmentDetailModal';
 import ParentAIReportModal from './components/ParentAIReportModal';
+import { KEYBOARD_BEHAVIOR } from '../../../theme/keyboard';
 
 function formatDue(iso: string): { label: string; isOverdue: boolean } {
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -222,7 +223,7 @@ export default function ParentAssignmentsScreen({ navigation, route }: any) {
 
         {/* Create Assignment Modal */}
         <Modal visible={showModal} animationType="slide" transparent onRequestClose={() => { setShowModal(false); resetForm(); }}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={{ flex: 1 }}>
             <View style={styles.modalOverlay}>
               <View style={styles.modalSheet}>
                 <View style={styles.modalHeader}>

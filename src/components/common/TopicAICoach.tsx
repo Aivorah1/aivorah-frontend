@@ -15,6 +15,7 @@ import SERVER_URL from '../../config/serverUrl';
 import { useReplyReader } from '../../hooks/useReplyReader';
 import { useSpeechToText, speechErrorMessage } from '../../hooks/useSpeechToText';
 import AIReplyText from './AIReplyText';
+import { KEYBOARD_BEHAVIOR } from '../../theme/keyboard';
 
 // ── Web Speech API helpers ──────────────────────────────────────────────────
 
@@ -382,7 +383,7 @@ export default function TopicAICoach({
         {/* Messages */}
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={KEYBOARD_BEHAVIOR}
         >
           <ScrollView
             ref={scrollRef}

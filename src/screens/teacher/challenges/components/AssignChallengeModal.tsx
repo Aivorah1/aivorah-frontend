@@ -7,6 +7,7 @@ import type { AppColors } from '../../../../theme';
 import type { Challenge, StudentItem } from '../services/teacherChallengesService';
 import type { makeStyles } from '../styles';
 import { initials } from './LeaderboardComponents';
+import { KEYBOARD_BEHAVIOR } from '../../../../theme/keyboard';
 
 function getDueDateLabel(offset: number) {
   const d = new Date(); d.setDate(d.getDate() + offset);
@@ -59,7 +60,7 @@ export default function AssignChallengeModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.modalOverlay} behavior={KEYBOARD_BEHAVIOR}>
         <TouchableOpacity style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} activeOpacity={1} onPress={onClose} />
         <View style={styles.modalSheet}>
           <View style={styles.modalHeader}>

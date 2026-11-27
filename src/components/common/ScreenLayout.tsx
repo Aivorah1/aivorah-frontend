@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, Text, Platform } from 'react-native';
+import { View, StyleSheet, Text, Platform, KeyboardAvoidingView } from 'react-native';
+import { KEYBOARD_BEHAVIOR } from '../../theme/keyboard';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useResponsive } from '../../hooks/useResponsive';
 import Sidebar from './Sidebar';
@@ -295,7 +296,8 @@ export default function ScreenLayout({ children, hideAIPanel }: ScreenLayoutProp
   if (nativeShellRole === 'student' || nativeShellRole === 'teacher' || nativeShellRole === 'parent' || nativeShellRole === 'school_admin') {
     return (
       <View style={styles.mobileContainer}>
-        <View style={{ flex: 1 }}>{content}</View>
+        {/* Lifts the page (not the tab bar) above the keyboard: forms in every portal stay visible while typing. */}
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>{content}</KeyboardAvoidingView>
         {nativeShellRole === 'student' ? <StudentTabBar />
           : nativeShellRole === 'teacher' ? <TeacherTabBar />
           : nativeShellRole === 'parent' ? <ParentTabBar /> : <SchoolAdminTabBar />}

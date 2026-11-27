@@ -6,10 +6,11 @@
  * the profile and finishes onboarding.
  */
 import React, { useState, useRef, useEffect } from 'react';
-import {
+import { KeyboardAvoidingView,
   View, Text, TouchableOpacity, TextInput, ScrollView,
   StyleSheet, Platform, Modal,
 } from 'react-native';
+import { KEYBOARD_BEHAVIOR } from '../../theme/keyboard';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
@@ -269,6 +270,7 @@ export default function OnboardingTeacherBoxes() {
 
   return (
     <View style={styles.screen}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
 
         {/* ── Header ── */}
@@ -521,6 +523,7 @@ export default function OnboardingTeacherBoxes() {
           </View>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* ── Leave-to-home confirmation ── */}
       <Modal transparent visible={showLeaveConfirm} animationType="fade" onRequestClose={() => setShowLeaveConfirm(false)}>

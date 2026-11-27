@@ -8,7 +8,8 @@
  * in hooks/, network calls in services/, sections in components/.
  */
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Platform } from 'react-native';
+import { KeyboardAvoidingView, View, Text, TouchableOpacity, ScrollView, StyleSheet, Platform } from 'react-native';
+import { KEYBOARD_BEHAVIOR } from '../../../theme/keyboard';
 import { Feather } from '@expo/vector-icons';
 import { useAuth, getPendingReturnRole } from '../../../context/AuthContext';
 import { Decorative } from '../../auth/authTheme';
@@ -95,6 +96,7 @@ export default function OnboardingParentBoxes() {
         onShare={submit.shareCredentials}
       />
 
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
 
         {/* ── Header ── */}
@@ -228,6 +230,7 @@ export default function OnboardingParentBoxes() {
           </View>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* ── Leave confirmation (home page, or back-to-teacher-dashboard when adding a parent profile) ── */}
       <LeaveConfirmModal

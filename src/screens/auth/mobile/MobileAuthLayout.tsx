@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { Decorative } from '../authTheme';
 import { P1, serif, useInsets, usePhase1Layout } from './tokens';
+import { KEYBOARD_BEHAVIOR } from '../../../theme/keyboard';
 
 /**
  * Native header used by sign-in, sign-up, recovery, verification, FAQs and
@@ -56,7 +57,7 @@ export default function MobileAuthLayout({
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: P1.canvas }}>
       <StatusBar style="dark" backgroundColor={P1.canvas} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
         <ScrollView
           style={{ flex: 1 }}
           keyboardShouldPersistTaps="handled"

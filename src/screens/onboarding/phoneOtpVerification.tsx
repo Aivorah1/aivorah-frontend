@@ -9,7 +9,8 @@
  * Web only — `handleSendOtp` rejects native platforms today.
  */
 import React, { useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Modal, Platform } from 'react-native';
+import { KeyboardAvoidingView, View, Text, TextInput, TouchableOpacity, Modal, Platform } from 'react-native';
+import { KEYBOARD_BEHAVIOR } from '../../theme/keyboard';
 import { Feather } from '@expo/vector-icons';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, signOut, RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
@@ -134,6 +135,7 @@ export function PhoneOtpModal({
 }: PhoneOtpModalProps & { mobileCode?: string }) {
   return (
     <Modal visible={otpModalVisible} transparent animationType="fade" onRequestClose={handleCancelOtp}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
       <View style={styles.modalOverlay}>
         <View style={styles.modalBox}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 }}>
@@ -163,6 +165,7 @@ export function PhoneOtpModal({
           </TouchableOpacity>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

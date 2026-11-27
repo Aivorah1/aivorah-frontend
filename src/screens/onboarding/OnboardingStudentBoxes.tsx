@@ -9,10 +9,11 @@
  * switch only swaps tokens, so nothing typed or selected is lost.
  */
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import {
+import { KeyboardAvoidingView,
   View, Text, TouchableOpacity, TextInput, ScrollView,
   StyleSheet, Platform, Modal, useWindowDimensions,
 } from 'react-native';
+import { KEYBOARD_BEHAVIOR } from '../../theme/keyboard';
 import { IS_NATIVE, serif, sans } from '../auth/mobile/tokens';
 import { GlobeArt, RulerSetSquareArt } from '../auth/mobile/art';
 import { Feather } from '@expo/vector-icons';
@@ -312,6 +313,7 @@ function StudentOnboarding() {
           <Decorative style={{ position: 'absolute', top: 104, right: 52 }}><PlaneArt width={96} /></Decorative>
         </>
       )}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
         {/* ── Header ── */}
@@ -583,6 +585,7 @@ function StudentOnboarding() {
         </View>
         <Text style={styles.footBrand} aria-hidden>Aivorah</Text>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* ── Leave-to-home confirmation ── */}
       <Modal transparent visible={showLeaveConfirm} animationType="fade" onRequestClose={() => setShowLeaveConfirm(false)}>

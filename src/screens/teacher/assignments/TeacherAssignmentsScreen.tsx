@@ -49,6 +49,7 @@ import { normalizeCurriculum } from '../../../utils/curriculum';
 import { useToast } from '../../../components/common/Toast';
 import { SharedToYou } from './prepare-worksheet/components/SharedToYou';
 import { preparedWorksheetFile } from './prepare-worksheet/utils/worksheetFiles';
+import { KEYBOARD_BEHAVIOR } from '../../../theme/keyboard';
 
 export default function TeacherAssignmentsScreen({ navigation, route }: any) {
   const { colors } = useTheme();
@@ -810,7 +811,7 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
             keeps the wizard's state (uploadStep etc.) intact so closing the
             preview returns the teacher exactly where they were. */}
         <Modal visible={showModal && !showInteractivePreview && !studentPreviewHtml} animationType="slide" transparent onRequestClose={() => { setShowModal(false); resetForm(); }}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={{ flex: 1 }}>
             <View style={[styles.modalOverlay, createMode === 'choose' && { justifyContent: 'center' }]}>
               <View style={[styles.modalSheet, createMode === 'choose' && { maxHeight: undefined, borderRadius: 22, maxWidth: 920 }]}>
                 <View style={styles.modalHeader}>

@@ -5,6 +5,7 @@ import { Feather } from '@expo/vector-icons';
 import MicButton from '../../../../components/common/MicButton';
 import { CHAT_SUGGESTIONS } from '../constants';
 import type { ChatMsg } from '../types';
+import { KEYBOARD_BEHAVIOR } from '../../../../theme/keyboard';
 
 export function ChatModal({
   colors, styles, visible, onClose,
@@ -16,7 +17,7 @@ export function ChatModal({
 }) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.chatOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.chatOverlay} behavior={KEYBOARD_BEHAVIOR}>
         <View style={[styles.chatBox, { backgroundColor: colors.cardDark, borderColor: colors.borderColor }]}>
           <View style={styles.chatHeader}>
             <View style={styles.chatHeaderLeft}>

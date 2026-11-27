@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Modal, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { KEYBOARD_BEHAVIOR } from '../../../../../theme/keyboard';
 
 export default function ChangePasswordModal({
   visible, onClose, currentPass, setCurrentPass, newPass, setNewPass, confirmPass, setConfirmPass,
@@ -15,7 +16,7 @@ export default function ChangePasswordModal({
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={s.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={s.modalOverlay} behavior={KEYBOARD_BEHAVIOR}>
         <View style={s.modalCard}>
           <View style={s.modalHeader}>
             <Text style={s.modalTitle}>Change Password</Text>

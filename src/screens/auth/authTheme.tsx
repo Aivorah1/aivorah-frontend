@@ -10,10 +10,11 @@
  * the forms, so typed input and selections survive.
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
+import { KeyboardAvoidingView,
   AccessibilityInfo, Animated, Appearance, Easing, Platform, Pressable, ScrollView, StyleProp, Text, TextInput,
   TextInputProps, View, ViewStyle, useWindowDimensions,
 } from 'react-native';
+import { KEYBOARD_BEHAVIOR } from '../../theme/keyboard';
 import { serif, sans } from './mobile/tokens';
 import ActivityIndicator from '../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
@@ -227,6 +228,7 @@ export function AuthShell({
   const { gutter, maxContent, isTablet, isTV } = useAuthLayout();
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, ...colorTransition() }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ flexGrow: 1, paddingBottom: isTablet ? 48 : 28 }}
@@ -259,6 +261,7 @@ export function AuthShell({
           <View style={[{ flexGrow: 1, justifyContent: center ? 'center' : 'flex-start', paddingTop: isTablet ? 12 : 6 }, contentStyle]}>{children}</View>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }

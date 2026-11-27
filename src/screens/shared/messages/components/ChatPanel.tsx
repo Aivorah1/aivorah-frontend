@@ -10,6 +10,7 @@ import ChatHeader from './ChatHeader';
 import MessageBubble from './MessageBubble';
 import MessageComposer from './MessageComposer';
 import EmojiPicker from './EmojiPicker';
+import { KEYBOARD_BEHAVIOR } from '../../../../theme/keyboard';
 
 interface Props {
   colors: AppColors;
@@ -70,8 +71,8 @@ export default function ChatPanel({
       ) : (
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={80}
+          behavior={KEYBOARD_BEHAVIOR}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
         >
           <ChatHeader activeConvo={activeConvo} colors={colors} styles={styles} />
 

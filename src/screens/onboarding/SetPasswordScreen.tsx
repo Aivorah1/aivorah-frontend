@@ -18,6 +18,7 @@ import AUTH_SERVER_URL from '../../config/authServerUrl';
 import { KeyArt } from '../auth/mobile/art';
 import { IS_NATIVE, P1, serif, sans } from '../auth/mobile/tokens';
 import PROFILE_SERVER_URL from '../../config/profileServerUrl';
+import { KEYBOARD_BEHAVIOR } from '../../theme/keyboard';
 
 const TEAL = '#5F8A86';
 
@@ -140,7 +141,7 @@ export default function SetPasswordScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
       <LinearGradient
         colors={IS_NATIVE ? [P1.canvas, P1.canvas, P1.canvas] : isDark ? ['#0B0B0B', '#141414', '#1C1A12'] : ['#F5F1E6', '#FAF7F0', '#FFFFFF']}
         style={{ flex: 1 }}

@@ -7,6 +7,7 @@ import { fonts } from '../../../../theme';
 import type { AppColors } from '../../../../theme';
 import type { ChatMsg } from '../types';
 import { CHAT_SUGGESTIONS } from '../constants';
+import { KEYBOARD_BEHAVIOR } from '../../../../theme/keyboard';
 
 interface ChatModalProps {
   visible: boolean;
@@ -28,7 +29,7 @@ export default function ChatModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.chatOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.chatOverlay} behavior={KEYBOARD_BEHAVIOR}>
         <View style={[styles.chatBox, { backgroundColor: isDark ? '#0B0B0B' : '#F5F3EE', borderColor: colors.borderColor }]}>
 
           <View style={[styles.chatHeader, { borderBottomColor: colors.borderColor }]}>
