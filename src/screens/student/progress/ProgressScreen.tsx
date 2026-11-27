@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import { spacing, radius, fonts } from '../../../theme';
@@ -123,7 +123,11 @@ export default function ProgressScreen({ navigation }: any) {
 }
 
 // ── Styles ───────────────────────────────────────────────────────────────────
-const makeStyles = (c: AppColors) => StyleSheet.create({
+const GRID_CELL = Platform.OS === 'web'
+  ? ({ flex: 1, minWidth: 140 } as const)
+  : ({ flexGrow: 1, flexShrink: 0, flexBasis: '45%', minWidth: 140 } as const);
+
+export const makeStyles = (c: AppColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.bgDark },
   scroll: { flex: 1 },
   content: { padding: spacing.xl, paddingBottom: 40 },
@@ -194,9 +198,11 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
   seeAll: { fontSize: 13, fontWeight: '600' },
 
   subjectsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.xxl },
+  // Android/iOS: `flex: 1` (basis 0) inside a wrapping row is mis-measured by
+  // Yoga, so cards grew very tall and the sections below drew over them. Phones
+  // use a real two-column basis instead; the web keeps its fluid columns.
   subjectCard: {
-    flex: 1,
-    minWidth: 140,
+    ...GRID_CELL,
     backgroundColor: c.cardDark,
     borderWidth: 1,
     borderColor: c.borderColor,
@@ -229,8 +235,7 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
 
   achieveGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: 20 },
   achieveCard: {
-    flex: 1,
-    minWidth: 140,
+    ...GRID_CELL,
     backgroundColor: c.cardDark,
     borderWidth: 1,
     borderColor: c.borderColor,
