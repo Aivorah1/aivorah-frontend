@@ -31,7 +31,7 @@ export function speechToTextSupported(): boolean {
 }
 
 /** Uploads a recorded clip and returns the spoken text ('' when nothing was heard). */
-async function transcribeClip(uri: string): Promise<string> {
+export async function transcribeClip(uri: string): Promise<string> {
   const form = new FormData();
   const ext = uri.split('.').pop()?.toLowerCase() || 'm4a';
   form.append('audio', { uri, name: `speech.${ext}`, type: ext === 'wav' ? 'audio/wav' : 'audio/m4a' } as any);

@@ -21,7 +21,7 @@ export default function BookPane({
   onReadFullBook: () => void;
 }) {
   return (
-    <View style={[styles.rightPane, { borderColor: colors.borderColor, backgroundColor: colors.bgDark }]}>
+    <View style={[styles.bookPane, { borderColor: colors.borderColor, backgroundColor: colors.bgDark }]}>
       <View style={{ marginHorizontal: 0, marginBottom: 8, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Feather name="file-text" size={12} color={colors.textMuted} />

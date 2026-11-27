@@ -11,7 +11,7 @@
  * Backend: aivorah-learning-paths-service /ai-teacher (routes/aiTeacher.js).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import Header from '../../../components/common/Header';
@@ -26,11 +26,15 @@ import { teacherAvatar } from './utils/buddyAvatar';
 import { greetingLine } from './utils/greeting';
 import { VoiceSession, type VoiceDrivers, type VoiceStatus } from './voice/VoiceSession';
 import { browserDrivers } from './voice/browserDrivers';
+import { nativeDrivers } from './voice/nativeDrivers';
+
+// Phones have no browser speech recognition: they record + transcribe instead.
+const defaultDrivers: VoiceDrivers = Platform.OS === 'web' ? browserDrivers : nativeDrivers;
 import { LipSync } from './avatar/lipSync';
 
 const LISTEN_HINT = 'Say your answer when you’re ready.';
 
-export default function AITeacherScreen({ navigation, drivers = browserDrivers }: { navigation: any; drivers?: VoiceDrivers }) {
+export default function AITeacherScreen({ navigation, drivers = defaultDrivers }: { navigation: any; drivers?: VoiceDrivers }) {
   const { colors } = useTheme();
   const { user } = useAuth();
   const { isMobile } = useResponsive();

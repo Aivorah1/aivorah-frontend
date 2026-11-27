@@ -386,6 +386,7 @@ export default function TopicAICoach({
         >
           <ScrollView
             ref={scrollRef}
+            nestedScrollEnabled // Android: scrolls even inside the lesson's Ask pane
             style={styles.msgList}
             contentContainerStyle={styles.msgContent}
             showsVerticalScrollIndicator={false}

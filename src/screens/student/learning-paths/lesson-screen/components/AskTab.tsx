@@ -47,6 +47,7 @@ export default function AskTab({
         {/* Scrolls as one column: the practice panel, then the chat. */}
         <ScrollView
           style={styles.leftScroll}
+          nestedScrollEnabled // Android: lets the chat list inside it scroll too
           contentContainerStyle={{ padding: spacing.xl, flexGrow: 1 }}
           showsVerticalScrollIndicator
           keyboardShouldPersistTaps="handled"

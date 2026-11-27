@@ -13,15 +13,15 @@ export const makeStyles = (c: AppColors, narrow = false) => StyleSheet.create({
   listenModeWrap: { flex: 1, minHeight: 0 },
 
   tabBarRow: narrow
-    ? { flexDirection: 'column', alignItems: 'stretch', gap: 8, marginHorizontal: spacing.lg, marginTop: 8 }
+    ? { flexDirection: 'column', alignItems: 'stretch', gap: 6, marginHorizontal: spacing.lg, marginTop: 6, marginBottom: 4 }
     : { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: spacing.xl },
   // Website Redesign, Phase 3: pill tabs; the active one is filled with the primary colour.
   tabBar: narrow
-    ? { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }
+    ? { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 6 }
     : { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tab: { ...(narrow ? { width: '48.5%' } : { flexGrow: 1, flexBasis: 120 }), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, paddingHorizontal: narrow ? 10 : 14, borderRadius: 999, borderWidth: 1.5 },
+  tab: { ...(narrow ? { width: '48.5%' } : { flexGrow: 1, flexBasis: 120 }), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: narrow ? 42 : 46, paddingHorizontal: narrow ? 10 : 14, borderRadius: 999, borderWidth: 1.5 },
   tabText: { fontSize: 14.5, fontWeight: '700' },
-  viewInBookBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderRadius: 999, minHeight: 44, paddingHorizontal: 16 },
+  viewInBookBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderRadius: 999, minHeight: narrow ? 42 : 44, paddingHorizontal: 16 },
   viewInBookText: { fontSize: 14.5, fontWeight: '700' },
 
   dualPane: { flex: 1, flexDirection: narrow ? 'column' : 'row', minHeight: 0 },
@@ -30,7 +30,11 @@ export const makeStyles = (c: AppColors, narrow = false) => StyleSheet.create({
   // Fixed under the scrolling text (Listen / AI Tutor play controls).
   listenControls: { borderTopWidth: 1, paddingHorizontal: spacing.xl, paddingVertical: 10, gap: 8 },
   leftPaneFull: { flex: 1 },
-  rightPane: narrow ? { maxHeight: '42%', borderTopWidth: 1, padding: spacing.md, gap: 8 } : { flex: 0.4, borderLeftWidth: 1, padding: spacing.lg, gap: 8 },
+  rightPane: narrow ? { maxHeight: '34%', borderTopWidth: 1, padding: spacing.md, gap: 8 } : { flex: 0.4, borderLeftWidth: 1, padding: spacing.lg, gap: 8 },
+  // The side book (Learn / Ask). On phones it would take a third of the
+  // screen and leave the lesson a thin strip to scroll, so it is hidden there:
+  // "View in Book" opens the full book instead.
+  bookPane: narrow ? { display: 'none' } : { flex: 0.4, borderLeftWidth: 1, padding: spacing.lg, gap: 8 },
   paneLabel: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, marginHorizontal: spacing.xl },
   paneLabelText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   bookFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, padding: 20 },
