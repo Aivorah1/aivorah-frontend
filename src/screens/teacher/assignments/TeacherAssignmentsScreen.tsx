@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, RefreshControl, Platform, KeyboardAvoidingView, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, RefreshControl, Platform, KeyboardAvoidingView, Image, useWindowDimensions } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import { spacing, radius } from '../../../theme';
@@ -58,6 +58,7 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [activeTab, setActiveTab] = useState('All');
+  const narrow = useWindowDimensions().width < 600;
   // Library is open: Quiz Library, or its "Shared to you" filter (Prepare Worksheet documents).
   const inLibrary = activeTab === 'Quiz Library' || activeTab === SHARED_TAB;
   const { showToast, ToastComponent } = useToast();
@@ -434,7 +435,45 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
             </TouchableOpacity>
           )}
 
-          {/* Create button + Tabs row */}
+          {/* Create button + Tabs row. Phones: the three filters sat in a
+              cramped strip next to Library and New, so "Completed" was cut off.
+              Below 600 px the filters are an equal-width segmented control and
+              Library / New sit underneath as two full buttons. */}
+          {narrow ? (
+            <View style={{ gap: 10 }}>
+              <View style={[styles.segment, inLibrary && { flexWrap: 'wrap' }, { borderColor: colors.borderColor, backgroundColor: colors.cardDark }]} accessibilityRole="tablist">
+                {(inLibrary ? [...TABS, SHARED_TAB] : TABS).map((tab) => {
+                  const on = activeTab === tab;
+                  return (
+                    <TouchableOpacity
+                      key={tab}
+                      style={[styles.segmentItem, inLibrary && { flexBasis: '45%' }, on && { backgroundColor: colors.primary }]}
+                      onPress={() => setActiveTab(tab)}
+                      activeOpacity={0.8}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: on }}
+                    >
+                      <Text style={[styles.segmentText, { color: on ? colors.onPrimary : colors.textMain }]} numberOfLines={1}>{tab}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  style={[styles.createBtn, styles.createBtnWide, inLibrary ? { backgroundColor: gold } : { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: gold }]}
+                  onPress={() => setActiveTab(inLibrary ? 'All' : 'Quiz Library')}
+                  activeOpacity={0.85}
+                >
+                  <Feather name="book-open" size={16} color={inLibrary ? '#0F0F0F' : gold} />
+                  <Text style={[styles.createBtnText, { fontSize: 14, color: inLibrary ? '#0F0F0F' : gold }]}>Library</Text>
+                </TouchableOpacity>
+                <TouchableOpacity testID="assignments-new" style={[styles.createBtn, styles.createBtnWide]} onPress={() => setShowModal(true)} activeOpacity={0.85}>
+                  <Feather name="plus" size={16} color={colors.onPrimary} />
+                  <Text style={[styles.createBtnText, { fontSize: 14 }]}>New</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : (
           <View style={styles.actionsRow}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
               {(inLibrary ? [...TABS, SHARED_TAB] : TABS).map((tab) => (
@@ -461,6 +500,7 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
               <Text style={styles.createBtnText}>New</Text>
             </TouchableOpacity>
           </View>
+          )}
 
           {/* ── QUIZ LIBRARY TAB ── */}
           {activeTab === 'Quiz Library' && (
@@ -813,7 +853,10 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
         <Modal visible={showModal && !showInteractivePreview && !studentPreviewHtml} animationType="slide" transparent onRequestClose={() => { setShowModal(false); resetForm(); }}>
           <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={{ flex: 1 }}>
             <View style={[styles.modalOverlay, createMode === 'choose' && { justifyContent: 'center' }]}>
-              <View style={[styles.modalSheet, createMode === 'choose' && { maxHeight: undefined, borderRadius: 22, maxWidth: 920 }]}>
+              {/* Phones: the chooser keeps the 90% height cap. Without it (and with a
+                  flex:1 content container) Yoga collapsed the sheet to its header and
+                  one line, so "+ New" looked broken on Android. */}
+              <View style={[styles.modalSheet, createMode === 'choose' && (Platform.OS === 'web' ? { maxHeight: undefined, borderRadius: 22, maxWidth: 920 } : { borderRadius: 22 })]}>
                 <View style={styles.modalHeader}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                     {createMode !== 'choose' && (
@@ -882,7 +925,7 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
                   </View>
                 )}
 
-                <ScrollView ref={uploadScrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.modalContent, createMode === 'choose' && { flex: 1, justifyContent: 'center' }]}>
+                <ScrollView ref={uploadScrollRef} showsVerticalScrollIndicator={false} style={Platform.OS === 'web' ? undefined : { flexGrow: 0, flexShrink: 1 }} contentContainerStyle={[styles.modalContent, createMode === 'choose' && Platform.OS === 'web' && { flex: 1, justifyContent: 'center' }]}>
 
                   {createMode === 'choose' && (
                     <CreationModeSelector
@@ -1031,6 +1074,10 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
   statLabel: { fontSize: 10, color: c.textDim, textAlign: 'center', fontWeight: '500' },
 
   actionsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  segment: { flexDirection: 'row', borderWidth: 1, borderRadius: 14, padding: 4, gap: 4 },
+  segmentItem: { flexGrow: 1, flexBasis: 0, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  segmentText: { fontSize: 14, fontWeight: '700' },
+  createBtnWide: { flex: 1, justifyContent: 'center', minHeight: 46, borderRadius: 14 },
   tabs: { gap: spacing.sm },
   tab: {
     paddingHorizontal: spacing.md, paddingVertical: 8,
