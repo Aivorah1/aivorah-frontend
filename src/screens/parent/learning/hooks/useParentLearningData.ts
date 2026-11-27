@@ -26,6 +26,7 @@ async function withSyllabusTopics(subs: any[], curriculum: string, grade: string
 
 export function useParentLearningData(parentEmail: string, targetChildId?: string) {
   const [children, setChildren] = useState<Child[]>([]);
+  const [childrenLoaded, setChildrenLoaded] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [subjects, setSubjects] = useState<any[]>([]);
   const [completedTopics, setCompletedTopics] = useState<string[]>([]);
@@ -45,7 +46,8 @@ export function useParentLearningData(parentEmail: string, targetChildId?: strin
           }
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setChildrenLoaded(true));
   }, [parentEmail, targetChildId]);
 
   const child = children[selectedIdx];
@@ -92,6 +94,6 @@ export function useParentLearningData(parentEmail: string, targetChildId?: strin
 
   return {
     children, selectedIdx, setSelectedIdx, child, childCurriculum, childGrade,
-    subjects, completedTopics, completedSet, loading, refreshing, analyticsReport, refresh,
+    subjects, completedTopics, completedSet, loading, refreshing, analyticsReport, refresh, childrenLoaded,
   };
 }

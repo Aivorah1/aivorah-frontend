@@ -191,4 +191,14 @@ describe('ParentLearningScreen Integration', () => {
       expect(parentLearningService.fetchCurriculumSubjects).toHaveBeenCalledWith('PYP 4', 'IB PYP');
     });
   });
+  it('shows the no-children state, not placeholder stats, when no child is linked', async () => {
+    (parentLearningService.fetchChildren as jest.Mock).mockResolvedValue([]);
+    const navigation = { navigate: jest.fn(), openDrawer: jest.fn() };
+    await render(<ParentLearningScreen navigation={navigation} route={{}} />);
+    expect(await screen.findByText('No children linked yet')).toBeTruthy();
+    expect(screen.queryByText(/topics done/)).toBeNull();
+    expect(screen.queryByText('Subjects Overview')).toBeNull();
+    await fireEvent.press(screen.getByText('Add Child'));
+    expect(navigation.navigate).toHaveBeenCalledWith('ParentMyKids');
+  });
 });

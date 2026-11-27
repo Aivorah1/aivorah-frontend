@@ -14,6 +14,7 @@ import StatsBanner from './components/StatsBanner';
 import SubjectCard from './components/SubjectCard';
 import SubjectDetailPanel from './components/SubjectDetailPanel';
 import { normalizeCurriculum } from '../../../utils/curriculum';
+import NoChildLinked from '../components/NoChildLinked';
 
 export default function ParentLearningScreen({ navigation, route }: any) {
   const { colors, isDark } = useTheme();
@@ -40,7 +41,7 @@ export default function ParentLearningScreen({ navigation, route }: any) {
 
   const {
     children, selectedIdx, setSelectedIdx, child, childCurriculum, childGrade,
-    subjects, completedTopics, completedSet, loading, refreshing, analyticsReport, refresh,
+    subjects, completedTopics, completedSet, loading, refreshing, analyticsReport, refresh, childrenLoaded,
   } = useParentLearningData(parentEmail, route?.params?.childId);
 
   const isIBPYP = childCurriculum === 'IB_PYP' || childCurriculum === 'IB PYP';
@@ -96,6 +97,10 @@ export default function ParentLearningScreen({ navigation, route }: any) {
             ))}
           </ScrollView>
 
+          {/* Mobile Phase 7 (3.1): no placeholder stats or "No content found" when no child is linked. */}
+          {childrenLoaded && !child ? (
+            <NoChildLinked onAddChild={() => navigation.navigate('ParentMyKids')} testID="parent-learning-no-children" />
+          ) : (<>
           <StatsBanner report={analyticsReport} colors={colors} isDark={isDark} />
 
           <View style={styles.summaryCard}>
@@ -167,6 +172,7 @@ export default function ParentLearningScreen({ navigation, route }: any) {
               )}
             </>
           )}
+          </>)}
         </ScrollView>
       </View>
     </ScreenLayout>
