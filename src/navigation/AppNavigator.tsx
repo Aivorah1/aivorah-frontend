@@ -31,6 +31,7 @@ const VideoPlayerScreen = screens.lazyScreen(() => import('@legacy/student-legac
 const NCERTChaptersScreen = screens.lazyScreen(() => import('@legacy/student-legacy/NCERTChaptersScreen'));
 const SubjectTopicsScreen = screens.lazyScreen(() => import('@legacy/student-legacy/SubjectTopicsScreen'));
 const SubjectSyllabusScreen = screens.lazyScreen(() => import('../screens/student/learning-paths/subject-syllabus/SubjectSyllabusScreen'));
+const ChapterExercisesScreen = screens.lazyScreen(() => import('../screens/student/learning-paths/chapter-exercises/ChapterExercisesScreen'));
 const TeacherPublishedLearningPathScreen = screens.lazyScreen(() => import('../screens/student/learning-paths/teacher-learning-paths/TeacherPublishedLearningPathScreen'));
 const Learn5EScreen = screens.lazyScreen(() => import('@legacy/student-legacy/Learn5EScreen'));
 const MathHelperScreen = screens.lazyScreen(() => import('@legacy/student-legacy/MathHelperScreen'));
@@ -112,6 +113,7 @@ function StudentNavigator() {
       <Drawer.Screen name="NCERTChapters" component={NCERTChaptersScreen} />
       <Drawer.Screen name="SubjectTopics" component={SubjectTopicsScreen} />
       <Drawer.Screen name="SubjectSyllabus" component={SubjectSyllabusScreen} />
+      <Drawer.Screen name="ChapterExercises" component={ChapterExercisesScreen} />
       <Drawer.Screen name="TeacherPublishedLearningPath" component={TeacherPublishedLearningPathScreen} />
       <Drawer.Screen name="LessonScreen" component={LessonScreen} />
       <Drawer.Screen name="Learn5E" component={Learn5EScreen} />

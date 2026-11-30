@@ -238,6 +238,10 @@ export default function SubjectSyllabusScreen({ navigation, route }: any) {
                   styles={styles}
                   onToggle={() => toggleChapter(ci)}
                   onOpenTopic={(ti) => openLesson(chapter, ci, ti)}
+                  onOpenExercises={() => navigation.navigate('ChapterExercises', {
+                    pdfFile: (chapter as any).pdfFile, subject, grade, curriculum,
+                    chapterNo: (chapter as any).unitNo ?? ci + 1, chapterTitle: chapter.title,
+                  })}
                 />
               ))}
             </ScrollView>
