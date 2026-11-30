@@ -79,35 +79,51 @@ describe('ChapterCard — single-lesson chapters (Lessons coming soon only when 
   });
 });
 
-describe('ChapterCard — end-of-chapter textbook exercises', () => {
+describe('ChapterCard — practice questions from the textbook (after the topics)', () => {
   const chapter = {
     unitNo: 1, title: 'Chemical Reactions and Equations', pdfFile: 'jesc101.pdf', hasExercises: true, pending: false,
     topics: [{ name: 'Chemical Equations' }, { name: 'Types of Reactions' }],
   };
-  const renderWith = (ch: any, done: string[], onOpenExercises?: () => void) => render(
+  const renderWith = (ch: any, done: string[], onOpenExercises?: () => void, isOpen = true) => render(
     <ChapterCard
-      chapter={ch} ci={0} topics={ch.topics} isOpen={false} completedSet={new Set(done)} isUnitShaped={false}
+      chapter={ch} ci={0} topics={ch.topics} isOpen={isOpen} completedSet={new Set(done)} isUnitShaped={false}
       colors={colors} styles={styles} onToggle={() => {}} onOpenTopic={() => {}} onOpenExercises={onOpenExercises}
     />,
   );
 
-  test('a finished chapter shows the exercises button, which opens them', async () => {
+  test('shown as the last item after the topics; a finished chapter opens the questions', async () => {
     const open = jest.fn();
     await renderWith(chapter, ['Chemical Equations', 'Types of Reactions'], open);
-    expect(screen.getByText('Exercises from the textbook')).toBeTruthy();
+    expect(screen.getByText('Practice questions from the textbook')).toBeTruthy();
+    expect(screen.getByTestId('chapter-exercises-note-0')).toHaveTextContent('The questions at the end of this chapter');
     fireEvent.press(screen.getByTestId('chapter-exercises-0'));
     expect(open).toHaveBeenCalledTimes(1);
   });
 
-  test('an unfinished chapter shows them locked', async () => {
-    await renderWith(chapter, ['Chemical Equations'], jest.fn());
-    expect(screen.queryByTestId('chapter-exercises-0')).toBeNull();
-    expect(screen.getByTestId('chapter-exercises-locked-0')).toBeTruthy();
+  test('an unfinished chapter shows it locked, with what is left', async () => {
+    const open = jest.fn();
+    await renderWith(chapter, ['Chemical Equations'], open);
+    expect(screen.getByTestId('chapter-exercises-note-0')).toHaveTextContent('Finish the last topic to unlock');
+    fireEvent.press(screen.getByTestId('chapter-exercises-0'));
+    expect(open).not.toHaveBeenCalled();
+    await renderWith(chapter, [], open);
+    expect(screen.getByTestId('chapter-exercises-note-0')).toHaveTextContent('Finish all 2 topics to unlock');
   });
 
-  test('a chapter without published exercises shows neither', async () => {
-    await renderWith({ ...chapter, hasExercises: undefined }, ['Chemical Equations', 'Types of Reactions'], jest.fn());
+  test('a book chapter whose questions are not built yet says they are being prepared and does not open', async () => {
+    const open = jest.fn();
+    await renderWith({ ...chapter, hasExercises: undefined }, ['Chemical Equations', 'Types of Reactions'], open);
+    expect(screen.getByTestId('chapter-exercises-note-0')).toHaveTextContent('Being prepared');
+    fireEvent.press(screen.getByTestId('chapter-exercises-0'));
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  test('not shown while the chapter is closed, for a teacher unit, or without a textbook PDF', async () => {
+    await renderWith(chapter, [], jest.fn(), false);
     expect(screen.queryByTestId('chapter-exercises-0')).toBeNull();
-    expect(screen.queryByTestId('chapter-exercises-locked-0')).toBeNull();
+    await renderWith({ ...chapter, teacherUnit: true }, [], jest.fn());
+    expect(screen.queryByTestId('chapter-exercises-0')).toBeNull();
+    await renderWith({ ...chapter, pdfFile: undefined }, [], jest.fn());
+    expect(screen.queryByTestId('chapter-exercises-0')).toBeNull();
   });
 });
