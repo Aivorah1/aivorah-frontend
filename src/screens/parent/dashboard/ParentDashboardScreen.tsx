@@ -14,6 +14,7 @@ import { useNotification } from '../../../context/NotificationContext';
 import type { ChildData } from './types';
 import { useParentDashboardData } from './hooks/useParentDashboardData';
 import { fetchCredentials, fetchAIReport } from './services/parentDashboardService';
+import { resetChildPasswordRequest } from '../my-kids/services/parentMyKidsService';
 import { formatStudyTime } from './utils/dashboardHelpers';
 import { downloadReportPDF } from './utils/reportPdf';
 
@@ -51,6 +52,9 @@ export default function ParentDashboardScreen({ navigation, route }: any) {
   const [credsChild, setCredsChild] = useState<ChildData | null>(null);
   const [creds, setCreds] = useState<any>(null);
   const [loadingCreds, setLoadingCreds] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
+  const [resetPasswordSuccess, setResetPasswordSuccess] = useState(false);
+  const [resetPasswordError, setResetPasswordError] = useState('');
   const [copiedField, setCopiedField] = useState('');
 
   const [reportModalVisible, setReportModalVisible] = useState(false);
@@ -83,11 +87,38 @@ export default function ParentDashboardScreen({ navigation, route }: any) {
     setCredsChild(child);
     setCreds(null);
     setLoadingCreds(true);
+    setResettingPassword(false);
+    setResetPasswordSuccess(false);
+    setResetPasswordError('');
     try {
       const data = await fetchCredentials(parentEmail, child.id);
       setCreds(data);
     } catch { setCreds(null); }
     finally { setLoadingCreds(false); }
+  }
+
+  async function handleResetChildPassword() {
+    if (!credsChild?.id || !parentEmail) return;
+    const targetChildId = credsChild.id;
+    setResettingPassword(true);
+    setResetPasswordError('');
+    try {
+      const frontendOrigin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://aivorah.ai';
+      const res = await resetChildPasswordRequest(parentEmail, targetChildId, frontendOrigin);
+      if (credsChild?.id !== targetChildId) return;
+      if (res.ok) {
+        setResetPasswordSuccess(true);
+      } else {
+        const body = await res.json().catch(() => null);
+        setResetPasswordError(body?.error || 'Could not send reset email. Please try again.');
+      }
+    } catch {
+      if (credsChild?.id === targetChildId) {
+        setResetPasswordError('Network error. Please try again.');
+      }
+    } finally {
+      if (credsChild?.id === targetChildId) setResettingPassword(false);
+    }
   }
 
   async function generateReport() {
@@ -274,7 +305,17 @@ export default function ParentDashboardScreen({ navigation, route }: any) {
         loading={loadingCreds}
         copiedField={copiedField}
         onCopy={copyToClipboard}
-        onClose={() => { setCredsChild(null); setCreds(null); }}
+        onResetPassword={handleResetChildPassword}
+        resettingPassword={resettingPassword}
+        resetPasswordSuccess={resetPasswordSuccess}
+        resetPasswordError={resetPasswordError}
+        onClose={() => {
+          setCredsChild(null);
+          setCreds(null);
+          setResettingPassword(false);
+          setResetPasswordSuccess(false);
+          setResetPasswordError('');
+        }}
         colors={colors}
         s={s}
       />

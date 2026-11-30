@@ -256,10 +256,11 @@ describe('ParentDashboardScreen', () => {
   });
 
   // Real honest-empty-state rule in CredentialsModal: no saved password ->
-  // a real explanatory message, never a fake/blank password field.
-  test('a child with no saved password shows the real "Password not saved" message, not a blank field', async () => {
-    global.fetch = jest.fn((url: string) => {
+  // a real explanatory message + authorized password reset action, never a blank field.
+  test('a child with no saved password shows password reset guidance and sends reset link on request', async () => {
+    global.fetch = jest.fn((url: string, init?: any) => {
       if (url.includes('/credentials')) return Promise.resolve({ ok: true, json: async () => ({ studentId: 'AN-1001', loginId: 'anaya@aivorah.demo' }) });
+      if (url.includes('/reset-password') && init?.method === 'POST') return Promise.resolve({ ok: true, json: async () => ({ ok: true }) });
       return jsonRes(url, [rawChild()]);
     }) as any;
     const user = userEvent.setup();
@@ -268,7 +269,11 @@ describe('ParentDashboardScreen', () => {
     await waitFor(() => expect(screen.getByTestId('child-card-creds-c1')).toBeTruthy());
     await user.press(screen.getByTestId('child-card-creds-c1'));
 
-    await waitFor(() => expect(screen.getByText(/Password not saved for this account/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Password not stored for security/)).toBeTruthy());
+    expect(screen.queryByText(/Remove and re-add this child/)).toBeNull();
+
+    await user.press(screen.getByTestId('credentials-reset-password-btn'));
+    await waitFor(() => expect(screen.getByText('Reset Link Sent to Your Email')).toBeTruthy());
   });
 
   // Regression test — "View Detailed Report" was previously dead: it called
