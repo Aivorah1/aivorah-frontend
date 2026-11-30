@@ -57,6 +57,8 @@ const ClassDetailScreen = screens.lazyScreen(() => import('../features/classes/c
 const StudentAttendanceScreen = screens.lazyScreen(() => import('../screens/student/attendance/StudentAttendanceScreen'));
 // Android / iOS: the More tab of the Student bottom bar.
 const StudentMoreScreen = screens.lazyScreen(() => import('../screens/student/mobile/StudentMoreScreen'));
+// Android / iOS: Switch Account, opened from My Profile.
+const SwitchAccountScreen = screens.lazyScreen(() => import('../features/switch-account/SwitchAccountScreen'));
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
 
@@ -138,6 +140,7 @@ function StudentNavigator() {
       <Drawer.Screen name="CurrentAffairsQuiz" component={CurrentAffairsQuizScreen} />
       <Drawer.Screen name="StudentAttendance" component={StudentAttendanceScreen} />
       <Drawer.Screen name="MyClasses" component={MyClassesScreen} />
+      <Drawer.Screen name="SwitchAccount" component={SwitchAccountScreen} />
       <Drawer.Screen name="ClassDetail" component={ClassDetailScreen} />
       <Drawer.Screen name="StudentMore" component={StudentMoreScreen} />
     </Drawer.Navigator>

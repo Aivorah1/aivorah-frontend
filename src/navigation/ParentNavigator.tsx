@@ -37,6 +37,8 @@ const ParentAttendanceScreen = screens.lazyScreen(() => import('../screens/paren
 const ParentControlsScreen = screens.lazyScreen(() => import('../screens/parent/parental-controls/ParentControlsScreen'));
 const ParentLearningScreen = screens.lazyScreen(() => import('../screens/parent/learning/ParentLearningScreen'));
 const ParentHelpScreen = screens.lazyScreen(() => import('../screens/parent/help-center/ParentHelpScreen'));
+// Android / iOS: Switch Account, opened from My Profile.
+const SwitchAccountScreen = screens.lazyScreen(() => import('../features/switch-account/SwitchAccountScreen'));
 
 const Drawer = createDrawerNavigator<ParentDrawerParamList>();
 
@@ -98,6 +100,7 @@ function ParentPortalNavigator() {
       <Drawer.Screen name="Resources" component={ResourcesScreen} />
       <Drawer.Screen name="Channels" component={ChannelsScreen} />
       <Drawer.Screen name="ParentMore" component={ParentMoreScreen} />
+      <Drawer.Screen name="SwitchAccount" component={SwitchAccountScreen} />
     </Drawer.Navigator>
   );
 }

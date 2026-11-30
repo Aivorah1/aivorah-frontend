@@ -15,6 +15,7 @@ import {
   PasswordEye, PrimaryButton, OutlineButton, OrDivider, Notice, TextLink, SelectChip, RoleTile, Checkbox,
   ShapeFrame, PencilArt, GlidingPlane, RulerArt, Sparks, FadeIn, Decorative, focusRing, SANS, SERIF,
 } from './authTheme';
+import { addAccountEmailHint, cancelAddAccount, isAddAccountPending } from '../../features/switch-account/addAccountFlow';
 import MobileAuthLayout from './mobile/MobileAuthLayout';
 import WelcomeScreen from './mobile/WelcomeScreen';
 import { FaqsScreen, HelpScreen } from './mobile/InfoScreens';
@@ -213,7 +214,8 @@ function LoginForm({ onDone, onSwitchSignup, onSwitchForgot, signInEmail, signIn
 }) {
   const { t } = useHomeTheme();
   // Sign-in needs NO role — returning users' role comes from their account.
-  const [email, setEmail] = useState('');
+  // Prefilled only when re-signing in to a saved account whose session expired.
+  const [email, setEmail] = useState(addAccountEmailHint);
   const [pass, setPass] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
@@ -731,6 +733,8 @@ export default function LandingScreen() {
 type NativeInfoPage = 'faqs' | 'help';
 
 function initialPage(): AuthPage {
+  // Android / iOS "Add Another Account" (Switch Account) opens Sign In directly.
+  if (!IS_WEB && isAddAccountPending()) return 'signin';
   if (!IS_WEB || typeof window === 'undefined') return 'home';
   // ?signin=1 (used after email verification in another browser) opens Sign In.
   if (new URLSearchParams(window.location.search).get('signin') === '1') return 'signin';
@@ -779,7 +783,13 @@ function LandingRoutes() {
   // Android hardware Back on a page → homepage.
   useEffect(() => {
     if (IS_WEB || page === 'home') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setPage('home'); return true; });
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      // Adding another account (Switch Account): same as the on-screen Back below.
+      if (!isAddAccountPending()) setPage('home');
+      else if (page !== 'signin') setPage('signin');
+      else cancelAddAccount().then((resumed) => { if (!resumed) setPage('home'); });
+      return true;
+    });
     return () => sub.remove();
   }, [page]);
 
@@ -836,7 +846,16 @@ function LandingRoutes() {
     if (page !== 'signin') go('signin');
   }, [authError]);
 
-  const toHome = () => go('home');
+  // Back while adding another account: Sign In returns to the account that
+  // started it; the other pages go back to Sign In.
+  const toHome = () => {
+    if (!IS_WEB && isAddAccountPending()) {
+      if (page !== 'signin') { go('signin'); return; }
+      cancelAddAccount().then((resumed) => { if (!resumed) go('home'); });
+      return;
+    }
+    go('home');
+  };
   let content: React.ReactNode;
   if (page === 'signin') {
     content = (
