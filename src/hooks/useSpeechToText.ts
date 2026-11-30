@@ -18,6 +18,7 @@ import { Platform } from 'react-native';
 // expo-av is loaded only on Android / iOS (web + Jest never load the native module).
 const nativeAudio = (): typeof import('expo-av')['Audio'] => require('expo-av').Audio;
 import LEARNING_PATHS_SERVER_URL from '../config/learningPathsServerUrl';
+import { authHeader } from '../services/authHeader';
 
 export type SpeechError = 'not-allowed' | 'no-microphone' | 'network' | 'unsupported' | 'other';
 
@@ -30,12 +31,18 @@ export function speechToTextSupported(): boolean {
   return Platform.OS !== 'web' || !!recognitionClass();
 }
 
-/** Uploads a recorded clip and returns the spoken text ('' when nothing was heard). */
+/**
+ * Uploads a recorded clip and returns the spoken text ('' when nothing was heard).
+ * /read-aloud/* is signed-in only (requireStudentAuth), so the clip carries the
+ * student's Firebase token; without it every clip came back 401 and phones never
+ * heard the student.
+ */
 export async function transcribeClip(uri: string): Promise<string> {
   const form = new FormData();
   const ext = uri.split('.').pop()?.toLowerCase() || 'm4a';
   form.append('audio', { uri, name: `speech.${ext}`, type: ext === 'wav' ? 'audio/wav' : 'audio/m4a' } as any);
-  const res = await fetch(`${LEARNING_PATHS_SERVER_URL}/read-aloud/transcribe`, { method: 'POST', body: form });
+  // No Content-Type: fetch sets the multipart boundary itself.
+  const res = await fetch(`${LEARNING_PATHS_SERVER_URL}/read-aloud/transcribe`, { method: 'POST', headers: await authHeader(), body: form });
   if (!res.ok) throw new Error(`transcribe ${res.status}`);
   const data = await res.json();
   return String(data?.transcript || '').trim();
