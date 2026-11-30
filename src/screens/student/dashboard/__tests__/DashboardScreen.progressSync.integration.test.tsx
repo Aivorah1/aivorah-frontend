@@ -10,6 +10,9 @@ import DashboardScreen from '../DashboardScreen';
 
 // Continue Learning is a website-only card (hidden in the Android/iOS app), and
 // jest-expo runs as iOS by default, so this suite renders the dashboard as the web app.
+// Week at a Glance has its own tests (src/features/week-at-a-glance); stub its
+// card so this screen's fetch/navigation mocks stay about the dashboard itself.
+jest.mock('../../../../features/week-at-a-glance/components/WeekAtAGlanceCard', () => function MockWeekAtAGlanceCard() { return null; });
 jest.mock('react-native/Libraries/Utilities/Platform', () => ({
   __esModule: true,
   default: { OS: 'web', select: (obj: any) => obj.web ?? obj.default },

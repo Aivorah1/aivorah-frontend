@@ -28,6 +28,7 @@ import ReportModal from './components/modals/ReportModal';
 import CredentialsModal from './components/modals/CredentialsModal';
 import AttendanceHistoryModal from './components/modals/AttendanceHistoryModal';
 import { WRAP_FLEX } from '../../../theme/wrapFlex';
+import WeekAtAGlanceCard from '../../../features/week-at-a-glance/components/WeekAtAGlanceCard';
 
 export default function ParentDashboardScreen({ navigation, route }: any) {
   const { colors, isDark } = useTheme();
@@ -196,6 +197,12 @@ export default function ParentDashboardScreen({ navigation, route }: any) {
           {/* ── Row 2: Weekly Snapshot ── */}
           {child.id ? (
             <>
+              {/* Week at a Glance — only once a child is linked (otherwise the
+                  "Add Your Child" state above stays as it is). */}
+              <View style={{ marginTop: 22 }}>
+                <WeekAtAGlanceCard role="parent" navigation={navigation} childId={child.id} />
+              </View>
+
               <Text style={[s.sectionTitle, { marginTop: 22, marginBottom: 12 }]}>{child.name}&apos;s Weekly Snapshot</Text>
 
               <WeeklySnapshotStats

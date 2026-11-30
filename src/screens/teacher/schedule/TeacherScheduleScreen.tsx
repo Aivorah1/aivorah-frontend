@@ -21,12 +21,17 @@ import WeekNavBar from './components/WeekNavBar';
 import CalendarGrid from './components/CalendarGrid';
 import EventFormModal from './components/EventFormModal';
 import EventDetailModal from './components/EventDetailModal';
+import { ScheduleTabsBar, useScheduleTab } from '../../../features/week-at-a-glance/components/ScheduleTabs';
+import WeekAtAGlanceView from '../../../features/week-at-a-glance/components/WeekAtAGlanceView';
+import TimetableScreen from '../../shared/timetable/TimetableScreen';
 
-export default function TeacherScheduleScreen({ navigation }: any) {
+export default function TeacherScheduleScreen({ navigation, route }: any) {
   const { colors } = useTheme();
   const gold = colors.accentYellow;
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
+  // Week at a Glance | Calendar | Timetable — the Calendar stays mounted (hidden).
+  const [tab, setTab] = useScheduleTab(route);
 
   // Shared between the week-scroll effect and the initial data fetch so the
   // "scroll to today's column" behavior only fires once, on first load —
@@ -81,13 +86,20 @@ export default function TeacherScheduleScreen({ navigation }: any) {
           <View style={{ flex: 1 }}>
             <Header title="Class Schedule" subtitle="Create sessions and deadlines for students." />
           </View>
-          <TouchableOpacity testID="teacher-schedule-add-event-button" style={styles.addEventBtnTop} onPress={() => form.openModal()} activeOpacity={0.8}>
+          <TouchableOpacity testID="teacher-schedule-add-event-button" style={styles.addEventBtnTop} onPress={() => { setTab('calendar'); form.openModal(); }} activeOpacity={0.8}>
             <Feather name="plus" size={15} color={colors.onPrimary} />
             <Text style={styles.addEventBtnTopText}>New Event</Text>
           </TouchableOpacity>
         </View>
 
-        <ScrollView ref={scheduleScrollRef} style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScheduleTabsBar value={tab} onChange={setTab} />
+
+        {tab === 'week' && (
+          <WeekAtAGlanceView role="teacher" navigation={navigation} onShowCalendar={() => setTab('calendar')} />
+        )}
+        {tab === 'timetable' && <TimetableScreen embedded navigation={navigation} />}
+
+        <ScrollView ref={scheduleScrollRef} style={[styles.scroll, tab !== 'calendar' && { display: 'none' }]} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
           {/* Info banner */}
           <View style={styles.infoBanner}>
@@ -102,7 +114,7 @@ export default function TeacherScheduleScreen({ navigation }: any) {
           {loading ? (
             <ActivityIndicator size="large" color={gold} style={{ marginTop: 40 }} />
           ) : (
-            <View style={styles.mainLayout} onLayout={(e) => { onScheduleGridLayout(e); setGridWidth(e.nativeEvent.layout.width); }}>
+            <View style={styles.mainLayout} onLayout={(e) => { if (e.nativeEvent.layout.width <= 0) return; onScheduleGridLayout(e); setGridWidth(e.nativeEvent.layout.width); }}>
               <CalendarGrid
                 colors={colors}
                 gold={gold}

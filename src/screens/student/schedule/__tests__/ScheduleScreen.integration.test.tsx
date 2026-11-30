@@ -48,6 +48,16 @@ function baseScheduleEventsState(overrides: any = {}) {
 jest.mock('../hooks/useScheduleEvents', () => ({
   useScheduleEvents: (...args: any[]) => (global as any).__mockUseScheduleEvents(...args),
 }));
+// Week at a Glance and Timetable have their own tests; stubbed here so these
+// tests cover only how the Schedule screen switches between its tabs.
+jest.mock('../../../../features/week-at-a-glance/components/WeekAtAGlanceView', () => {
+  const { Text } = require('react-native');
+  return function MockWeekView() { return <Text testID="mock-week-view">week</Text>; };
+});
+jest.mock('../../../shared/timetable/TimetableScreen', () => {
+  const { Text } = require('react-native');
+  return function MockTimetable(props: any) { return <Text testID="mock-timetable">{props.embedded ? 'embedded' : 'standalone'}</Text>; };
+});
 jest.mock('../hooks/useBrowserNotifications', () => ({ useBrowserNotifications: () => {} }));
 jest.mock('../../../../services/authHeader', () => ({ authHeader: jest.fn(async () => ({ Authorization: 'Bearer test-token' })) }));
 
@@ -199,5 +209,37 @@ describe('ScheduleScreen — removing an event', () => {
     await user.press(await screen.findByTestId('schedule-delete-event-ev-77'));
 
     expect(mockRemoveEvent).toHaveBeenCalledWith('ev-77', '2026-04-13');
+  });
+});
+
+describe('ScheduleScreen — Week at a Glance | Calendar | Timetable tabs', () => {
+  test('opened from the sidebar it shows the Calendar, as before', async () => {
+    await render(<ScheduleScreen navigation={navProp()} />);
+    expect(await screen.findByTestId('schedule-tab-week')).toBeTruthy();
+    expect(screen.getByTestId('schedule-filter-all')).toBeTruthy();
+    expect(screen.queryByTestId('mock-week-view')).toBeNull();
+  });
+
+  test('"View Full Week" (tab: week) opens Week at a Glance; the Calendar tab brings the calendar back', async () => {
+    const user = userEvent.setup();
+    await render(<ScheduleScreen navigation={navProp()} route={{ params: { tab: 'week', openedAt: 1 } }} />);
+    expect(await screen.findByTestId('mock-week-view')).toBeTruthy();
+    await user.press(screen.getByTestId('schedule-tab-calendar'));
+    expect(screen.queryByTestId('mock-week-view')).toBeNull();
+    expect(screen.getByTestId('schedule-week-label')).toBeTruthy();
+  });
+
+  test('the Timetable tab shows the existing timetable inside Schedule', async () => {
+    const user = userEvent.setup();
+    await render(<ScheduleScreen navigation={navProp()} />);
+    await user.press(await screen.findByTestId('schedule-tab-timetable'));
+    expect(screen.getByTestId('mock-timetable').props.children).toBe('embedded');
+  });
+
+  test('New Event from another tab switches to the Calendar first', async () => {
+    const user = userEvent.setup();
+    await render(<ScheduleScreen navigation={navProp()} route={{ params: { tab: 'week', openedAt: 2 } }} />);
+    await user.press(await screen.findByTestId('schedule-add-event-button'));
+    expect(screen.queryByTestId('mock-week-view')).toBeNull();
   });
 });
