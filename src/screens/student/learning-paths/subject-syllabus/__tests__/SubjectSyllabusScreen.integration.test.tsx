@@ -24,13 +24,15 @@ jest.mock('../../../../../context/ThemeContext', () => ({
   } }),
 }));
 
+let mockCompletedTopics: string[] = [];
 jest.mock('../../../../../context/StudentDataContext', () => ({
-  useStudentData: () => ({ stats: { completedTopics: [] } }),
+  useStudentData: () => ({ stats: { completedTopics: mockCompletedTopics } }),
 }));
 
 jest.mock('../../../../../components/common/Header', () => {
   const { View } = require('react-native');
-  return { __esModule: true, default: () => <View testID="header-stub" /> };
+  // The screen draws its content through Header's renderContent, so the stub must call it.
+  return { __esModule: true, default: ({ renderContent }: any) => <View testID="header-stub">{renderContent?.()}</View> };
 });
 
 jest.mock('../../../../../components/common/ScreenLayout', () => {
@@ -52,6 +54,7 @@ function routeProp(params: any = {}) {
 
 beforeEach(() => {
   mockSubjectEdits = null;
+  mockCompletedTopics = [];
   global.fetch = jest.fn().mockResolvedValue(jsonRes({ units: [] })) as any;
 });
 
@@ -310,5 +313,21 @@ describe('ICSE / Cambridge — browsable syllabus, every topic Coming soon', () 
 
     await user.press(screen.getByTestId('coming-soon-close'));
     await waitFor(() => expect(screen.queryByTestId('coming-soon-dialog')).toBeNull());
+  });
+});
+
+describe('SubjectSyllabusScreen — end-of-chapter textbook exercises', () => {
+  test('a finished chapter with published exercises opens them with its PDF, number and title', async () => {
+    global.fetch = jest.fn().mockResolvedValue(jsonRes({
+      units: [{ unitNo: 3, title: 'Metals and Non-metals', pdfFile: 'jesc103.pdf', hasExercises: true, pending: false, topics: [{ name: 'Physical Properties', kind: 'section' }] }],
+    })) as any;
+    mockCompletedTopics = ['Physical Properties'];
+    const nav = navProp();
+    const user = userEvent.setup();
+    await render(<SubjectSyllabusScreen navigation={nav} route={routeProp({ subject: 'Science', grade: 'Grade 10' })} />);
+    await user.press(await screen.findByTestId('chapter-exercises-0'));
+    expect(nav.navigate).toHaveBeenCalledWith('ChapterExercises', {
+      pdfFile: 'jesc103.pdf', subject: 'Science', grade: 'Grade 10', curriculum: 'CBSE', chapterNo: 3, chapterTitle: 'Metals and Non-metals',
+    });
   });
 });

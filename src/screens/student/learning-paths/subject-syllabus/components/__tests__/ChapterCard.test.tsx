@@ -7,7 +7,7 @@
 // confirmed as NOT pending must render as available, not "Coming soon".
 
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import ChapterCard from '../ChapterCard';
 import { makeStyles } from '../../styles';
 
@@ -76,5 +76,38 @@ describe('ChapterCard — single-lesson chapters (Lessons coming soon only when 
 
     expect(screen.getByText('Lessons coming soon')).toBeTruthy();
     expect(screen.getByText('Coming soon')).toBeTruthy();
+  });
+});
+
+describe('ChapterCard — end-of-chapter textbook exercises', () => {
+  const chapter = {
+    unitNo: 1, title: 'Chemical Reactions and Equations', pdfFile: 'jesc101.pdf', hasExercises: true, pending: false,
+    topics: [{ name: 'Chemical Equations' }, { name: 'Types of Reactions' }],
+  };
+  const renderWith = (ch: any, done: string[], onOpenExercises?: () => void) => render(
+    <ChapterCard
+      chapter={ch} ci={0} topics={ch.topics} isOpen={false} completedSet={new Set(done)} isUnitShaped={false}
+      colors={colors} styles={styles} onToggle={() => {}} onOpenTopic={() => {}} onOpenExercises={onOpenExercises}
+    />,
+  );
+
+  test('a finished chapter shows the exercises button, which opens them', async () => {
+    const open = jest.fn();
+    await renderWith(chapter, ['Chemical Equations', 'Types of Reactions'], open);
+    expect(screen.getByText('Exercises from the textbook')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('chapter-exercises-0'));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  test('an unfinished chapter shows them locked', async () => {
+    await renderWith(chapter, ['Chemical Equations'], jest.fn());
+    expect(screen.queryByTestId('chapter-exercises-0')).toBeNull();
+    expect(screen.getByTestId('chapter-exercises-locked-0')).toBeTruthy();
+  });
+
+  test('a chapter without published exercises shows neither', async () => {
+    await renderWith({ ...chapter, hasExercises: undefined }, ['Chemical Equations', 'Types of Reactions'], jest.fn());
+    expect(screen.queryByTestId('chapter-exercises-0')).toBeNull();
+    expect(screen.queryByTestId('chapter-exercises-locked-0')).toBeNull();
   });
 });
