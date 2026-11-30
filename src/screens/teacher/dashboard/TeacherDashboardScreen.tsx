@@ -19,6 +19,7 @@ import StudentOverviewCard from './components/StudentOverviewCard';
 import ClassProgressCard from './components/ClassProgressCard';
 import InsightsColumns from './components/InsightsColumns';
 import TeachingInsightsSummaryCard from './components/TeachingInsightsSummaryCard';
+import WeekAtAGlanceCard from '../../../features/week-at-a-glance/components/WeekAtAGlanceCard';
 import { renderLearningPathModal } from './components/modals/LearningPathModals';
 import { renderAssignmentModal } from './components/modals/AssignmentModals';
 import { renderChallengeModal } from './components/modals/ChallengeModals';
@@ -177,6 +178,9 @@ export default function TeacherDashboardScreen({ navigation }: any) {
               />
             </View>
           </View>
+
+          {/* Week at a Glance — below the top three cards. */}
+          <WeekAtAGlanceCard role="teacher" navigation={navigation} />
 
           {/* AI Suggested Action — web-only on Android/iOS. Contains the
               "Create First Assignment" call-to-action; native teacher flow

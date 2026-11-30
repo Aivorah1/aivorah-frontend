@@ -33,7 +33,9 @@ export function clashMessage(clashes: TimetableClash[]): string {
   return `You are in two classes at once: ${list}. Ask your school admin to fix the timetable.`;
 }
 
-export default function TimetableScreen({ navigation, route }: any) {
+// embedded: rendered inside another screen (the Schedule screen's Timetable
+// tab), which already draws the page layout and header.
+export default function TimetableScreen({ navigation, route, embedded = false }: any) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
@@ -79,10 +81,11 @@ export default function TimetableScreen({ navigation, route }: any) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch on class-selection change, external sync
   useEffect(() => { if (selected) loadTimetable(selected); }, [selected, loadTimetable]);
 
+  const Layout = embedded ? React.Fragment : ScreenLayout;
   return (
-    <ScreenLayout>
+    <Layout>
       <View style={styles.screen}>
-        <Header title="Timetable" subtitle="Weekly class schedule" onMenuPress={() => navigation?.openDrawer?.()} />
+        {!embedded && <Header title="Timetable" subtitle="Weekly class schedule" onMenuPress={() => navigation?.openDrawer?.()} />}
 
         {/* Class selector + actions */}
         <View style={styles.toolbar}>
@@ -295,7 +298,7 @@ export default function TimetableScreen({ navigation, route }: any) {
           onSave={onSavePeriods}
         />
       </View>
-    </ScreenLayout>
+    </Layout>
   );
 }
 
