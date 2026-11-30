@@ -23,16 +23,21 @@ import WeekNavBar from './components/WeekNavBar';
 import CalendarGrid from './components/CalendarGrid';
 import EventFormModal from './components/EventFormModal';
 import EventDetailModal from './components/EventDetailModal';
+import { ScheduleTabsBar, useScheduleTab } from '../../../features/week-at-a-glance/components/ScheduleTabs';
+import WeekAtAGlanceView from '../../../features/week-at-a-glance/components/WeekAtAGlanceView';
+import TimetableScreen from '../../shared/timetable/TimetableScreen';
 import { dateISO, tagColors } from './utils/scheduleUtils';
 
 const agendaDateFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-export default function TeacherScheduleScreen({ navigation }: any) {
+export default function TeacherScheduleScreen({ navigation, route }: any) {
   const { colors, isDark } = useTheme();
   const { isMobile } = useResponsive();
   const gold = colors.accentYellow;
   const styles = useMemo(() => makeStyles(colors, isDark, isMobile), [colors, isDark, isMobile]);
   const { user } = useAuth();
+  // Week at a Glance | Calendar | Timetable — the Calendar stays mounted (hidden).
+  const [tab, setTab] = useScheduleTab(route);
 
   // Shared between the week-scroll effect and the initial data fetch so the
   // "scroll to today's column" behavior only fires once, on first load —
@@ -93,7 +98,14 @@ export default function TeacherScheduleScreen({ navigation }: any) {
       <View style={styles.screen}>
         <Header title="Class Schedule" subtitle="Create sessions and deadlines for students." onMenuPress={navigation?.openDrawer ? () => navigation.openDrawer() : undefined} />
 
-        <ScrollView ref={scheduleScrollRef} style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScheduleTabsBar value={tab} onChange={setTab} />
+
+        {tab === 'week' && (
+          <WeekAtAGlanceView role="teacher" navigation={navigation} onShowCalendar={() => setTab('calendar')} />
+        )}
+        {tab === 'timetable' && <TimetableScreen embedded navigation={navigation} />}
+
+        <ScrollView ref={scheduleScrollRef} style={[styles.scroll, tab !== 'calendar' && { display: 'none' }]} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
           {/* Info banner */}
           <View style={styles.infoBanner}>
@@ -134,7 +146,7 @@ export default function TeacherScheduleScreen({ navigation }: any) {
           {loading ? (
             <ActivityIndicator size="large" color={gold} style={{ marginTop: 40 }} />
           ) : (
-            <View style={styles.mainLayout} onLayout={(e) => { onScheduleGridLayout(e); setGridWidth(e.nativeEvent.layout.width); }}>
+            <View style={styles.mainLayout} onLayout={(e) => { if (e.nativeEvent.layout.width <= 0) return; onScheduleGridLayout(e); setGridWidth(e.nativeEvent.layout.width); }}>
               <CalendarGrid
                 colors={colors}
                 gold={gold}

@@ -49,6 +49,7 @@ import { QuickActionsGrid } from './components/QuickActionsGrid';
 import { ContinueLearningCard } from './components/ContinueLearningCard';
 import { AICoachBanner } from './components/AICoachBanner';
 import { LearningPathCard } from './components/LearningPathCard';
+import WeekAtAGlanceCard from '../../../features/week-at-a-glance/components/WeekAtAGlanceCard';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
@@ -510,6 +511,11 @@ export default function DashboardScreen({ navigation, route }: any) {
                         opacity: bodyAnim,
                         transform: [{ translateY: bodyAnim.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }],
                       }]}>
+
+                        {/* ── WEEK AT A GLANCE ─────────────────────────
+                            Right after Study Goal / XP / Resume. Only on the student's
+                            own dashboard (a parent viewing a child has it on theirs). */}
+                        {!childOverride && <WeekAtAGlanceCard role="student" navigation={navigation} />}
 
                         {/* ── MY LEARNING PATHS ─────────────────────────
                             Web-only widget (native builds resume from the Resume card

@@ -4,6 +4,9 @@
 import React from 'react';
 import { render, screen, waitFor, fireEvent, userEvent } from '@testing-library/react-native';
 import ParentDashboardScreen from '../../ParentDashboardScreen';
+// Week at a Glance has its own tests (src/features/week-at-a-glance); stub its
+// card so this screen's fetch/navigation mocks stay about the dashboard itself.
+jest.mock('../../../../../features/week-at-a-glance/components/WeekAtAGlanceCard', () => function MockWeekAtAGlanceCard() { return null; });
 jest.mock('../../../../../config/firebase', () => ({
   auth: { authStateReady: jest.fn().mockResolvedValue(undefined), currentUser: { getIdToken: jest.fn().mockResolvedValue('tok') } },
 }));

@@ -9,7 +9,8 @@ import { Platform } from 'react-native';
 // original name is still claimed by the suspended account.
 declare const __DEV__: boolean;
 
-const LIVE_SERVICE = 'https://aivorah-schedule-service-ijj0.onrender.com';
+// 2026-11-30: the live service is now aivorah-schedule-service-ieyx (the -ijj0 host returns 503).
+const LIVE_SERVICE = 'https://aivorah-schedule-service-ieyx.onrender.com';
 
 const SCHEDULE_SERVER_URL =
   USE_LOCAL_SERVICES ? 'http://localhost:3009' : LIVE_SERVICE;

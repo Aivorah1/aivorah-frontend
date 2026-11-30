@@ -10,6 +10,9 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import DashboardScreen from '../DashboardScreen';
 
+// Week at a Glance has its own tests (src/features/week-at-a-glance); stub its
+// card so this screen's fetch/navigation mocks stay about the dashboard itself.
+jest.mock('../../../../features/week-at-a-glance/components/WeekAtAGlanceCard', () => function MockWeekAtAGlanceCard() { return null; });
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
   useRoute: () => ({ key: 'Dashboard', name: 'Dashboard' }),

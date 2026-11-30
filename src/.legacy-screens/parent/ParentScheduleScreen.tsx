@@ -16,6 +16,9 @@ import SCHEDULE_SERVER_URL from '../../config/scheduleServerUrl';
 import { authHeader } from '../../services/authHeader';
 import TimePicker from '../../components/common/TimePicker';
 import WeekGrid, { makeGridStyles, GRID_TIME_LABEL_WIDTH } from '../../components/schedule/WeekGrid';
+import { ScheduleTabsBar, useScheduleTab } from '../../features/week-at-a-glance/components/ScheduleTabs';
+import WeekAtAGlanceView from '../../features/week-at-a-glance/components/WeekAtAGlanceView';
+import TimetableScreen from '../../screens/shared/timetable/TimetableScreen';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const DAYS_SHORT = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -138,6 +141,8 @@ export default function ParentScheduleScreen({ navigation, route }: any) {
   const { colors } = useTheme();
   const { user } = useAuth();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // Week at a Glance | Calendar | Timetable — the Calendar stays mounted (hidden).
+  const [tab, setTab] = useScheduleTab(route);
   const parentEmail = user?.email || 'parent@demo.com';
 
   // Children
@@ -390,7 +395,14 @@ export default function ParentScheduleScreen({ navigation, route }: any) {
           onMenuPress={() => navigation.openDrawer()}
         />
 
-        <ScrollView ref={scheduleScroll.scrollRef} style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScheduleTabsBar value={tab} onChange={setTab} />
+
+        {tab === 'week' && (
+          <WeekAtAGlanceView role="parent" navigation={navigation} initialChildId={route?.params?.childId} onShowCalendar={() => setTab('calendar')} />
+        )}
+        {tab === 'timetable' && <TimetableScreen embedded navigation={navigation} />}
+
+        <ScrollView ref={scheduleScroll.scrollRef} style={[styles.scroll, tab !== 'calendar' && { display: 'none' }]} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
           {/* ── Child Selector ── */}
           {children.length > 0 && (
@@ -425,7 +437,7 @@ export default function ParentScheduleScreen({ navigation, route }: any) {
             </TouchableOpacity>
           </View>
 
-          <View style={styles.mainLayout} onLayout={(e) => { scheduleScroll.onGridLayout(e); setGridWidth(e.nativeEvent.layout.width); }}>
+          <View style={styles.mainLayout} onLayout={(e) => { if (e.nativeEvent.layout.width <= 0) return; scheduleScroll.onGridLayout(e); setGridWidth(e.nativeEvent.layout.width); }}>
             {/* ── Left: Week Calendar Grid ── */}
             <View style={styles.calendarContainer}>
               {loading ? (
