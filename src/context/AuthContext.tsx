@@ -22,6 +22,7 @@ import { prefetchStudentDashboard } from '../utils/curriculumPrefetch';
 import { BLOCKED_ACCOUNT_MESSAGE } from '../constants/supportContact';
 import { normalizeCurriculum, normalizeUserCurricula } from '../utils/curriculum';
 import { getNativeGoogleIdToken, nativeGoogleErrorMessage, signOutNativeGoogle } from '../services/nativeGoogleSignIn';
+import { clearAccountData } from '../features/switch-account/accountData';
 
 const PROFILE_KEY = 'ai_mentor_user_profile';
 
@@ -927,6 +928,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try { if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('aivorah_auth_this_session'); } catch {}
     try { if (typeof localStorage !== 'undefined') localStorage.removeItem('aivorah_last_active_ts'); } catch {}
     clearScreenCache(); // last-shown data of Timetable, Attendance, Challenges, ...
+    // Switch Account: a signed-out account can't be switched back to without
+    // signing in, and its unscoped cached data must not reach the next account.
+    // (Other accounts saved on this device stay saved.)
+    if (Platform.OS !== 'web') {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded on use: keeps Firebase app setup out of this module's imports
+        const { forgetAccount } = require('../features/switch-account/accountVault') as typeof import('../features/switch-account/accountVault');
+        await forgetAccount(auth?.currentUser?.uid);
+      } catch { /* nothing saved */ }
+      await clearAccountData().catch(() => {});
+    }
     await AsyncStorage.removeItem(PROFILE_KEY).catch(() => {});
     await AsyncStorage.removeItem(PENDING_VERIFY_KEY).catch(() => {});
     await signOut(auth).catch(() => {});

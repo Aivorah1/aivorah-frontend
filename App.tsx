@@ -209,6 +209,7 @@ import TeacherNavigator from './src/navigation/TeacherNavigator';
 import SuperAdminNavigator from './src/navigation/SuperAdminNavigator';
 import SchoolAdminNavigator from './src/navigation/SchoolAdminNavigator';
 import ParentNavigator from './src/navigation/ParentNavigator';
+import AccountScope from './src/features/switch-account/AccountScope';
 import AdminNavigator from './src/navigation/AdminNavigator';
 import AdminLoginScreen from './src/screens/aivorah-admin/login/AdminLoginScreen';
 import { isAdminEmail } from './src/constants/adminEmails';
@@ -1063,6 +1064,8 @@ function ThemedRoot() {
   return (
     <View style={[styles.root, { backgroundColor: c.bgDark }]}>
       <AuthProvider>
+        {/* Remounts everything below when the signed-in account changes (Switch Account). */}
+        <AccountScope>
         <StudentDataProvider>
           <NotificationProvider>
           <AnnouncementProvider>
@@ -1082,6 +1085,7 @@ function ThemedRoot() {
           </AnnouncementProvider>
           </NotificationProvider>
         </StudentDataProvider>
+        </AccountScope>
       </AuthProvider>
     </View>
   );

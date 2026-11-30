@@ -11,6 +11,7 @@ type ClassDetailParams = {
 } | undefined;
 
 export type DrawerParamList = {
+  SwitchAccount: undefined;
   Dashboard: undefined;
   Profile: undefined;
   LearningPaths: undefined;
@@ -60,6 +61,7 @@ export type DrawerParamList = {
 };
 
 export type ParentDrawerParamList = {
+  SwitchAccount: undefined;
   ParentDashboard: { childId?: string } | undefined;
   ParentStudentView: { childData: any } | undefined;
   ParentProfile: undefined;
@@ -89,6 +91,7 @@ export type ParentDrawerParamList = {
 };
 
 export type TeacherDrawerParamList = {
+  SwitchAccount: undefined;
   TeacherDashboard: undefined;
   TeacherStudents: undefined;
   // assignWorksheet: Prepare Worksheet > Assign opens the Upload Worksheet flow with that document.

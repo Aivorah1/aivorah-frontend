@@ -22,6 +22,7 @@ import FontPresetMenu from './FontPresetMenu';
 import Icon from './Icon';
 import PortalThemeSwitch from './PortalThemeSwitch';
 import { SwitchProfile } from './SwitchProfile';
+import SwitchAccountRow from '../../features/switch-account/SwitchAccountRow';
 import { sans as p1Sans, useInsets } from '../../screens/auth/mobile/tokens';
 import type { ThemeMode } from '../../context/ThemeContext';
 
@@ -705,6 +706,9 @@ const [editingName, setEditingName] = useState(false);
                       </View>
                     )}
                   </View>
+
+                  {/* Android / iOS Student, Teacher, Parent: Switch Account (renders nothing elsewhere). */}
+                  <SwitchAccountRow onPress={() => { setProfileVisible(false); setEditingName(false); navigation.navigate('SwitchAccount'); }} />
 
                   {/* Teaching assignments — grades + subjects (teacher only) */}
                   {user?.role === 'teacher' && Array.isArray(user?.teaches) && user.teaches.length > 0 && (

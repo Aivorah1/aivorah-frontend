@@ -41,6 +41,8 @@ const StudentReportScreen = screens.lazyScreen(() => import('../screens/teacher/
 const TeacherPortfolioScreen = screens.lazyScreen(() => import('../features/classes/components/TeacherPortfolioScreen'));
 const ChannelsScreen = screens.lazyScreen(() => import('../features/channels/components/ChannelsScreen'));
 const HelpSupportScreen = screens.lazyScreen(() => import('../screens/shared/help-support/HelpSupportScreen'));
+// Android / iOS: Switch Account, opened from My Profile.
+const SwitchAccountScreen = screens.lazyScreen(() => import('../features/switch-account/SwitchAccountScreen'));
 
 const Drawer = createDrawerNavigator<TeacherDrawerParamList>();
 
@@ -102,6 +104,7 @@ function TeacherPortalNavigator() {
       <Drawer.Screen name="TeacherPortfolio" component={TeacherPortfolioScreen} />
       <Drawer.Screen name="Channels" component={ChannelsScreen} />
       <Drawer.Screen name="TeacherMore" component={TeacherMoreScreen} />
+      <Drawer.Screen name="SwitchAccount" component={SwitchAccountScreen} />
     </Drawer.Navigator>
   );
 }
