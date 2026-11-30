@@ -60,6 +60,7 @@ const MESSAGES = {
   denied: 'Microphone access is blocked. Allow the microphone for this site in your browser, then press Start again.',
   noMic: "I can't find a microphone. Connect one, then press Start again.",
   failed: "I couldn't answer just now. Please ask again.",
+  notHeard: "I couldn't hear that just now. Please say it again.",
 };
 
 export class VoiceSession {
@@ -116,15 +117,16 @@ export class VoiceSession {
   /** Caption shown while waiting for the student (e.g. after a practice question). */
   setListenHint(text: string) { this.listenHint = text; }
 
-  private listen(sid: number) {
+  private listen(sid: number, caption?: string) {
     if (!this.alive(sid)) return;
     this.status('listening');
-    this.cb.onCaption(this.listenHint);
+    this.cb.onCaption(caption ?? this.listenHint);
     const rec = this.d.createRecognizer(this.cb.language());
     this.rec = rec;
     let finalText = '';
     let interim = '';
     let done = false;
+    let failed = false; // the speech service (or the phone's clip upload) failed this round
     const finish = () => {
       if (done || !this.alive(sid) || this.rec !== rec) return;
       const text = `${finalText} ${interim}`.replace(/\s+/g, ' ').trim();
@@ -147,7 +149,8 @@ export class VoiceSession {
       if (!this.alive(sid) || this.rec !== rec || done) return;
       if (`${finalText} ${interim}`.trim()) { finish(); return; }
       this.rec = null;
-      this.listen(sid); // silence: keep listening
+      // Silence: keep listening. A failed round says so, instead of listening on as if nothing was said.
+      this.listen(sid, failed ? MESSAGES.notHeard : undefined);
     };
     rec.onerror = (code) => {
       if (!this.alive(sid) || this.rec !== rec) return;
@@ -155,6 +158,7 @@ export class VoiceSession {
         this.stop();
         this.cb.onError(code === 'audio-capture' ? MESSAGES.noMic : MESSAGES.denied);
       }
+      if (code === 'network') failed = true;
       // 'no-speech' / 'aborted' / 'network': onend follows and decides.
     };
     try { rec.start(); } catch { this.rec = null; this.stop(); this.cb.onError(MESSAGES.unsupported); }

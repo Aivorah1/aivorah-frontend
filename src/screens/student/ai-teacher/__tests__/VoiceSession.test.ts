@@ -159,6 +159,23 @@ test('listening is continuous: silence restarts recognition without pressing Sta
   expect(t.recs).toHaveLength(2);
   expect(t.recs[1].start).toHaveBeenCalled();
   expect(t.cb.turn).not.toHaveBeenCalled();
+  expect(t.cb.onCaption).toHaveBeenLastCalledWith(''); // plain silence: no message
+});
+
+test('a failed transcription (phone clip upload) asks the student to say it again and keeps listening', async () => {
+  const t = setup();
+  const rec = await startListening(t);
+  rec.onerror!('network');
+  rec.onend!();
+  expect(t.session.isActive).toBe(true);
+  expect(t.lastStatus()).toBe('listening');
+  expect(t.recs).toHaveLength(2);
+  expect(t.recs[1].start).toHaveBeenCalled();
+  expect(t.cb.onCaption).toHaveBeenLastCalledWith("I couldn't hear that just now. Please say it again.");
+  expect(t.cb.turn).not.toHaveBeenCalled();
+  // The next round that works is sent as normal.
+  await say(t, t.recs[1], 'what is lcm');
+  expect(t.cb.turn).toHaveBeenCalledWith('what is lcm', expect.anything());
 });
 
 test('Stop while listening: mic off, idle, late transcripts ignored', async () => {
