@@ -56,8 +56,11 @@ export default function ChapterCard({
   const subtopicNames: string[] = (chapter as any).subtopics || [];
   // A teacher's own units read "Unit N" like the teacher's document; their topics stay "Topic N".
   const chapterWord = isUnitShaped || (chapter as any).teacherUnit ? 'Unit' : 'Chapter';
-  // End-of-chapter textbook exercises unlock once every topic of the chapter is done.
-  const hasExercises = !!(chapter as any).hasExercises && !!(chapter as any).pdfFile && !!onOpenExercises;
+  // The questions printed at the end of the chapter in the textbook: the last item after the topics of every book
+  // chapter. Opens once every topic is done; "being prepared" until the server has them (hasExercises).
+  const showPractice = !!(chapter as any).pdfFile && !(chapter as any).teacherUnit && !!onOpenExercises;
+  const exercisesReady = !!(chapter as any).hasExercises;
+  const topicsLeft = chapter.topics.length - doneCount;
 
   return (
     <View style={[styles.chapterCard, { borderColor: colors.borderColor, backgroundColor: colors.cardDark }]}>
@@ -108,24 +111,6 @@ export default function ChapterCard({
           <Text style={[styles.progPctText, { color: colors.textMuted }]}>{pct}%</Text>
         </View>
       </TouchableOpacity>
-
-      {hasExercises && (complete ? (
-        <TouchableOpacity
-          testID={`chapter-exercises-${ci}`}
-          style={[styles.exercisesBtn, { borderColor: colors.primary, backgroundColor: colors.primary + '14' }]}
-          activeOpacity={0.7}
-          onPress={onOpenExercises}
-        >
-          <Feather name="edit-3" size={15} color={colors.primary} />
-          <Text style={[styles.exercisesBtnText, { color: colors.primary }]}>Exercises from the textbook</Text>
-          <Feather name="chevron-right" size={15} color={colors.primary} />
-        </TouchableOpacity>
-      ) : (
-        <View testID={`chapter-exercises-locked-${ci}`} style={styles.exercisesLocked}>
-          <Feather name="lock" size={13} color={colors.textMuted} />
-          <Text style={[styles.chapterSub, { color: colors.textMuted }]}>Finish every topic to unlock this chapter&apos;s textbook exercises.</Text>
-        </View>
-      ))}
 
       {isOpen && isPending && (
         <View style={styles.topicGrid}>
@@ -191,6 +176,34 @@ export default function ChapterCard({
               </TouchableOpacity>
             );
           })}
+          {showPractice && (
+            <TouchableOpacity
+              testID={`chapter-exercises-${ci}`}
+              style={[styles.topicItem, styles.practiceItem, {
+                backgroundColor: exercisesReady && complete ? colors.primary + '14' : colors.bgDark,
+                borderColor: exercisesReady && complete ? colors.primary : colors.borderColor,
+                opacity: exercisesReady && complete ? 1 : 0.7,
+              }]}
+              activeOpacity={0.7}
+              disabled={!(exercisesReady && complete)}
+              onPress={onOpenExercises}
+            >
+              <Feather name={exercisesReady && complete ? 'edit-3' : 'lock'} size={14} color={exercisesReady && complete ? colors.primary : colors.textMuted} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.topicLabel, { color: colors.textMain }]} numberOfLines={1}>
+                  Practice questions from the textbook
+                </Text>
+                <Text testID={`chapter-exercises-note-${ci}`} style={[styles.topicKind, { color: colors.textMuted }]}>
+                  {!exercisesReady
+                    ? 'Being prepared'
+                    : complete
+                      ? 'The questions at the end of this chapter'
+                      : `Finish ${topicsLeft === 1 ? 'the last topic' : `all ${chapter.topics.length} topics`} to unlock`}
+                </Text>
+              </View>
+              {exercisesReady && complete && <Feather name="chevron-right" size={14} color={colors.primary} />}
+            </TouchableOpacity>
+          )}
         </View>
       )}
     </View>
