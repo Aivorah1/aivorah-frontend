@@ -14,7 +14,7 @@ jest.mock('@expo/vector-icons', () => ({ Feather: () => null }));
 jest.mock('../../services/currentAffairsAdminService', () => ({
   listStories: jest.fn(), getStory: jest.fn(), createStory: jest.fn(), updateStory: jest.fn(), updateStoryOptimistic: jest.fn(), setStoryStatus: jest.fn(),
   listQuizWeeks: jest.fn(), getQuiz: jest.fn(), updateQuestion: jest.fn(), addQuestion: jest.fn(), setQuestionStatus: jest.fn(),
-  publishQuiz: jest.fn(), getAnalytics: jest.fn(), bulkStoryStatus: jest.fn(), getStoryHistory: jest.fn(), regenerateStory: jest.fn(),
+  getAnalytics: jest.fn(), getStoryHistory: jest.fn(), regenerateStory: jest.fn(),
 }));
 import * as api from '../../services/currentAffairsAdminService';
 import { addDays, indiaToday } from '../../utils/dates';
@@ -47,16 +47,34 @@ beforeEach(() => {
   mocked.getQuiz.mockResolvedValue([question(1), question(2)]);
 });
 
-test('the review queue shows waiting stories with their check notes', async () => {
+test('no approval queue: it opens on the live stories, with their automatic check notes', async () => {
+  mocked.listStories.mockResolvedValue([story({ status: 'published', reviewed_by: 'auto' })]);
   await render(<CurrentAffairsAdminScreen />);
   expect(await screen.findByText('NASA tests a new rocket')).toBeTruthy();
   expect(screen.getByText('names not in source: Artemis')).toBeTruthy();
-  expect(mocked.listStories).toHaveBeenCalledWith('review');
+  expect(screen.getByText(/· published automatically/)).toBeTruthy();
+  expect(screen.getByTestId('ca-stories-auto-note')).toBeTruthy();
+  expect(mocked.listStories).toHaveBeenCalledWith('published');
+  expect(screen.queryByText('To review')).toBeNull();
+  expect(screen.queryByTestId(/ca-approve-day-/)).toBeNull();
 });
 
-test('an editor fixes a story and publishes it', async () => {
+test('a live story can be taken down (no Publish button on it)', async () => {
+  const user = userEvent.setup();
+  mocked.getStory.mockResolvedValue(story({ status: 'published', publish_date: indiaToday() }));
+  mocked.setStoryStatus.mockResolvedValue(story({ status: 'rejected' }));
+  await render(<CurrentAffairsAdminScreen />);
+  await user.press(await screen.findByTestId('ca-story-row-s1'));
+  await user.press(await screen.findByTestId('ca-story-takedown'));
+  await waitFor(() => expect(mocked.setStoryStatus).toHaveBeenCalledWith('s1', 'rejected'));
+  expect((await screen.findByTestId('ca-story-message')).props.children).toBe('Taken down: students no longer see it, and its quiz questions are removed.');
+  expect(screen.queryByTestId('ca-story-publish')).toBeNull();
+});
+
+test('an admin fixes their own draft and publishes it', async () => {
   const user = userEvent.setup();
   mocked.updateStoryOptimistic.mockImplementation(async (_id, fields) => story(fields));
+  mocked.getStory.mockResolvedValue(story({ status: 'draft' }));
   mocked.setStoryStatus.mockResolvedValue(story({ title_kid: 'NASA tests its Artemis rocket', status: 'published', reviewed_by: 'admin@aivorah.ai' }));
   await render(<CurrentAffairsAdminScreen />);
   await user.press(await screen.findByTestId('ca-story-row-s1'));
@@ -82,22 +100,27 @@ test('a new story shows the server\'s error when a part is missing', async () =>
   expect(mocked.createStory).toHaveBeenCalledWith(expect.objectContaining({ title_kid: 'My story', category: 'india' }));
 });
 
-test("the weekly quiz: edit a question's right answer, then publish the week", async () => {
+test("the weekly quiz: the week's live bank, no publish step; edit a question's right answer", async () => {
   const user = userEvent.setup();
-  mocked.updateQuestion.mockImplementation(async (id, fields) => question(2, { ...fields, id }));
-  mocked.publishQuiz.mockResolvedValue({ published: 2 });
+  const bank = Array.from({ length: 42 }, (_, i) => question(i + 1, { status: i === 41 ? 'rejected' : 'published' }));
+  mocked.getQuiz.mockResolvedValue(bank as any);
+  mocked.updateQuestion.mockImplementation(async (id, fields) => question(2, { ...fields, id, status: 'published' }));
   await render(<CurrentAffairsAdminScreen />);
   await user.press(await screen.findByTestId('ca-tab-quiz'));
 
   expect(await screen.findByText('Week of 2026-11-08 (this week)')).toBeTruthy();
-  expect(screen.getByTestId('ca-quiz-summary').props.children).toBe('2 questions · 0 published · 2 waiting for review');
+  expect(screen.getByTestId('ca-quiz-summary').props.children)
+    .toBe('41 live questions (one per story of the week before) · 1 taken down · each student gets 10 of them, in their own mix');
+  expect(screen.queryByTestId('ca-quiz-publish')).toBeNull();
   await user.press(screen.getByTestId('ca-q-q2-correct-2'));
   await user.press(screen.getByTestId('ca-q-q2-save'));
   await waitFor(() => expect(mocked.updateQuestion).toHaveBeenCalledWith('q2', expect.objectContaining({ correct_index: 2, options: ['A', 'B', 'C', 'D'] })));
 
-  await user.press(screen.getByTestId('ca-quiz-publish'));
-  await waitFor(() => expect(mocked.publishQuiz).toHaveBeenCalledWith('2026-11-08', '7-12'));
-  expect(await screen.findByText('Published 2 questions: students can play the quiz now.')).toBeTruthy();
+  // Take one down; one already taken down has no button.
+  mocked.setQuestionStatus.mockResolvedValue(question(3, { status: 'rejected' }) as any);
+  await user.press(screen.getByTestId('ca-q-q3-reject'));
+  await waitFor(() => expect(mocked.setQuestionStatus).toHaveBeenCalledWith('q3', 'rejected'));
+  expect(screen.queryByTestId('ca-q-q42-reject')).toBeNull();
 
   await user.press(screen.getByTestId('ca-quiz-prev'));
   await waitFor(() => expect(mocked.getQuiz).toHaveBeenLastCalledWith('2026-11-01', '7-12'));
@@ -129,7 +152,7 @@ test('insights show the metrics, with a dash where there is no data yet', async 
   await waitFor(() => expect(mocked.getAnalytics).toHaveBeenLastCalledWith(expect.any(String), expect.any(String), '7-12'));
 });
 
-test('a rejected story cannot be published: no Publish button, a note instead', async () => {
+test('a story taken down cannot be published again: no Publish button, a note instead', async () => {
   const user = userEvent.setup();
   mocked.listStories.mockResolvedValue([story({ status: 'rejected' })]);
   mocked.getStory.mockResolvedValue(story({ status: 'rejected' }));
@@ -140,82 +163,44 @@ test('a rejected story cannot be published: no Publish button, a note instead', 
   expect(mocked.setStoryStatus).not.toHaveBeenCalled();
 });
 
-// ── Phase 2: tomorrow's digest, approve all, scheduled, history ──────────────
+// ── Scheduled stories, history ──────────────────────────────────────────────
 const TODAY = indiaToday();
 const TOMORROW = addDays(TODAY, 1);
 
-test("To review groups stories by day; Approve all asks once, then approves that day's digest", async () => {
-  const user = userEvent.setup();
-  mocked.listStories.mockResolvedValue([
-    story({ id: 'a', publish_date: TOMORROW, title_kid: 'Story A' }),
-    story({ id: 'b', publish_date: TOMORROW, title_kid: 'Story B' }),
-  ]);
-  mocked.bulkStoryStatus.mockResolvedValue([
-    { id: 'a', ok: true, status: 'published', publish_date: TOMORROW },
-    { id: 'b', ok: true, status: 'published', publish_date: TOMORROW },
-  ]);
-  await render(<CurrentAffairsAdminScreen />);
-  expect(await screen.findByText(`For Tomorrow · ${TOMORROW} · 2 stories`)).toBeTruthy();
-  await user.press(screen.getByTestId(`ca-approve-day-${TOMORROW}`));
-  expect(mocked.bulkStoryStatus).not.toHaveBeenCalled(); // asks first
-  await user.press(screen.getByTestId(`ca-approve-confirm-${TOMORROW}`));
-  await waitFor(() => expect(mocked.bulkStoryStatus).toHaveBeenCalledWith(['a', 'b'], 'published'));
-  expect((await screen.findByTestId('ca-bulk-message')).props.children).toBe(`Approved 2 stories for ${TOMORROW} (scheduled for tomorrow).`);
-});
-
-test('a day that has passed cannot be approved from the list', async () => {
-  mocked.listStories.mockResolvedValue([story({ id: 'old', publish_date: addDays(TODAY, -2) })]);
-  await render(<CurrentAffairsAdminScreen />);
-  expect(await screen.findByText(/This day has passed/)).toBeTruthy();
-  expect(screen.queryByTestId(`ca-approve-day-${addDays(TODAY, -2)}`)).toBeNull();
-});
-
-test('stories that could not be approved are listed with the reason', async () => {
-  const user = userEvent.setup();
-  mocked.listStories.mockResolvedValue([story({ id: 'a', publish_date: TODAY }), story({ id: 'b', publish_date: TODAY })]);
-  mocked.bulkStoryStatus.mockResolvedValue([
-    { id: 'a', ok: true, status: 'published', publish_date: TODAY },
-    { id: 'b', ok: false, reason: 'not waiting for review (it is rejected)' },
-  ]);
-  await render(<CurrentAffairsAdminScreen />);
-  await user.press(await screen.findByTestId(`ca-approve-day-${TODAY}`));
-  await user.press(screen.getByTestId(`ca-approve-confirm-${TODAY}`));
-  expect((await screen.findByTestId('ca-bulk-message')).props.children).toBe(`Approved 1 story for ${TODAY} (live now).`);
-  expect(screen.getByTestId('ca-bulk-error').props.children).toBe('1 not approved: not waiting for review (it is rejected)');
-});
-
-test('Published shows which stories are live today and which are scheduled', async () => {
+test('Live shows which stories are live today and which are scheduled', async () => {
   const user = userEvent.setup();
   mocked.listStories.mockImplementation(async (status?: string) => (status === 'published'
     ? [story({ id: 'later', status: 'published', publish_date: TOMORROW }), story({ id: 'now', status: 'published', publish_date: TODAY })]
     : []) as any);
   await render(<CurrentAffairsAdminScreen />);
-  await user.press(await screen.findByText('Published'));
+  await user.press(await screen.findByText('Live'));
   expect((await screen.findByTestId('ca-story-when-later')).props.children).toBe('Scheduled · students see it tomorrow');
   expect(screen.getByTestId('ca-story-when-now').props.children).toBe('Live today');
 });
 
-test('approving a story for tomorrow says it is scheduled, not live', async () => {
+test('publishing a draft for tomorrow says it is scheduled, not live', async () => {
   const user = userEvent.setup();
-  mocked.getStory.mockResolvedValue(story({ publish_date: TOMORROW }));
+  mocked.getStory.mockResolvedValue(story({ status: 'draft', publish_date: TOMORROW }));
   mocked.updateStoryOptimistic.mockImplementation(async (_id, fields) => story(fields));
   mocked.setStoryStatus.mockResolvedValue(story({ status: 'published', publish_date: TOMORROW }));
   await render(<CurrentAffairsAdminScreen />);
   await user.press(await screen.findByTestId('ca-story-row-s1'));
   await user.press(await screen.findByTestId('ca-story-publish'));
-  expect((await screen.findByTestId('ca-story-message')).props.children).toBe(`Approved. Scheduled · students see it tomorrow (${TOMORROW}).`);
+  expect((await screen.findByTestId('ca-story-message')).props.children).toBe(`Published. Scheduled · students see it tomorrow (${TOMORROW}).`);
 });
 
-test('the approval history lists who did what; says so when history is not switched on', async () => {
+test('the history lists who did what; says so when history is not switched on', async () => {
   const user = userEvent.setup();
   mocked.getStoryHistory.mockResolvedValueOnce({ available: true, entries: [
-    { id: 2, actor: 'admin@aivorah.ai', action: 'story.published', before: null, after: null, detail: `Approved, scheduled: students see it on ${TOMORROW}`, created_at: '2026-11-19T10:00:00Z' },
-    { id: 1, actor: 'pipeline', action: 'story.collected', before: null, after: null, detail: 'Collected from The Hindu', created_at: '2026-11-19T01:00:00Z' },
+    { id: 3, actor: 'admin@aivorah.ai', action: 'story.rejected', before: null, after: null, detail: null, created_at: '2026-11-19T10:00:00Z' },
+    { id: 2, actor: 'pipeline', action: 'story.published', before: null, after: null, detail: 'Published automatically from The Hindu', created_at: '2026-11-19T01:00:00Z' },
+    { id: 1, actor: 'pipeline', action: 'story.collected', before: null, after: null, detail: 'Collected from The Hindu', created_at: '2026-11-18T01:00:00Z' },
   ] });
   await render(<CurrentAffairsAdminScreen />);
   await user.press(await screen.findByTestId('ca-story-row-s1'));
   await user.press(await screen.findByTestId('ca-story-history-toggle'));
-  expect(await screen.findByText(/Approved · admin@aivorah.ai/)).toBeTruthy();
+  expect(await screen.findByText(/Taken down · admin@aivorah.ai/)).toBeTruthy();
+  expect(screen.getByText(/Published · pipeline/)).toBeTruthy();
   expect(screen.getByText(/Collected by the news pipeline · pipeline/)).toBeTruthy();
   expect(mocked.getStoryHistory).toHaveBeenCalledWith('s1');
 
@@ -236,7 +221,7 @@ test('Rewrite from source sends the editor request and shows the rewritten story
   await waitFor(() => expect(mocked.regenerateStory).toHaveBeenCalledWith('s1', 'Simpler words'));
   expect((await screen.findByTestId('ca-story-message')).props.children).toMatch(/Rewritten from the source/);
   expect(screen.getByTestId('ca-story-title_kid').props.value).toBe('Rewritten title');
-  expect(mocked.setStoryStatus).not.toHaveBeenCalled(); // never approves by itself
+  expect(mocked.setStoryStatus).not.toHaveBeenCalled(); // never publishes by itself
 });
 
 test('Rewrite refuses to replace unsaved edits', async () => {

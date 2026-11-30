@@ -1,9 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text } from 'react-native';
-import ActivityIndicator from '../../../../components/common/AivorahLoader';
 import QuestionEditor from './QuestionEditor';
 import { Button, LoadState, Segment } from './ui';
-import { getQuiz, listQuizWeeks, publishQuiz } from '../services/currentAffairsAdminService';
+import { getQuiz, listQuizWeeks } from '../services/currentAffairsAdminService';
 import { useLoad } from '../hooks/useLoad';
 import type { CaAgeGroup, QuizQuestion } from '../types';
 import type { CaStyles } from '../styles';
@@ -20,7 +19,11 @@ export function shiftDate(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** The weekly quiz of one age group: every question, editable; publish the week. */
+/**
+ * The week's question bank of one age group: one question per story, published
+ * automatically every Sunday; each student plays 10 of them. Every question is
+ * editable and can be taken down.
+ */
 export default function QuizPanel({ styles, accent }: { styles: CaStyles; accent: string }) {
   const [ageGroup, setAgeGroup] = useState<CaAgeGroup>('7-12');
   const [week, setWeek] = useState<string | null>(null);
@@ -28,13 +31,8 @@ export default function QuizPanel({ styles, accent }: { styles: CaStyles; accent
   const weekStart = week || weeks.data?.currentWeek || null;
   const fetchQuiz = useCallback(() => (weekStart ? getQuiz(weekStart, ageGroup) : Promise.resolve([] as QuizQuestion[])), [weekStart, ageGroup]);
   const quiz = useLoad(fetchQuiz, 'Could not load the quiz');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [problem, setProblem] = useState('');
-
   const questions = quiz.data || [];
   const live = questions.filter((q) => q.status === 'published').length;
-  const waiting = questions.filter((q) => q.status === 'review' || q.status === 'draft').length;
 
   function replace(saved: QuizQuestion) {
     const exists = questions.some((q) => q.id === saved.id);
@@ -42,26 +40,12 @@ export default function QuizPanel({ styles, accent }: { styles: CaStyles; accent
     weeks.reload();
   }
 
-  async function publish() {
-    if (!weekStart) return;
-    setBusy(true); setMessage(''); setProblem('');
-    try {
-      const { published } = await publishQuiz(weekStart, ageGroup);
-      setMessage(published ? `Published ${published} question${published === 1 ? '' : 's'}: students can play the quiz now.` : 'Nothing new to publish.');
-      quiz.reload(); weeks.reload();
-    } catch (e: any) {
-      setProblem(e?.message || 'Could not publish. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (!weekStart) return <LoadState styles={styles} loading={weeks.loading} error={weeks.error} onRetry={weeks.reload} color={accent} />;
 
   return (
     <View style={{ gap: 14 }}>
       <View style={styles.toolbar}>
-        <Segment styles={styles} testID="ca-quiz-age" options={AGE_OPTIONS} value={ageGroup} onChange={(v) => { setAgeGroup(v); setMessage(''); }} />
+        <Segment styles={styles} testID="ca-quiz-age" options={AGE_OPTIONS} value={ageGroup} onChange={setAgeGroup} />
         <Button styles={styles} label="Previous week" icon="chevron-left" onPress={() => setWeek(shiftDate(weekStart, -7))} testID="ca-quiz-prev" />
         <Text style={styles.listTitle} testID="ca-quiz-week">Week of {weekStart}{weekStart === weeks.data?.currentWeek ? ' (this week)' : ''}</Text>
         <Button styles={styles} label="Next week" icon="chevron-right" onPress={() => setWeek(shiftDate(weekStart, 7))} testID="ca-quiz-next" />
@@ -69,12 +53,10 @@ export default function QuizPanel({ styles, accent }: { styles: CaStyles; accent
 
       <View style={[styles.card, styles.row]}>
         <Text style={[styles.message, { flex: 1, minWidth: 220 }]} testID="ca-quiz-summary">
-          {questions.length ? `${questions.length} questions · ${live} published · ${waiting} waiting for review` : 'No questions for this week yet. The quiz is written automatically every Sunday, or add questions below.'}
+          {questions.length
+            ? `${live} live question${live === 1 ? '' : 's'} (one per story of the week before)${questions.length > live ? ` · ${questions.length - live} taken down` : ''} · each student gets ${Math.min(10, live)} of them, in their own mix`
+            : 'No questions for this week yet. They are written automatically every Sunday, one per story of the week before; you can also add one below.'}
         </Text>
-        <Button styles={styles} label="Publish this quiz" icon="send" kind="primary" onPress={publish} disabled={busy || !waiting} testID="ca-quiz-publish" />
-        {busy ? <ActivityIndicator color={accent} /> : null}
-        {message ? <Text style={styles.message} testID="ca-quiz-message">{message}</Text> : null}
-        {problem ? <Text style={styles.error}>{problem}</Text> : null}
       </View>
 
       <LoadState styles={styles} loading={quiz.loading && !quiz.data} error={quiz.error} onRetry={quiz.reload} color={accent} />

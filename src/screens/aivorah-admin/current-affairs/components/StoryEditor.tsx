@@ -28,22 +28,22 @@ type Form = Record<string, string>;
 // The digest day is India's date (the service's time zone), not UTC.
 const today = () => indiaToday();
 
-// The editor's message after approving: students see it now, or on its day.
+// The message after publishing: students see it now, or on its day.
 function approvedMessage(saved: Story): string {
   const when = publicationLabel(saved.publish_date);
-  if (when.kind === 'scheduled') return `Approved. ${when.label} (${saved.publish_date}).`;
+  if (when.kind === 'scheduled') return `Published. ${when.label} (${saved.publish_date}).`;
   return 'Published: students can read it now.';
 }
 
 const ACTIONS: Record<string, string> = {
   'story.collected': 'Collected by the news pipeline',
   'story.create': 'Written',
-  'story.create_published': 'Written and approved',
+  'story.create_published': 'Written and published',
   'story.edit': 'Edited',
   'story.regenerate': 'Rewritten from the source by the AI',
-  'story.published': 'Approved',
+  'story.published': 'Published',
   'story.review': 'Moved back to review',
-  'story.rejected': 'Rejected',
+  'story.rejected': 'Taken down',
   'story.draft': 'Moved to drafts',
   'story.archived': 'Archived',
 };
@@ -218,16 +218,18 @@ export default function StoryEditor({ id, styles, accent, onChanged, onClose }: 
           <Button styles={styles} label="Rewrite from source" icon="refresh-cw" onPress={rewrite} disabled={busy} testID="ca-story-rewrite" />
         ) : null}
         {story?.status === 'rejected' ? (
-          // A rejected story is never published (the server refuses it too).
-          <Text style={styles.notes} testID="ca-story-rejected-note">Rejected: this story can no longer be published.</Text>
-        ) : (
+          // A story taken down never comes back (the server refuses it too).
+          <Text style={styles.notes} testID="ca-story-rejected-note">Taken down: this story can no longer be published.</Text>
+        ) : story?.status !== 'published' ? (
+          // The admin's own new story or draft (pipeline stories are already live).
           <Button styles={styles} label="Publish" icon="check" kind="primary" onPress={publish} disabled={busy} testID="ca-story-publish" />
-        )}
-        {!isNew && story?.status !== 'rejected' ? (
-          <Button styles={styles} label="Reject" icon="x-circle" kind="danger" onPress={() => changeStatus('rejected', 'Rejected: it will not be shown.')} disabled={busy} testID="ca-story-reject" />
         ) : null}
         {!isNew && story?.status === 'published' ? (
-          <Button styles={styles} label="Unpublish" icon="eye-off" onPress={() => changeStatus('review', 'Moved back to review.')} disabled={busy} testID="ca-story-unpublish" />
+          <Button styles={styles} label="Take down" icon="x-circle" kind="danger" testID="ca-story-takedown"
+            onPress={() => changeStatus('rejected', 'Taken down: students no longer see it, and its quiz questions are removed.')} disabled={busy} />
+        ) : null}
+        {!isNew && story?.status !== 'published' && story?.status !== 'rejected' ? (
+          <Button styles={styles} label="Discard" icon="trash-2" kind="danger" onPress={() => changeStatus('rejected', 'Discarded: it will not be shown.')} disabled={busy} testID="ca-story-reject" />
         ) : null}
         {busy ? <ActivityIndicator color={accent} /> : null}
         {message ? <Text style={styles.message} testID="ca-story-message">{message}</Text> : null}
@@ -237,7 +239,7 @@ export default function StoryEditor({ id, styles, accent, onChanged, onClose }: 
       {!isNew ? (
         <View style={{ marginTop: 16 }}>
           <Text style={[styles.listMeta, { textDecorationLine: 'underline' }]} onPress={toggleHistory} testID="ca-story-history-toggle">
-            {historyOpen ? 'Hide approval history' : 'Show approval history'}
+            {historyOpen ? 'Hide history' : 'Show history'}
           </Text>
           {historyOpen ? (
             <View style={{ marginTop: 8, gap: 6 }} testID="ca-story-history">
