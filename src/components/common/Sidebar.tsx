@@ -39,7 +39,7 @@ const STUDENT_NAV_ITEMS = [
     // Learning Paths." Keep in sync with AppNavigator.tsx's Drawer.Screen
     // list if a new topic-flow screen is added.
     childScreens: [
-      'SubjectTopics', 'SubjectSyllabus', 'LessonScreen', 'TopicLesson',
+      'SubjectTopics', 'SubjectSyllabus', 'ChapterExercises', 'LessonScreen', 'TopicLesson',
       'VideoLesson', 'VideoPlayer', 'Quiz', 'Learn5E', 'MathHelper',
       'WordWizard', 'DrawingBuddy', 'AIStoryteller', 'NCERTChapters',
     ] },

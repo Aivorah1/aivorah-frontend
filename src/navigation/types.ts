@@ -31,7 +31,8 @@ export type DrawerParamList = {
   VideoPlayer: { topic: string; grade: string } | undefined;
   NCERTChapters: undefined;
   SubjectTopics: { subject: string; curriculum: string; grade: string };
-  SubjectSyllabus: { subject: string; curriculum: string; grade: string };
+  SubjectSyllabus: { subject: string; curriculum: string; grade: string; chapterTitle?: string };
+  ChapterExercises: { pdfFile: string; subject: string; curriculum: string; grade: string; chapterNo?: number; chapterTitle?: string };
   TeacherPublishedLearningPath: { curriculumId: string; title: string };
   LessonScreen: { subject: string; curriculum: string; grade: string; chapterTitle: string; chapterIndex: number; topicIndex: number };
   Learn5E: { topic: string; chapterId: number } | undefined;

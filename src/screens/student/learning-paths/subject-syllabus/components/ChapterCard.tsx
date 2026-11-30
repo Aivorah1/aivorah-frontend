@@ -16,6 +16,7 @@ export default function ChapterCard({
   styles,
   onToggle,
   onOpenTopic,
+  onOpenExercises,
 }: {
   chapter: SyllabusChapter;
   ci: number;
@@ -27,6 +28,8 @@ export default function ChapterCard({
   styles: ReturnType<typeof makeStyles>;
   onToggle: () => void;
   onOpenTopic: (topicIndex: number) => void;
+  // Opens the questions printed at the end of this chapter in the textbook (only for chapters that have them).
+  onOpenExercises?: () => void;
 }) {
   const doneCount = chapter.topics.filter(t => completedSet.has(t.name)).length;
   const pct = chapter.topics.length ? Math.round((doneCount / chapter.topics.length) * 100) : 0;
@@ -53,6 +56,8 @@ export default function ChapterCard({
   const subtopicNames: string[] = (chapter as any).subtopics || [];
   // A teacher's own units read "Unit N" like the teacher's document; their topics stay "Topic N".
   const chapterWord = isUnitShaped || (chapter as any).teacherUnit ? 'Unit' : 'Chapter';
+  // End-of-chapter textbook exercises unlock once every topic of the chapter is done.
+  const hasExercises = !!(chapter as any).hasExercises && !!(chapter as any).pdfFile && !!onOpenExercises;
 
   return (
     <View style={[styles.chapterCard, { borderColor: colors.borderColor, backgroundColor: colors.cardDark }]}>
@@ -103,6 +108,24 @@ export default function ChapterCard({
           <Text style={[styles.progPctText, { color: colors.textMuted }]}>{pct}%</Text>
         </View>
       </TouchableOpacity>
+
+      {hasExercises && (complete ? (
+        <TouchableOpacity
+          testID={`chapter-exercises-${ci}`}
+          style={[styles.exercisesBtn, { borderColor: colors.primary, backgroundColor: colors.primary + '14' }]}
+          activeOpacity={0.7}
+          onPress={onOpenExercises}
+        >
+          <Feather name="edit-3" size={15} color={colors.primary} />
+          <Text style={[styles.exercisesBtnText, { color: colors.primary }]}>Exercises from the textbook</Text>
+          <Feather name="chevron-right" size={15} color={colors.primary} />
+        </TouchableOpacity>
+      ) : (
+        <View testID={`chapter-exercises-locked-${ci}`} style={styles.exercisesLocked}>
+          <Feather name="lock" size={13} color={colors.textMuted} />
+          <Text style={[styles.chapterSub, { color: colors.textMuted }]}>Finish every topic to unlock this chapter&apos;s textbook exercises.</Text>
+        </View>
+      ))}
 
       {isOpen && isPending && (
         <View style={styles.topicGrid}>
