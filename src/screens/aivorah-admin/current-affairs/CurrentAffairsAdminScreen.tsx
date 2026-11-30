@@ -17,9 +17,10 @@ const TABS: { value: Tab; label: string }[] = [
 ];
 
 /**
- * Current Affairs content tool for the Aivorah team: review and publish the
- * stories the daily pipeline wrote (or write new ones), edit and publish the
- * weekly quiz, and see whether students read and play.
+ * Current Affairs content tool for the Aivorah team. Stories (6 a day) and the
+ * weekly questions (one per story) publish automatically, with no approval:
+ * here the team fixes or takes down content, writes their own, and sees
+ * whether students read and play.
  */
 export default function CurrentAffairsAdminScreen({ navigation }: any) {
   const { colors } = useTheme();
@@ -30,7 +31,7 @@ export default function CurrentAffairsAdminScreen({ navigation }: any) {
   return (
     <ScreenLayout>
       <View style={styles.screen}>
-        <Header title="Current Affairs" subtitle="Review, write and publish stories and quizzes; see how students use them." onMenuPress={() => navigation?.openDrawer?.()} />
+        <Header title="Current Affairs" subtitle="Stories and quizzes publish automatically. Fix or take down content; see how students use it." onMenuPress={() => navigation?.openDrawer?.()} />
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Segment styles={styles} testID="ca-tab" options={TABS} value={tab} onChange={setTab} />
           {tab === 'stories' ? <StoriesPanel styles={styles} accent={accent} /> : null}

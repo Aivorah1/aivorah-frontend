@@ -46,15 +46,6 @@ export interface HistoryEntry {
   created_at: string;
 }
 
-/** The result for one story of "approve all" / bulk status. */
-export interface BulkResult {
-  id: string;
-  ok: boolean;
-  status?: ContentStatus;
-  publish_date?: string;
-  reason?: string;
-}
-
 export interface QuizQuestion {
   id: string;
   week_start: string;

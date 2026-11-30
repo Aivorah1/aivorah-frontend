@@ -58,7 +58,7 @@ export default function QuestionEditor({ question, number, weekStart, ageGroup, 
   const fields = { ...draft, options: draft.options.map((o) => o.trim()) };
   const save = () => run(
     () => (question ? updateQuestion(question.id, fields) : addQuestion({ ...fields, week_start: weekStart, age_group: ageGroup as any })),
-    question ? 'Saved.' : 'Added. Publish the quiz to show it.',
+    question ? 'Saved.' : 'Added: it is in this week\'s questions now.',
   );
   const rejected = question?.status === 'rejected';
 
@@ -99,10 +99,8 @@ export default function QuestionEditor({ question, number, weekStart, ageGroup, 
 
       <View style={[styles.row, { marginTop: 14 }]}>
         <Button styles={styles} label={question ? 'Save' : 'Add question'} icon={question ? 'save' : 'plus'} kind="primary" onPress={save} disabled={busy} testID={`ca-q-${id}-save`} />
-        {question ? (
-          rejected
-            ? <Button styles={styles} label="Restore" icon="rotate-ccw" onPress={() => run(() => setQuestionStatus(question.id, 'review'), 'Restored.')} disabled={busy} testID={`ca-q-${id}-restore`} />
-            : <Button styles={styles} label="Reject" icon="x-circle" kind="danger" onPress={() => run(() => setQuestionStatus(question.id, 'rejected'), 'Rejected: it will not be in the quiz.')} disabled={busy} testID={`ca-q-${id}-reject`} />
+        {question && !rejected && question.status !== 'archived' ? (
+          <Button styles={styles} label="Take down" icon="x-circle" kind="danger" onPress={() => run(() => setQuestionStatus(question.id, 'rejected'), 'Taken down: no student gets it now.')} disabled={busy} testID={`ca-q-${id}-reject`} />
         ) : null}
         {busy ? <ActivityIndicator color={accent} /> : null}
         {message ? <Text style={styles.message}>{message}</Text> : null}
