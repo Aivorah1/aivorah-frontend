@@ -29,6 +29,9 @@ import MiniCalendar from './components/MiniCalendar';
 import UpcomingDeadlines from './components/UpcomingDeadlines';
 import AddEventModal from './components/AddEventModal';
 import EventDetailModal from './components/EventDetailModal';
+import { ScheduleTabsBar, useScheduleTab } from '../../../features/week-at-a-glance/components/ScheduleTabs';
+import WeekAtAGlanceView from '../../../features/week-at-a-glance/components/WeekAtAGlanceView';
+import TimetableScreen from '../../shared/timetable/TimetableScreen';
 
 export default function ScheduleScreen({ navigation, route }: any) {
   const highlightId = route?.params?.highlightId;
@@ -36,6 +39,9 @@ export default function ScheduleScreen({ navigation, route }: any) {
   const { clearUnreadEvents } = useNotification();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { studentId } = useStudentData();
+  // Week at a Glance | Calendar | Timetable. The Calendar below is unchanged and
+  // stays mounted (hidden) on the other tabs so its state is kept.
+  const [tab, setTab] = useScheduleTab(route);
   const { width } = useWindowDimensions();
   const mobile = width < 768;
   const [contentWidth, setContentWidth] = useState(0);
@@ -136,7 +142,7 @@ export default function ScheduleScreen({ navigation, route }: any) {
       accessibilityRole="button"
       accessibilityLabel="Add Event"
       style={styles.addEventBtnTop}
-      onPress={openNewEventModal}
+      onPress={() => { setTab('calendar'); openNewEventModal(); }}
       activeOpacity={0.8}
     >
       <Feather name="plus" size={15} color={colors.onPrimary} />
@@ -162,7 +168,14 @@ export default function ScheduleScreen({ navigation, route }: any) {
           </View>
         )}
 
-        <ScrollView ref={scheduleScrollRef} style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScheduleTabsBar value={tab} onChange={setTab} />
+
+        {tab === 'week' && (
+          <WeekAtAGlanceView role="student" navigation={navigation} onShowCalendar={() => setTab('calendar')} />
+        )}
+        {tab === 'timetable' && <TimetableScreen embedded navigation={navigation} />}
+
+        <ScrollView ref={scheduleScrollRef} style={[styles.scroll, tab !== 'calendar' && { display: 'none' }]} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
           <FilterBar
             filterType={filterType}
@@ -188,10 +201,12 @@ export default function ScheduleScreen({ navigation, route }: any) {
 
           {!sideBySide && <View style={styles.deadlinesAbove}>{deadlineCard}</View>}
           <View style={styles.mainLayout} onLayout={(e) => {
+            // Hidden on the other tabs (display: none): ignore the 0-width layout.
+            if (e.nativeEvent.layout.width <= 0) return;
             onScheduleGridLayout(e);
             setContentWidth(e.nativeEvent.layout.width);
           }}>
-            <View style={styles.calendarContainer} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
+            <View style={styles.calendarContainer} onLayout={(e) => { if (e.nativeEvent.layout.width > 0) setGridWidth(e.nativeEvent.layout.width); }}>
               <CalendarGrid
                 loading={loading}
                 week={week}
