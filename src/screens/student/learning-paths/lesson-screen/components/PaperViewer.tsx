@@ -1,12 +1,21 @@
-import React from 'react';
-import { View, Text, Linking, StyleSheet, Platform, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  Linking,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+  Platform,
+} from 'react-native';
+import { WebView } from 'react-native-webview';
 import { Feather } from '@expo/vector-icons';
 import type { AppColors } from '../../../../../theme';
 import { spacing, radius, fonts } from '../../../../../theme';
 
-// Renders a Previous Year Paper topic: shows the paper title and a button
-// to open the PDF. On web this opens the PDF in a new tab; on mobile it
-// opens the system browser / PDF viewer.
+// Renders a Previous Year Paper topic: shows an inline PDF preview in a WebView
+// plus a toolbar to open externally or refresh. On web the PDF renders in the
+// iframe; on mobile the WebView loads the PDF URL directly.
 export default function PaperViewer({
   paperTitle,
   pdfUrl,
@@ -18,33 +27,94 @@ export default function PaperViewer({
   colors: AppColors;
   styles: ReturnType<typeof makeStyles>;
 }) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
   const openPdf = () => {
     Linking.openURL(pdfUrl).catch(() => {});
   };
 
+  const reload = () => {
+    setLoading(true);
+    setError(false);
+  };
+
   return (
-    <View style={styles.dualPane}>
-      <View style={[styles.content, { alignItems: 'center', justifyContent: 'center', flexGrow: 1, gap: 16 }]}>
-        <View style={[styles.paperIconWrap, { backgroundColor: colors.primary + '1a' }]}>
-          <Feather name="file-text" size={36} color={colors.primary} />
+    <View style={styles.container}>
+      {/* Toolbar */}
+      <View style={[styles.toolbar, { backgroundColor: colors.cardDark, borderBottomColor: colors.borderColor }]}>
+        <View style={styles.toolbarLeft}>
+          <Feather name="file-text" size={18} color={colors.primary} />
+          <Text style={[styles.toolbarTitle, { color: colors.textMain }]} numberOfLines={1}>
+            {paperTitle}
+          </Text>
         </View>
-        <Text style={[styles.paperTitle, { color: colors.textMain }]}>
-          {paperTitle}
-        </Text>
-        <Text style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center', maxWidth: 380 }}>
-          Previous Year Paper — tap below to open the PDF.
-        </Text>
-        <TouchableOpacity
-          style={[styles.paperButton, { backgroundColor: colors.primary }]}
-          onPress={openPdf}
-          activeOpacity={0.85}
-        >
-          <Feather name="download" size={18} color={colors.onPrimary} />
-          <Text style={[styles.paperButtonText, { color: colors.onPrimary }]}>Open PDF</Text>
-        </TouchableOpacity>
-        <Text style={{ fontSize: 11, color: colors.textDim, textAlign: 'center', maxWidth: 320 }}>
-          {pdfUrl}
-        </Text>
+        <View style={styles.toolbarActions}>
+          <TouchableOpacity
+            style={[styles.iconButton, { borderColor: colors.borderColor }]}
+            onPress={reload}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh PDF"
+          >
+            <Feather name="refresh-cw" size={18} color={colors.textMain} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.openButton, { backgroundColor: colors.primary }]}
+            onPress={openPdf}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Open PDF in browser"
+          >
+            <Feather name="external-link" size={16} color={colors.onPrimary} />
+            <Text style={[styles.openButtonText, { color: colors.onPrimary }]}>Open</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* PDF Preview */}
+      <View style={styles.previewWrap}>
+        {loading && !error && (
+          <View style={styles.loadingOverlay}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={{ color: colors.textMuted, marginTop: 12, fontSize: 13 }}>Loading paper…</Text>
+          </View>
+        )}
+        {error ? (
+          <View style={styles.errorOverlay}>
+            <Feather name="alert-circle" size={32} color={colors.textMuted} />
+            <Text style={{ color: colors.textMuted, marginTop: 12, textAlign: 'center', maxWidth: 320 }}>
+              Couldn&apos;t load the PDF preview here.
+            </Text>
+            <TouchableOpacity
+              style={[styles.openButton, { backgroundColor: colors.primary, marginTop: 16 }]}
+              onPress={openPdf}
+              activeOpacity={0.85}
+            >
+              <Feather name="external-link" size={16} color={colors.onPrimary} />
+              <Text style={[styles.openButtonText, { color: colors.onPrimary }]}>Open in browser</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <WebView
+            source={{ uri: pdfUrl }}
+            style={styles.webview}
+            onLoad={() => setLoading(false)}
+            onError={() => {
+              setLoading(false);
+              setError(true);
+            }}
+            startInLoadingState={false}
+            javaScriptEnabled
+            domStorageEnabled
+            cacheEnabled
+            sharedCookiesEnabled
+            thirdPartyCookiesEnabled
+            mixedContentMode="always"
+            // Allow the PDF viewer to scale to fit the container.
+            contentMode={Platform.OS === 'web' ? 'desktop' : 'mobile'}
+          />
+        )}
       </View>
     </View>
   );
@@ -52,25 +122,78 @@ export default function PaperViewer({
 
 const makeStyles = (c: AppColors) =>
   StyleSheet.create({
-    dualPane: { flex: 1, flexDirection: 'row' },
-    content: { flex: 1, padding: spacing.xl, gap: spacing.md },
-    paperIconWrap: {
-      width: 72,
-      height: 72,
-      borderRadius: 36,
-      alignItems: 'center',
-      justifyContent: 'center',
+    container: {
+      flex: 1,
+      backgroundColor: c.bgDark,
     },
-    paperTitle: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
-    paperButton: {
+    toolbar: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      paddingVertical: 12,
-      paddingHorizontal: 24,
-      borderRadius: radius.lg,
-      marginTop: 4,
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+      borderWidth: 1,
+      borderBottomWidth: 1,
     },
-    paperButtonText: { fontSize: 15, fontWeight: '700' },
+    toolbarLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+      minWidth: 0,
+    },
+    toolbarTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      flex: 1,
+      fontFamily: fonts.sans,
+    },
+    toolbarActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    iconButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    openButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      borderRadius: radius.lg,
+    },
+    openButtonText: {
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    previewWrap: {
+      flex: 1,
+      position: 'relative',
+    },
+    webview: {
+      flex: 1,
+      backgroundColor: c.bgDark,
+    },
+    loadingOverlay: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.bgDark,
+      gap: 8,
+    },
+    errorOverlay: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.bgDark,
+      padding: spacing.xl,
+      gap: 8,
+    },
   });
