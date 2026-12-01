@@ -13,7 +13,6 @@ import ActivityIndicator from '../../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import Icon from '../../../../components/common/Icon';
 import { useTheme } from '../../../../context/ThemeContext';
-import { useAuth } from '../../../../context/AuthContext';
 import Header from '../../../../components/common/Header';
 import ScreenLayout from '../../../../components/common/ScreenLayout';
 import ImageZoomModal from '../../../../components/common/ImageZoomModal';
@@ -23,7 +22,6 @@ import { makeStyles } from './styles';
 import type { Mode, ListenStep } from './types';
 import { useDbTopic } from './hooks/useDbTopic';
 import { useNarration } from './hooks/useNarration';
-import { useTopicUnlock } from './hooks/useTopicUnlock';
 import { usePracticeRedirect } from './hooks/usePracticeRedirect';
 import { adaptTeacherContentToTopic, type TeacherTopicContent } from './utils/adaptTeacherContent';
 import { buildReasoningListen } from './utils/listenFromBlocks';
@@ -277,7 +275,7 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
               onMenuPress={() => navigation.openDrawer()}
             />
           )}
-          <PaperViewer paperTitle={topic.name} pdfUrl={paperPdfUrl} colors={colors} styles={styles} />
+          <PaperViewer paperTitle={topic.name} pdfUrl={paperPdfUrl} colors={colors} />
         </View>
       </LessonShell>
     );
@@ -354,7 +352,6 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
                 styles={styles}
                 onZoomImage={setZoomImage}
                 onReadFullBook={() => setFullBookView(true)}
-                onReachedEnd={markLearned}
               />
             )}
 
