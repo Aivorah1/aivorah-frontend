@@ -5,7 +5,7 @@
 // covered by usePracticeRedirect's own hook tests.
 
 import React from 'react';
-import { render, screen, waitFor, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, userEvent } from '@testing-library/react-native';
 import LessonScreen from '../LessonScreen';
 
 jest.setTimeout(15000);
@@ -136,18 +136,24 @@ describe('LessonScreen — tab switching', () => {
     await waitFor(() => expect(nav.navigate).toHaveBeenCalledWith('Quiz', expect.any(Object)));
   });
 
-  test('a topic not learned yet keeps Practice locked: no quiz, the locked Practice card shows instead', async () => {
-    const getItem = jest.spyOn(AsyncStorage, 'getItem').mockImplementation(async () => null);
+  test('Practice is open straight away, even before the topic is learned (the lock was removed)', async () => {
+    jest.spyOn(AsyncStorage, 'getItem').mockImplementation(async () => null);
     const nav = navProp();
     const user = userEvent.setup();
     await render(<LessonScreen navigation={nav} route={routeProp()} />);
     await waitFor(() => expect(screen.getByTestId('read-tab')).toBeTruthy());
 
     await user.press(screen.getByText('Practice'));
-    await new Promise((r) => setTimeout(r, 50));
-    expect(nav.navigate).not.toHaveBeenCalledWith('Quiz', expect.anything());
-    expect(screen.getByTestId('practice-tab')).toBeTruthy();
-    expect(getItem).toHaveBeenCalledWith(expect.stringContaining('@lp_learned_s@a.com_'));
+    await waitFor(() => expect(nav.navigate).toHaveBeenCalledWith('Quiz', expect.any(Object)));
+  });
+
+  // Regression: the Learn tab once still passed a removed `markLearned` to ReadTab, so every lesson crashed into
+  // "Something went wrong loading this page." Scrolling Learn to the end must keep working.
+  test('the Learn tab renders and can be scrolled to the end without crashing', async () => {
+    await render(<LessonScreen navigation={navProp()} route={routeProp()} />);
+    const read = await screen.findByTestId('read-tab');
+    expect(() => fireEvent.scroll(read, { nativeEvent: { contentOffset: { y: 5000 }, contentSize: { height: 1000, width: 400 }, layoutMeasurement: { height: 800, width: 400 } } })).not.toThrow();
+    expect(screen.getByTestId('read-tab')).toBeTruthy();
   });
 });
 

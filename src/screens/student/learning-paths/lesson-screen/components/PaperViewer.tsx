@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -20,16 +20,18 @@ export default function PaperViewer({
   paperTitle,
   pdfUrl,
   colors,
-  styles,
 }: {
   paperTitle: string;
   pdfUrl: string;
   colors: AppColors;
-  styles: ReturnType<typeof makeStyles>;
 }) {
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const isWeb = Platform.OS === 'web';
+  // react-native-webview has no web build: required only when a phone shows the paper (as PdfViewerModal does).
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const NativeWebView: React.ComponentType<any> = isWeb ? View : require('react-native-webview').WebView;
 
   const openPdf = () => {
     if (isWeb) {
@@ -105,7 +107,8 @@ export default function PaperViewer({
           <iframe
             key={pdfUrl}
             src={pdfUrl}
-            style={styles.iframe}
+            // A DOM element: plain CSS, not a React Native style.
+            style={{ flex: 1, width: '100%', height: '100%', border: 'none', backgroundColor: colors.bgDark }}
             onLoad={() => setLoading(false)}
             onError={() => {
               setLoading(false);
@@ -114,8 +117,8 @@ export default function PaperViewer({
             title={paperTitle}
           />
         ) : (
-          // Native: use react-native-webview.
-          <WebView
+          // Native: use react-native-webview (loaded only on phones, like PdfViewerModal).
+          <NativeWebView
             key={pdfUrl}
             source={{ uri: pdfUrl }}
             style={styles.webview}
@@ -197,12 +200,6 @@ const makeStyles = (c: AppColors) =>
     },
     webview: {
       flex: 1,
-      backgroundColor: c.bgDark,
-    },
-    iframe: {
-      flex: 1,
-      width: '100%',
-      border: 'none',
       backgroundColor: c.bgDark,
     },
     loadingOverlay: {
