@@ -8,14 +8,14 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
-import { WebView } from 'react-native-webview';
 import { Feather } from '@expo/vector-icons';
 import type { AppColors } from '../../../../../theme';
 import { spacing, radius, fonts } from '../../../../../theme';
 
-// Renders a Previous Year Paper topic: shows an inline PDF preview in a WebView
-// plus a toolbar to open externally or refresh. On web the PDF renders in the
-// iframe; on mobile the WebView loads the PDF URL directly.
+// On native (iOS/Android) we embed the PDF in a WebView. On web we use an
+// <iframe> — react-native-webview is not available on the web platform, so
+// we render a plain DOM iframe there instead. Both show the PDF inline with
+// the same toolbar (refresh + open externally).
 export default function PaperViewer({
   paperTitle,
   pdfUrl,
@@ -29,9 +29,14 @@ export default function PaperViewer({
 }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const isWeb = Platform.OS === 'web';
 
   const openPdf = () => {
-    Linking.openURL(pdfUrl).catch(() => {});
+    if (isWeb) {
+      window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+    } else {
+      Linking.openURL(pdfUrl).catch(() => {});
+    }
   };
 
   const reload = () => {
@@ -95,8 +100,23 @@ export default function PaperViewer({
               <Text style={[styles.openButtonText, { color: colors.onPrimary }]}>Open in browser</Text>
             </TouchableOpacity>
           </View>
+        ) : isWeb ? (
+          // Web: render a plain DOM iframe so the browser's native PDF viewer shows the file.
+          <iframe
+            key={pdfUrl}
+            src={pdfUrl}
+            style={styles.iframe}
+            onLoad={() => setLoading(false)}
+            onError={() => {
+              setLoading(false);
+              setError(true);
+            }}
+            title={paperTitle}
+          />
         ) : (
+          // Native: use react-native-webview.
           <WebView
+            key={pdfUrl}
             source={{ uri: pdfUrl }}
             style={styles.webview}
             onLoad={() => setLoading(false)}
@@ -111,8 +131,6 @@ export default function PaperViewer({
             sharedCookiesEnabled
             thirdPartyCookiesEnabled
             mixedContentMode="always"
-            // Allow the PDF viewer to scale to fit the container.
-            contentMode={Platform.OS === 'web' ? 'desktop' : 'mobile'}
           />
         )}
       </View>
@@ -179,6 +197,12 @@ const makeStyles = (c: AppColors) =>
     },
     webview: {
       flex: 1,
+      backgroundColor: c.bgDark,
+    },
+    iframe: {
+      flex: 1,
+      width: '100%',
+      border: 'none',
       backgroundColor: c.bgDark,
     },
     loadingOverlay: {
