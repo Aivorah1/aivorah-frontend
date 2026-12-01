@@ -71,11 +71,17 @@ export interface SyllabusChapter {
   title:      string;   // Unit title as printed in the textbook
   comingSoon?: boolean;
   topics:     SyllabusTopic[];
+  // Book PDF for the whole chapter (end-of-chapter exercises live here).
+  // Derived from the first topic that carries a pdfFile, so the student
+  // syllabus screen can open the "Practice questions from the textbook"
+  // view for this chapter.
+  pdfFile?:   string;
 }
 
 export const CBSE_G6_ENGLISH_SYLLABUS: SyllabusChapter[] = [
   {
     title: 'Fables and Folk Tales',
+    pdfFile: 'fepr101.pdf',
     topics: [
       {
         name: 'A Bottle of Dew', kind: 'Story', page: 'p.1', pdfFile: 'fepr101.pdf', pdfPage: 1,
@@ -220,6 +226,7 @@ export const CBSE_G6_ENGLISH_SYLLABUS: SyllabusChapter[] = [
   },
   {
     title: 'Friendship',
+    pdfFile: 'fepr102.pdf',
     topics: [
       {
         name: 'The Unlikely Best Friends', kind: 'Story', page: 'p.22', pdfFile: 'fepr102.pdf', pdfPage: 1,
@@ -364,6 +371,7 @@ export const CBSE_G6_ENGLISH_SYLLABUS: SyllabusChapter[] = [
   },
   {
     title: 'Nurturing Nature',
+    pdfFile: 'fepr103.pdf',
     topics: [
       {
         name: 'Neem Baba', kind: 'Conversation', page: 'p.44', pdfFile: 'fepr103.pdf', pdfPage: 1,
@@ -525,6 +533,7 @@ export const CBSE_G6_ENGLISH_SYLLABUS: SyllabusChapter[] = [
   },
   {
     title: 'Sports and Wellness',
+    pdfFile: 'fepr104.pdf',
     topics: [
       {
         name: 'Change of Heart', kind: 'Story', page: 'p.62', pdfFile: 'fepr104.pdf', pdfPage: 1,
@@ -675,6 +684,7 @@ export const CBSE_G6_ENGLISH_SYLLABUS: SyllabusChapter[] = [
   },
   {
     title: 'Culture and Tradition',
+    pdfFile: 'fepr105.pdf',
     topics: [
       {
         name: 'Kalakritiyon ka Bharat', kind: 'Narrative', page: 'p.80', pdfFile: 'fepr105.pdf', pdfPage: 2,
