@@ -34,6 +34,7 @@ import ListenTab from './components/ListenTab';
 import PracticeTab from './components/PracticeTab';
 import FullBookOverlay from './components/FullBookOverlay';
 import ComingSoonPane from './components/ComingSoonPane';
+import PaperViewer from './components/PaperViewer';
 import { useStudentSubjectEdits } from '../subject-syllabus/hooks/useStudentSubjectEdits';
 import { useRefreshOnFocus } from '../subject-syllabus/hooks/useRefreshOnFocus';
 import { useStudentData } from '../../../../context/StudentDataContext';
@@ -95,7 +96,7 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
   const lessonEdits = directEdits || (editKey ? subjectEdits?.topics?.[editKey] : lessonForTopicName(subjectEdits, byName?.topic));
   const waitingForEdits = wantsEdits && !editsLoaded;
 
-  const { dbTopic: fetchedDbTopic, rawPayload: fetchedRawPayload, loadingDbTopic: loadingFetchedTopic, contentReady: fetchedContentReady } =
+  const { dbTopic: fetchedDbTopic, rawPayload: fetchedRawPayload, paperPdfUrl, loadingDbTopic: loadingFetchedTopic, contentReady: fetchedContentReady } =
     useDbTopic(topicId, route?.params?.topicName ?? byNameTopic, byName, { enabled: !isTeacherContentBacked && !waitingForEdits, override: lessonEdits });
   const loadingDbTopic = loadingFetchedTopic || waitingForEdits;
   const teacherDbTopic = useMemo(
@@ -146,6 +147,10 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
   const [hintOpen, setHintOpen] = useState(false);
   const [exampleOpen, setExampleOpen] = useState(false);
   const isMath = /math/i.test(subject);
+
+  // Previous Year Paper topics have a paperPdfUrl and no lesson content —
+  // render the PDF viewer instead of the normal lesson tabs.
+  const isPaperTopic = !!paperPdfUrl;
 
   const isDbBacked = !!topicId || !!byName || isTeacherContentBacked;
   const chapter = isDbBacked
@@ -255,6 +260,26 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
             <Feather name="alert-circle" size={32} color={colors.textMuted} />
             <Text style={{ color: colors.textMuted, marginTop: 10 }}>This lesson isn&apos;t available yet.</Text>
           </View>
+        </View>
+      </LessonShell>
+    );
+  }
+
+  // Previous Year Paper topics render the PDF viewer directly — no tabs.
+  if (isPaperTopic && paperPdfUrl) {
+    return (
+      <LessonShell embedded={embedded}>
+        <View style={styles.screen}>
+          {!embedded && (
+            <Header
+              title={topic.name}
+              subtitle={`Unit ${chapterIndex + 1} · ${chapter.title}`}
+              compactMobileTitle
+              showBack
+              onMenuPress={() => navigation.openDrawer()}
+            />
+          )}
+          <PaperViewer paperTitle={topic.name} pdfUrl={paperPdfUrl} colors={colors} styles={styles} />
         </View>
       </LessonShell>
     );
