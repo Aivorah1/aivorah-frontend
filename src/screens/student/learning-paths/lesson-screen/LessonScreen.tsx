@@ -202,11 +202,9 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
   const narration = useNarration(listenSteps, isPoem, (rawPayload as any)?.lang, navigation);
 
   // Practice unlocks once the topic is learned: Learn read to the end, or every Listen part heard.
-  const { user } = useAuth() || ({} as any);
-  const { unlocked, markLearned } = useTopicUnlock(user?.email, `${curriculum}|${grade}|${subject}`, topic?.name);
-  const practiceLocked = !embedded && !unlocked;
-  const listenDone = listenSteps.length > 0 && listenSteps.every((_s, i) => narration.completedSteps?.has(i));
-  useEffect(() => { if (listenDone) markLearned(); }, [listenDone, markLearned]);
+  // NOTE: Practice is now always available — the lock has been removed so students
+  // can see and attempt practice questions immediately without finishing Learn/Listen first.
+  const practiceLocked = false;
   const { startTopicActivity, recordStudySeconds } = useStudentData();
   useLessonActivityTracking(
     { topicName: topic?.name, subject, mode, contentReady, enabled: !embedded },
