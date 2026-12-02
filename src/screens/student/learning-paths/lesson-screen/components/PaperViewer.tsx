@@ -11,6 +11,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import type { AppColors } from '../../../../../theme';
 import { spacing, radius, fonts } from '../../../../../theme';
+import { paperInlineUrl, paperNativeViewerUrl } from '../utils/paperUrl';
 
 // On native (iOS/Android) we embed the PDF in a WebView. On web we use an
 // <iframe> — react-native-webview is not available on the web platform, so
@@ -28,14 +29,17 @@ export default function PaperViewer({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const isWeb = Platform.OS === 'web';
+  // Website: the service's inline PDF (raw GitHub only downloads). Phones: Google's viewer of the file.
+  const inlineUrl = paperInlineUrl(pdfUrl);
   // react-native-webview has no web build: required only when a phone shows the paper (as PdfViewerModal does).
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const NativeWebView: React.ComponentType<any> = isWeb ? View : require('react-native-webview').WebView;
 
   const openPdf = () => {
     if (isWeb) {
-      window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+      window.open(inlineUrl, '_blank', 'noopener,noreferrer');
     } else {
       Linking.openURL(pdfUrl).catch(() => {});
     }
@@ -44,6 +48,7 @@ export default function PaperViewer({
   const reload = () => {
     setLoading(true);
     setError(false);
+    setReloadKey((k) => k + 1);
   };
 
   return (
@@ -105,8 +110,8 @@ export default function PaperViewer({
         ) : isWeb ? (
           // Web: render a plain DOM iframe so the browser's native PDF viewer shows the file.
           <iframe
-            key={pdfUrl}
-            src={pdfUrl}
+            key={`${inlineUrl}#${reloadKey}`}
+            src={inlineUrl}
             // A DOM element: plain CSS, not a React Native style.
             style={{ flex: 1, width: '100%', height: '100%', border: 'none', backgroundColor: colors.bgDark }}
             onLoad={() => setLoading(false)}
@@ -119,8 +124,8 @@ export default function PaperViewer({
         ) : (
           // Native: use react-native-webview (loaded only on phones, like PdfViewerModal).
           <NativeWebView
-            key={pdfUrl}
-            source={{ uri: pdfUrl }}
+            key={`${pdfUrl}#${reloadKey}`}
+            source={{ uri: paperNativeViewerUrl(pdfUrl) }}
             style={styles.webview}
             onLoad={() => setLoading(false)}
             onError={() => {
