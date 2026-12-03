@@ -3,7 +3,7 @@ import type { V2Notification } from '../services/notificationsApi';
 
 export interface NotifItem {
   id: string;
-  type: 'assignment' | 'quiz' | 'challenge' | 'message' | 'event' | 'task' | 'portfolio' | 'account' | 'announcement';
+  type: 'assignment' | 'quiz' | 'challenge' | 'message' | 'event' | 'task' | 'portfolio' | 'account' | 'announcement' | 'timetable';
   senderEmail?: string;
   // For 'event' items, the source schedule type ('challenge' | 'deadline' | 'study' …).
   // A challenge's due-date event has srcType 'challenge' so it can be gated under the
@@ -70,6 +70,10 @@ export function toNotifItem(n: V2Notification): NotifItem {
       createdAt: n.createdAt, readAt: n.readAt, v2: n,
       grade: n.data?.grade, section: n.data?.section, postId: n.data?.postId || n.entityId,
     };
+  }
+  // Timetable published or changed (aivorah-timetable-resources-service).
+  if (n.type === 'timetable_updated') {
+    return { id: n.id, type: 'timetable', title: n.title, subtitle: n.body || '', senderName: '', createdAt: n.createdAt, readAt: n.readAt, v2: n };
   }
   if (isAnnouncementType(n)) {
     return { id: n.id, type: 'announcement', title: n.title, subtitle: n.body || '', senderName: '', createdAt: n.createdAt, readAt: n.readAt, v2: n };
