@@ -38,14 +38,14 @@ export function useEditTeacherState(teacher: EditTeacherParam | undefined, admin
     setSaving(true);
     setFormError('');
     try {
-      await schoolAdminTeachersService.updateTeacherTeaches(teacher.email, entriesToTeaches(entries));
+      await schoolAdminTeachersService.updateTeacherTeaches(adminEmail || '', teacher.id, entriesToTeaches(entries));
       onSaved(teacher.name);
     } catch (e: any) {
       setFormError(e?.message || 'Failed to save changes');
     } finally {
       setSaving(false);
     }
-  }, [teacher, saving, entries, onSaved]);
+  }, [teacher, saving, entries, onSaved, adminEmail]);
 
   return { entries, setEntries, openDropdown, setOpenDropdown, saving, formError, schoolCurriculumBase, canSubmit, save };
 }

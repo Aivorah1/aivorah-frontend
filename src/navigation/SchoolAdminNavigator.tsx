@@ -68,7 +68,7 @@ export type SchoolAdminDrawerParamList = {
   TeacherHelp: undefined;
   Messages: undefined;
   Channels: undefined;
-  Timetable: undefined;
+  Timetable: { grade?: string; section?: string; teacherId?: string; tab?: string } | undefined;
   Resources: undefined;
 };
 

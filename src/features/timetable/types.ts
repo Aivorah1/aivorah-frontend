@@ -127,6 +127,8 @@ export interface SchoolClass { grade: string; section: string; label: string; pr
 
 export interface ManageOptions {
   teachers: SchoolTeacher[];
+  /** Teaching Classes: who is assigned which class + subject (eligible teachers). */
+  assignments?: { teacherId: string; grade: string; section: string; subject: string }[];
   classes: SchoolClass[];
   subjects: string[];
   rooms: string[];

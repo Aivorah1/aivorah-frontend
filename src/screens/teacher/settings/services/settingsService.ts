@@ -7,6 +7,7 @@
 //     /user/delete-account (email change: screens/shared/account)
 import AUTH_SERVER_URL from '../../../../config/authServerUrl';
 import PROFILE_SERVER_URL from '../../../../config/profileServerUrl';
+import { signedInJsonHeaders } from '../../../../services/signedInHeaders';
 
 export interface TeacherPreferences {
   autoGrading?: boolean;
@@ -56,7 +57,7 @@ export async function uploadBrandingLogo(kind: 'school' | 'curriculum', name: st
 export async function patchProfile(fields: { email: string; name?: string; school?: string; curriculum?: string; grade?: string; teaches?: any[] }): Promise<{ ok?: boolean; error?: string }> {
   try {
     const res = await fetch(`${PROFILE_SERVER_URL}/user/profile`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      method: 'PATCH', headers: await signedInJsonHeaders(),
       body: JSON.stringify(fields),
     });
     const data = await res.json().catch(() => ({}));

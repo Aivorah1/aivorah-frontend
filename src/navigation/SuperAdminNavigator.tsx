@@ -35,7 +35,7 @@ export type SuperAdminDrawerParamList = {
   TeacherSettings: undefined;
   TeacherMessages: undefined;
   AnnouncementManager: undefined;
-  Timetable: undefined;
+  Timetable: { grade?: string; section?: string; teacherId?: string; tab?: string } | undefined;
   Resources: undefined;
   Channels: undefined;
 };

@@ -1,6 +1,6 @@
-import PROFILE_SERVER_URL from '../../../../config/profileServerUrl';
 import SCHOOL_ADMIN_SERVER_URL from '../../../../config/schoolAdminServerUrl';
 import { TeacherRow } from '../utils/teachersFormatters';
+import { saveProfileSubjects } from '../../../../features/teaching-classes/api';
 
 export type { TeacherRow };
 
@@ -58,19 +58,9 @@ export class SchoolAdminTeachersService {
     return data as CreateTeacherResult;
   }
 
-  async updateTeacherTeaches(email: string, teaches: { curriculum: string; grade: string; subjects: string[] }[]): Promise<void> {
-    let res: Response;
-    try {
-      res = await fetch(`${PROFILE_SERVER_URL}/user/profile`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, teaches }),
-      });
-    } catch {
-      throw new Error('Failed to save changes. Check your connection.');
-    }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error((data as any)?.error || 'Failed to save changes');
-    }
+  // The teacher's subject profile, saved by the school-admin service (admin-only).
+  async updateTeacherTeaches(adminEmail: string, teacherId: string, teaches: { curriculum: string; grade: string; subjects: string[] }[]): Promise<void> {
+    await saveProfileSubjects(adminEmail, teacherId, teaches);
   }
 }
 

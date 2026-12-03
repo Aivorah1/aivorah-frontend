@@ -61,6 +61,13 @@ export const targetQuery = (t: Target) => (t.kind === 'class'
 
 // ---------------------------------------------------------------- manage
 export const fetchOverview = () => send<Overview>('/timetable/manage/overview', {}, 'Could not load the timetable overview');
+export interface AssignmentsOverviewClass {
+  grade: string; section: string; label: string; programme: string | null; students: number;
+  homeClassTeacher: { id: string | null; name: string } | null; published: boolean; periodsPerWeek: number; subjects: string[];
+  assignments: { id: string; teacherId: string; teacherName: string; subject: string; periodsPerWeek: number }[];
+  teachers: number; lessonsWithoutTeacher: number; lessonsNotAssigned: number;
+}
+export const fetchAssignmentsOverview = () => send<{ classes: AssignmentsOverviewClass[] }>('/timetable/manage/assignments', {}, 'Could not load teaching assignments');
 export const fetchOptions = () => send<ManageOptions>('/timetable/manage/options', {}, 'Could not load teachers and classes');
 export const fetchTeachers = (p: { search?: string; status?: string; page?: number; pageSize?: number }) =>
   send<TeacherList>(`/timetable/manage/teachers?${qs(p)}`, {}, 'Could not load teachers');

@@ -12,8 +12,10 @@ import { TTModal, TTSelect, TTField, TTButton, TTBanner, TTText } from '../ui/Ti
 
 const TYPES: SessionType[] = ['class', 'sports', 'library', 'activity', 'assembly', 'meeting', 'free'];
 
-export default function CellEditor({ visible, kind, day, period, entries, options, issues, onApply, onClose }: {
+export default function CellEditor({ visible, kind, day, period, entries, options, issues, onApply, onClose, classOf }: {
   visible: boolean; kind: TimetableKind; day: string; period: PeriodDef | null; entries: Entry[]; options: ManageOptions | null;
+  /** The class of a class timetable (for eligible teachers in empty cells). */
+  classOf?: { grade: string; section: string } | null;
   issues: Issue[]; onApply: (entries: Entry[]) => void; onClose: () => void;
 }) {
   const first = entries[0];
@@ -38,7 +40,21 @@ export default function CellEditor({ visible, kind, day, period, entries, option
     setError('');
   }, [visible, first]);
 
-  const teacherOpts = useMemo(() => [{ value: '', label: 'No teacher' }, ...(options?.teachers || []).map((t) => ({ value: t.id, label: t.name, sub: [t.email, (t.subjects || []).join(', ')].filter(Boolean).join(' · ') }))], [options]);
+  // Eligible teachers (assigned this class + subject, Teaching Classes) first; others are marked.
+  const cellClass = classOf ? `${classOf.grade}|${classOf.section}` : entries[0] ? `${entries[0].grade}|${entries[0].section}` : '';
+  const teacherOpts = useMemo(() => {
+    const [g, s] = cellClass.split('|');
+    const assigned = (options?.assignments || []).filter((a) => a.grade.toLowerCase() === (g || '').toLowerCase() && a.section.toLowerCase() === (s || '').toLowerCase());
+    const eligible = (id: string) => assigned.some((a) => a.teacherId === id && a.subject.toLowerCase() === subject.trim().toLowerCase());
+    const inClass = (id: string) => assigned.some((a) => a.teacherId === id);
+    const list = (options?.teachers || []).map((t) => ({
+      value: t.id, label: t.name, rank: eligible(t.id) ? 0 : inClass(t.id) ? 1 : 2,
+      sub: eligible(t.id) ? `Eligible: assigned ${subject.trim()} in this class`
+        : inClass(t.id) ? `Teaches ${assigned.filter((a) => a.teacherId === t.id).map((a) => a.subject).join(', ')} here; not ${subject.trim() || 'this subject'}`
+          : (kind === 'class' && options?.assignments ? 'Not assigned to this class' : [t.email, (t.subjects || []).join(', ')].filter(Boolean).join(' · ')),
+    })).sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label));
+    return [{ value: '', label: 'No teacher' }, ...list.map(({ rank, ...o }) => o)];
+  }, [options, cellClass, subject, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const classOpts = useMemo(() => (options?.classes || []).map((c) => ({ value: `${c.grade}|${c.section}`, label: c.label, sub: c.programme || undefined })), [options]);
   const subjectOpts = useMemo(() => {
     const own = teacherId ? (options?.teachers.find((t) => t.id === teacherId)?.subjects || []) : [];
