@@ -22,6 +22,7 @@ import { getAvatarGradient, getAvatarIcon } from '../../constants/avatarStyles';
 import { roleLabel } from '../../constants/roleLabels';
 import { SwitchProfile } from './SwitchProfile';
 import Icon from './Icon';
+import BrandLogo from './BrandLogo';
 import { useFocusEffect } from '@react-navigation/native';
 import SCHOOL_ADMIN_SERVER_URL from '../../config/schoolAdminServerUrl';
 import { isAdminEmail } from '../../constants/adminEmails';
@@ -247,13 +248,7 @@ export default function DrawerContent(props: any) {
       {/* Logo */}
       <View style={isStudentRole ? styles.logoRow : null}>
       <TouchableOpacity style={styles.logo} activeOpacity={0.7} onPress={goToDashboard} accessibilityRole="button" accessibilityLabel="Go to your dashboard" testID="logo-home">
-          {isStudentRole ? null : isStudentPortal ? (
-          <Feather name="book-open" size={24} color={colors.textHeading} />
-        ) : (
-          <View style={styles.logoMark}>
-            <Feather name="zap" size={18} color="white" />
-          </View>
-        )}
+          <BrandLogo height={isStudentRole ? 34 : 30} />
         <Text style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</Text>
       </TouchableOpacity>
       {isStudentRole && (
@@ -448,14 +443,6 @@ const makeStyles = (c: AppColors, s = false, st = false) => StyleSheet.create({
     gap: 10,
     marginBottom: 36,
     paddingLeft: spacing.md,
-  },
-  logoMark: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
-    backgroundColor: c.accentYellow,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   logoText: {
     fontSize: s ? 20 : 18,

@@ -69,8 +69,14 @@ describe('homepage copy is unchanged', () => {
 describe('header', () => {
   const nav = body.slice(body.indexOf('<nav'), body.indexOf('</nav>'));
 
-  it('uses a text-only Aivorah wordmark (no Æ monogram anywhere)', () => {
-    expect(nav).toMatch(/<a href="#" class="logo">Aivorah<\/a>/);
+  it('shows the tree logo beside the Aivorah wordmark (no Æ monogram anywhere)', () => {
+    const logo = '<a href="#" class="logo"><img class="logo-img" src="/brand/aivorah-tree-logo.png" width="240" height="189" alt="" aria-hidden="true">Aivorah</a>';
+    expect(nav).toContain(logo);
+    expect(body.split(logo)).toHaveLength(3); // header + footer
+    expect(fs.existsSync(path.join(ROOT, 'public/brand/aivorah-tree-logo.png'))).toBe(true);
+    // The tree is drawn for white; dark mode puts it on a white tile.
+    expect(style).toContain(':root[data-theme="dark"] .logo-img{background:#fff;');
+    expect(html).toContain('<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">');
     expect(html).not.toContain('Æ');
     expect(html).not.toContain('logo-mark');
   });

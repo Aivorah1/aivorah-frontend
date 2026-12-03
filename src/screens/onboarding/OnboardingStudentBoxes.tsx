@@ -28,6 +28,7 @@ import {
 import { computeStudentCompletion } from './utils/studentCompletion';
 import { checkDobGradeConsistency } from './utils/dobGradeValidation';
 import { resolveOnboardingSaveResult } from './utils/resolveOnboardingSaveResult';
+import BrandLogo from '../../components/common/BrandLogo';
 import {
   HomeThemeProvider, useHomeTheme, ThemeSwitch, SelectChip, HomeTokens, SERIF, SANS, Decorative,
   FoldedPaperArt, PlaneArt, CornerShape, colorTransition,
@@ -291,7 +292,10 @@ function StudentOnboarding() {
 
   const brand = (
     <View style={styles.brand} pointerEvents="none">
-      <Text style={styles.logoTxt}>Aivorah</Text>
+      <View style={styles.brandRow}>
+        <BrandLogo height={30} />
+        <Text style={styles.logoTxt}>Aivorah</Text>
+      </View>
       <View style={styles.roleBadge}>
         <Text style={styles.roleBadgeText}>Student</Text>
       </View>
@@ -640,6 +644,7 @@ function makeStyles(t: HomeTokens, layout: Layout) {
     topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: mobile ? 12 : 20, minHeight: 56 },
     brandCenter: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
     brand: { alignItems: 'center', gap: 4 },
+    brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     logoTxt: { fontFamily: SERIF, fontSize: 24, fontWeight: '600', color: t.heading, letterSpacing: -0.4 },
     roleBadge: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, borderWidth: 1.5, borderColor: t.heading },
     roleBadgeText: { fontFamily: SANS, fontSize: 10, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: t.heading },

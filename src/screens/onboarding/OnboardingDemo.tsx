@@ -9,6 +9,7 @@ import {
   StyleSheet, Platform, LayoutAnimation, UIManager,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import BrandLogo from '../../components/common/BrandLogo';
 import { useTheme } from '../../context/ThemeContext';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -186,9 +187,7 @@ export default function OnboardingDemo() {
       {/* ── Topbar ── */}
       <View style={styles.topbar}>
         <View style={styles.logoRow}>
-          <View style={[styles.logoMark, { backgroundColor: BRAND }]}>
-            <Feather name="zap" size={12} color="#fff" />
-          </View>
+          <BrandLogo height={24} />
           <Text style={[styles.logoTxt, { color: colors.textMain }]}>Aivorah</Text>
         </View>
 
@@ -357,7 +356,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28, paddingTop: Platform.OS === 'web' ? 20 : 48, paddingBottom: 12,
   },
   logoRow:  { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  logoMark: { width: 26, height: 26, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   logoTxt:  { fontSize: 14, fontWeight: '700' },
   segRow:   { flex: 1, flexDirection: 'row', gap: 5 },
   seg:      { flex: 1, height: 3, borderRadius: 2, overflow: 'hidden' },
