@@ -30,9 +30,11 @@ it('keeps the introduction and puts it beside the form on tablet and desktop', (
   expect(style).toMatch(/@media \(min-width:768px\)\{\s*\.split\{grid-template-columns:/);
 });
 
-it('uses the text-only wordmark and the homepage palette', () => {
+it('uses the tree logo + wordmark and the homepage palette', () => {
   expect(html).not.toContain('Æ');
-  expect(body).toContain('<a href="/" class="logo" id="homeLogo" aria-label="Aivorah home">Aivorah</a>');
+  expect(body).toContain('<a href="/" class="logo" id="homeLogo" aria-label="Aivorah home"><img class="logo-img" src="/brand/aivorah-tree-logo.png" width="240" height="230" alt="" aria-hidden="true">Aivorah</a>');
+  expect(style).not.toMatch(/\.logo-img\{[^}]*background/);
+  expect(html).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
   for (const token of ['--bg:#F7F3E9', '--surface:#FFFCF6', '--heading:#302117', '--primary:#B84312', '--focus:#1D5DB5',
     '--bg:#101827', '--surface:#1C2A40', '--heading:#FFF3DC', '--primary:#A9D5FF', '--focus:#8DD1FF']) {
     expect(style).toContain(token);

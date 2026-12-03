@@ -25,6 +25,7 @@ import SCHOOL_ADMIN_SERVER_URL from '../../config/schoolAdminServerUrl';
 import { isAdminEmail } from '../../constants/adminEmails';
 import { SwitchProfile } from './SwitchProfile';
 import Icon from './Icon';
+import BrandLogo from './BrandLogo';
 
 const STUDENT_NAV_ITEMS = [
   { label: 'Dashboard',        icon: 'layout-grid',         screen: 'Dashboard',          group: 'MENU',    premium: false },
@@ -278,13 +279,7 @@ export default function Sidebar({ currentScreen, onNavigate }: SidebarProps) {
       {/* Logo */}
       <View style={[styles.logoRow, collapsed && styles.logoRowCollapsed]}>
         <TouchableOpacity style={[styles.logo, collapsed && { paddingLeft: 0 }]} activeOpacity={0.7} onPress={goToDashboard} accessibilityRole="button" accessibilityLabel="Go to your dashboard" testID="logo-home">
-          {isStudentRole ? null : isStudentPortal ? (
-            <Feather name="book-open" size={24} color={colors.textHeading} />
-          ) : (
-            <View style={styles.logoMark}>
-              <Feather name="zap" size={18} color="white" />
-            </View>
-          )}
+          <BrandLogo height={isStudentRole ? 40 : 34} />
           {!collapsed && <Text style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</Text>}
         </TouchableOpacity>
         {canCollapse && (
@@ -530,14 +525,6 @@ const makeStyles = (c: AppColors, s = false, st = false) => StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingLeft: spacing.md,
-  },
-  logoMark: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
-    backgroundColor: c.accentYellow,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   wordmark: {
     fontSize: 27, fontWeight: '600', color: c.textHeading, letterSpacing: -0.4, paddingLeft: 4,

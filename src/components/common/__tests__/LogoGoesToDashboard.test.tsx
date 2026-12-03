@@ -1,5 +1,6 @@
 // Clicking the Aivorah logo / brand name in the sidebar (web) or drawer (phone)
 // opens the signed-in user's own dashboard - no "Leave to Home?" prompt, no sign-out.
+// Every portal shows the tree logo (BrandLogo) beside the wordmark.
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import Sidebar from '../Sidebar';
@@ -44,6 +45,7 @@ describe.each(CASES)('%s', (_label, user, dashboard) => {
     mockUser = user;
     const onNavigate = jest.fn();
     await render(<Sidebar currentScreen="Settings" onNavigate={onNavigate} />);
+    expect(screen.getByTestId('brand-logo-image')).toBeTruthy();
     fireEvent.press(screen.getByTestId('logo-home'));
     expect(onNavigate).toHaveBeenCalledWith(dashboard, undefined);
     expect(screen.queryByText('Leave to Home?')).toBeNull();
@@ -54,6 +56,7 @@ describe.each(CASES)('%s', (_label, user, dashboard) => {
     mockUser = user;
     const navigation = { navigate: jest.fn(), closeDrawer: jest.fn() };
     await render(<DrawerContent state={{ routes: [{ name: 'Settings' }], index: 0 }} navigation={navigation} />);
+    expect(screen.getByTestId('brand-logo-image')).toBeTruthy();
     fireEvent.press(screen.getByTestId('logo-home'));
     expect(navigation.navigate).toHaveBeenCalledWith(dashboard, undefined);
     expect(screen.queryByText('Leave to Home?')).toBeNull();
