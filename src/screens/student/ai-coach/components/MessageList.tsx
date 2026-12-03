@@ -1,3 +1,4 @@
+import { BrandLockup } from '../../../../components/common/BrandLogo';
 import React from 'react';
 import { View, Text, TouchableOpacity, Platform, Image, Animated } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -56,7 +57,7 @@ export default function MessageList({
                 <View style={[styles.aiAvatar, msg.isError && { backgroundColor: colors.accentRed }]}>
                   <Feather name={msg.isError ? 'alert-circle' : 'zap'} size={12} color="white" />
                 </View>
-                <Text style={styles.aiName}>Aivorah</Text>
+                <BrandLockup height={18}><Text style={styles.aiName}>Aivorah</Text></BrandLockup>
               </View>
             )}
 
@@ -143,7 +144,7 @@ export default function MessageList({
             <View style={styles.aiAvatar}>
               <Feather name="zap" size={12} color="white" />
             </View>
-            <Text style={styles.aiName}>Aivorah</Text>
+            <BrandLockup height={18}><Text style={styles.aiName}>Aivorah</Text></BrandLockup>
           </View>
           <View style={styles.aiBody}>
             <ThinkingIndicator colors={colors} />

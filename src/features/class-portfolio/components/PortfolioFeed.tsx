@@ -7,13 +7,32 @@ import { useAuth } from '../../../context/AuthContext';
 import { spacing, radius, fonts } from '../../../theme';
 import type { AppColors } from '../../../theme';
 import { toggleLike, publishPost, deletePost, PortfolioPost } from '../api/classPortfolioApi';
+import type { ClassWorkspace, PortfolioKind } from '../api/classPortfolioApi';
 import { usePortfolioPosts } from '../hooks/usePortfolioPosts';
 import { fetchMyClasses } from '../../classes/api/classesApi';
 import PostLightbox from './PostLightbox';
 import PortfolioComposerModal from './PortfolioComposerModal';
+import PortfolioCaption from './PortfolioCaption';
 
-export default function PortfolioFeed({ grade, section, classTeacherEmail: classTeacherEmailProp, initialOpenPostId }: {
+type FeedProps = {
   grade: string; section: string; classTeacherEmail?: string | null; initialOpenPostId?: string | null;
+};
+
+export default function PortfolioFeed(props: FeedProps) {
+  const { user } = useAuth();
+  const model = usePortfolioPosts(props.grade, props.section, user?.email || '');
+  return <ClassPortfolioFeed {...props} model={model} />;
+}
+
+export function ClassPortfolioFeed({
+  grade, section, classTeacherEmail: classTeacherEmailProp, initialOpenPostId, model,
+  workspace, variant = 'feed', studentId, initialKindFilter = 'all',
+}: FeedProps & {
+  model: ReturnType<typeof usePortfolioPosts>;
+  workspace?: ClassWorkspace;
+  variant?: 'feed' | 'overview' | 'evidence';
+  studentId?: string;
+  initialKindFilter?: PortfolioKind | 'all';
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -41,11 +60,13 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
   const classTeacherEmail = classTeacherEmailProp || fetchedClassTeacherEmail;
   const isHomeroomTeacher = !!classTeacherEmail && email.toLowerCase() === String(classTeacherEmail).toLowerCase();
 
-  const { posts, setPosts, folders: dbFolders, loading, error, refresh } = usePortfolioPosts(grade, section, email);
+  const { posts, setPosts, folders: dbFolders, loading, error, refresh } = model;
   const load = useCallback(() => refresh(), [refresh]);
   const [openPostId, setOpenPostId] = useState<string | null>(initialOpenPostId || null);
+  const [mediaIndex, setMediaIndex] = useState(0);
   const openPost = openPostId ? posts.find((p) => p.id === openPostId) : undefined;
   const [showComposer, setShowComposer] = useState(false);
+  const [draft, setDraft] = useState<PortfolioPost>();
 
   // Sync openPostId when the deep-link prop changes (render-time adjustment
   // instead of an effect — see React docs "Adjusting state when a prop changes").
@@ -53,9 +74,11 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
   if (initialOpenPostId !== prevInitialOpenPostId) {
     setPrevInitialOpenPostId(initialOpenPostId);
     if (initialOpenPostId) setOpenPostId(initialOpenPostId);
+    setMediaIndex(0);
   }
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [kindFilter, setKindFilter] = useState<PortfolioKind | 'all'>(initialKindFilter);
   const [selectedFolder, setSelectedFolder] = useState('all');
   const [showFolderDropdown, setShowFolderDropdown] = useState(false);
   const [showDateModal, setShowDateModal] = useState(false);
@@ -100,13 +123,20 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
   };
 
   const filteredPosts = useMemo(() => {
-    return posts.filter(post => {
+    const matches = posts.filter(post => {
+      const kind = post.kind || 'activity';
+      if (studentId && !post.tags.some((tag) => tag.studentId === studentId)) return false;
+      if (variant === 'overview' && post.status !== 'published') return false;
+      if (variant === 'evidence' && kind === 'announcement') return false;
+      if (kindFilter !== 'all' && kind !== kindFilter) return false;
       // 1. Text Search query
       if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
+        const query = searchQuery.trim().toLowerCase();
         const captionMatch = post.caption?.toLowerCase().includes(query);
         const creatorMatch = post.createdByName?.toLowerCase().includes(query) || post.createdBy?.toLowerCase().includes(query);
-        if (!captionMatch && !creatorMatch) return false;
+        const tagMatch = post.tags.some((tag) => tag.studentName?.toLowerCase().includes(query));
+        const outcomeMatch = post.learningOutcomes?.some((outcome) => outcome.toLowerCase().includes(query));
+        if (!captionMatch && !creatorMatch && !tagMatch && !outcomeMatch) return false;
       }
 
       // 2. Folder filter
@@ -130,7 +160,8 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
 
       return true;
     });
-  }, [posts, searchQuery, selectedFolder, startDate, endDate]);
+    return variant === 'overview' ? matches.slice(0, 3) : matches;
+  }, [posts, searchQuery, selectedFolder, startDate, endDate, variant, studentId, kindFilter]);
 
   async function onLike(post: PortfolioPost) {
     // Optimistic toggle — matches the app's existing like/dismiss patterns.
@@ -284,16 +315,17 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
           }
         `}} />
       )}
-      {isHomeroomTeacher && (
-        <View style={styles.newBtnRow}>
+      <View style={styles.newBtnRow}>
+        {variant === 'overview' && <Text style={styles.sectionHeading}>Classroom activity</Text>}
+        {isHomeroomTeacher && !studentId && (
           <TouchableOpacity style={styles.newBtn} onPress={() => setShowComposer(true)} accessibilityRole="button">
-            <Feather name="plus" size={15} color="#241f16" />
-            <Text style={styles.newBtnText}>New post</Text>
+            <Feather name="plus" size={15} color={colors.onPrimary} />
+            <Text style={styles.newBtnText}>{variant === 'evidence' ? 'Add evidence' : 'New Post'}</Text>
           </TouchableOpacity>
-        </View>
-      )}
+        )}
+      </View>
 
-      {/* Toddle Search & Filter Header Bar */}
+      {variant !== 'overview' && <>
       <View style={styles.filterBar}>
         <View style={styles.searchContainer}>
           <Feather name="search" size={16} color={colors.textDim} style={{ marginLeft: 10, marginRight: 6 }} />
@@ -307,14 +339,14 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
         </View>
 
         {/* Date Filter Button */}
-        <TouchableOpacity style={styles.filterBtn} onPress={() => setShowDateModal(true)} accessibilityRole="button">
+        <TouchableOpacity style={styles.filterBtn} onPress={() => setShowDateModal(true)} accessibilityRole="button" accessibilityLabel="Filter by date">
           <Feather name="calendar" size={15} color={colors.textMain} />
           <Feather name="chevron-down" size={11} color={colors.textDim} style={{ marginLeft: 2 }} />
         </TouchableOpacity>
 
         {/* Folder Filter Button */}
         <View style={{ position: 'relative' }}>
-          <TouchableOpacity style={styles.filterBtn} onPress={() => setShowFolderDropdown(!showFolderDropdown)} accessibilityRole="button">
+          <TouchableOpacity style={styles.filterBtn} onPress={() => setShowFolderDropdown(!showFolderDropdown)} accessibilityRole="button" accessibilityLabel="Filter by folder" accessibilityState={{ expanded: showFolderDropdown }}>
             <Feather name="folder" size={15} color={colors.textMain} />
             <Feather name="chevron-down" size={11} color={colors.textDim} style={{ marginLeft: 2 }} />
           </TouchableOpacity>
@@ -345,8 +377,16 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
           )}
         </View>
       </View>
+      <View style={styles.kindFilters}>
+        {(['all', 'activity', 'announcement', 'project', 'skill', 'achievement'] as const).filter((kind) => variant !== 'evidence' || kind !== 'announcement').map((kind) => (
+          <TouchableOpacity key={kind} style={[styles.kindFilter, kindFilter === kind && { borderColor: colors.accentYellow }]} accessibilityRole="button" accessibilityState={{ selected: kindFilter === kind }} onPress={() => setKindFilter(kind)}>
+            <Text style={styles.kindLabel}>{kind === 'all' ? 'All posts' : kind}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      </>}
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView scrollEnabled={variant !== 'overview'} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {loading ? (
           <ActivityIndicator color={colors.accentYellow} style={{ marginTop: 40 }} />
         ) : error ? (
@@ -357,7 +397,7 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
         ) : filteredPosts.length === 0 ? (
           <View style={styles.emptyBox}>
             <Feather name="image" size={28} color={colors.textDim} />
-            <Text style={styles.emptyText}>No posts match your filters.</Text>
+            <Text style={styles.emptyText}>{variant === 'overview' ? 'No classroom activity yet.' : 'No posts match your filters.'}</Text>
           </View>
         ) : (
           filteredPosts.map((post) => (
@@ -381,7 +421,7 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
                     {post.tags.length > 0 && (
                       <>
                         <Text style={styles.taggedText}>tagged</Text>
-                        <Text style={styles.taggedStudentName}>{post.tags[0].studentName}</Text>
+                        <Text style={styles.taggedStudentName}>{post.tags.map((tag) => tag.studentName || 'Student').join(', ')}</Text>
                         {post.tags.length > 1 && (
                           <Text style={styles.taggedText}>and {post.tags.length - 1} others</Text>
                         )}
@@ -394,7 +434,9 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
                     )}
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
-                    <Text style={styles.postDate}>{formatToddleDate(post.createdAt)}</Text>
+                    <Text style={styles.postDate}>{formatPostDate(post.createdAt)}</Text>
+                    {!!post.kind && post.kind !== 'activity' && <Text style={styles.kindLabel}>{post.kind}</Text>}
+                    {!!post.visibility && post.visibility !== 'class' && <Text style={styles.kindLabel}>{post.visibility === 'school' ? 'School staff' : 'Private'}</Text>}
                     {post.folderName && (
                       <View style={{ backgroundColor: `${post.folderColor || '#0d9488'}15`, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
                         <Feather name="folder" size={10} color={post.folderColor || '#0d9488'} style={{ marginRight: 3 }} />
@@ -410,19 +452,33 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
                 )}
               </View>
 
-              {!!post.caption && renderFormattedText(post.caption, styles.caption)}
+              {!!post.caption && <PortfolioCaption caption={post.caption} style={styles.caption} />}
+              {!!post.learningOutcomes?.length && (
+                <View style={styles.outcomes}>
+                  {post.learningOutcomes.map((outcome) => <Text key={outcome} style={[styles.kindFilter, styles.outcome]}>{outcome}</Text>)}
+                </View>
+              )}
 
-              {post.status === 'draft' && (
-                <TouchableOpacity style={styles.publishBtn} onPress={() => onPublish(post.id)} accessibilityRole="button">
-                  <Feather name="send" size={12} color="#241f16" />
-                  <Text style={styles.publishBtnText}>Publish Now</Text>
-                </TouchableOpacity>
+              {isHomeroomTeacher && post.status === 'draft' && post.createdBy === email && (
+                <View style={styles.actionsRow}>
+                  <TouchableOpacity style={styles.kindFilter} onPress={() => { setDraft(post); setShowComposer(true); }} accessibilityRole="button">
+                    <Text style={styles.actionText}>Edit draft</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.publishBtn} onPress={() => onPublish(post.id)} accessibilityRole="button">
+                    <Feather name="send" size={12} color={colors.onPrimary} />
+                    <Text style={styles.publishBtnText}>Publish Now</Text>
+                  </TouchableOpacity>
+                </View>
               )}
 
               {post.attachments.length > 0 && (
-                <TouchableOpacity activeOpacity={0.85} onPress={() => setOpenPostId(post.id)}>
-                  <MediaPreview attachment={post.attachments[0]} moreCount={post.attachments.length - 1} colors={colors} />
-                </TouchableOpacity>
+                <View style={styles.gallery}>
+                  {post.attachments.slice(0, 3).map((attachment, index) => (
+                    <TouchableOpacity key={attachment.url} style={{ flex: 1, minWidth: 0 }} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={`Open ${attachment.name || 'media'}`} onPress={() => { setMediaIndex(index); setOpenPostId(post.id); }}>
+                      <MediaPreview attachment={attachment} moreCount={index === 2 ? post.attachments.length - 3 : 0} colors={colors} />
+                    </TouchableOpacity>
+                  ))}
+                </View>
               )}
 
               <View style={styles.actionsRow}>
@@ -436,9 +492,9 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
                   </View>
                   <Text style={styles.actionText}>Like</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.actionBtn} onPress={() => setOpenPostId(post.id)} accessibilityRole="button">
+                <TouchableOpacity style={styles.actionBtn} onPress={() => { setMediaIndex(0); setOpenPostId(post.id); }} accessibilityRole="button">
                   <Feather name="message-circle" size={16} color={colors.textMuted} />
-                  <Text style={styles.actionText}>Comment</Text>
+                  <Text style={styles.actionText}>Comment ({post.commentCount})</Text>
                 </TouchableOpacity>
               </View>
 
@@ -457,6 +513,7 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
         <PostLightbox
           key={openPost.id}
           post={openPost}
+          initialIndex={mediaIndex}
           onClose={() => setOpenPostId(null)}
           onLikeChanged={load}
         />
@@ -466,8 +523,11 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
         <PortfolioComposerModal
           grade={grade}
           section={section}
-          onClose={() => setShowComposer(false)}
-          onSaved={() => { setShowComposer(false); load(); }}
+          workspace={workspace}
+          draft={draft}
+          initialKind={variant === 'evidence' ? 'project' : undefined}
+          onClose={() => { setShowComposer(false); setDraft(undefined); }}
+          onSaved={() => { setShowComposer(false); setDraft(undefined); load(); }}
         />
       )}
 
@@ -668,13 +728,20 @@ const previewStyles = StyleSheet.create({
 
 function makeStyles(colors: AppColors) {
   return StyleSheet.create({
-    newBtnRow: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, maxWidth: 640, width: '100%', alignSelf: 'center' },
+    newBtnRow: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, maxWidth: 980, width: '100%', alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    sectionHeading: { fontFamily: fonts.serif, fontSize: 20, fontWeight: '800', color: colors.textHeading },
     newBtn: {
       flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.accentYellow,
       paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.sm, alignSelf: 'flex-start',
     },
-    newBtnText: { fontFamily: fonts.serif, fontSize: 13, fontWeight: '700', color: '#241f16' },
-    content: { padding: spacing.xl, paddingBottom: 60, maxWidth: 640, width: '100%', alignSelf: 'center', gap: 14 },
+    newBtnText: { fontFamily: fonts.serif, fontSize: 13, fontWeight: '700', color: colors.onPrimary },
+    content: { padding: spacing.lg, paddingBottom: 40, maxWidth: 980, width: '100%', alignSelf: 'center', gap: 14 },
+    kindFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: spacing.lg, paddingTop: 10, width: '100%', maxWidth: 980, alignSelf: 'center' },
+    kindFilter: { borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 4 },
+    kindLabel: { color: colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'capitalize' },
+    outcomes: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+    outcome: { color: colors.textMain, fontSize: 11 },
+    gallery: { flexDirection: 'row', gap: 5 },
     emptyBox: { alignItems: 'center', paddingTop: 56, gap: 10 },
     emptyText: { fontFamily: fonts.serif, fontSize: 13, color: colors.textMuted, textAlign: 'center' },
     card: {
@@ -685,7 +752,7 @@ function makeStyles(colors: AppColors) {
     draftBadge: { backgroundColor: colors.borderColor, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
     draftBadgeText: { fontFamily: fonts.serif, fontSize: 10, fontWeight: '700', color: colors.textMuted },
     publishBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.accentYellow, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.sm, alignSelf: 'flex-start', marginTop: 4 },
-    publishBtnText: { fontFamily: fonts.serif, fontSize: 11.5, fontWeight: '700', color: '#241f16' },
+    publishBtnText: { fontFamily: fonts.serif, fontSize: 11.5, fontWeight: '700', color: colors.onPrimary },
     avatarContainer: { position: 'relative', width: 44, height: 44 },
     avatar: {
       width: 36, height: 36, borderRadius: 8, backgroundColor: `${colors.accentYellow}33`,
@@ -708,7 +775,7 @@ function makeStyles(colors: AppColors) {
     actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     actionText: { fontFamily: fonts.serif, fontSize: 12.5, fontWeight: '600', color: colors.textMuted },
     likeCountLine: { fontFamily: fonts.serif, fontSize: 13, color: colors.textMuted, marginTop: 4, paddingLeft: 4 },
-    filterBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: spacing.xl, paddingTop: spacing.md, maxWidth: 640, width: '100%', alignSelf: 'center', zIndex: 10 },
+    filterBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: spacing.lg, paddingTop: spacing.md, maxWidth: 980, width: '100%', alignSelf: 'center', zIndex: 10 },
     searchContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, height: 38 },
     searchInput: { flex: 1, fontFamily: fonts.serif, fontSize: 13, color: colors.textMain, paddingVertical: 6, paddingRight: 10 },
     filterBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, width: 38, height: 38 },
@@ -762,23 +829,7 @@ function formatDateDisplay(dateStr: string) {
   return `${parts[2]}-${parts[1]}-${parts[0]}`; // DD-MM-YYYY
 }
 
-function renderFormattedText(text: string, baseStyle: any) {
-  if (!text) return null;
-  const parts = text.split('**');
-  return (
-    <Text style={baseStyle}>
-      {parts.map((part, index) => {
-        // Odd indices are bold
-        if (index % 2 === 1) {
-          return <Text key={index} style={{ fontWeight: 'bold' }}>{part}</Text>;
-        }
-        return part;
-      })}
-    </Text>
-  );
-}
-
-function formatToddleDate(dateString: string) {
+function formatPostDate(dateString: string) {
   const d = new Date(dateString);
   const day = d.getDate();
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

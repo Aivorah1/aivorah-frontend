@@ -148,6 +148,7 @@ const SCHOOL_ADMIN_NAV_ITEMS: { label: string; icon: string; screen: string; gro
   { label: 'Students',           icon: 'users',         screen: 'SchoolAdminStudents',      group: 'STUDENT MANAGEMENT' },
   { label: 'Grades & Sections',  icon: 'list',          screen: 'SchoolAdminGradesSections', group: 'ACADEMIC STRUCTURE' },
   { label: 'Classes',            icon: 'layers',        screen: 'SchoolAdminClasses',       group: 'ACADEMIC STRUCTURE' },
+  { label: 'Attendance',         icon: 'clipboard',     screen: 'SchoolAdminAttendance',    group: 'ACADEMIC STRUCTURE' },
   { label: 'Timetable', icon: 'columns', screen: 'Timetable', group: 'ACADEMIC STRUCTURE' },
   { label: 'Teachers',           icon: 'user',          screen: 'SchoolAdminTeachers',      group: 'PEOPLE' },
   { label: 'Parents',            icon: 'heart',         screen: 'SchoolAdminParents',       group: 'PEOPLE' },
@@ -213,7 +214,7 @@ export default function DrawerContent(props: any) {
   const MOBILE_STUDENT_SCREENS = ['Dashboard', 'Profile', 'LearningPaths', 'AICoach', 'AITeacher', 'Schedule', 'Assignments', 'Challenges', 'Leaderboard', 'Progress', 'Rewards', 'Messages', 'HelpCenter', 'Settings', 'Subscription'];
   const MOBILE_TEACHER_SCREENS = ['TeacherDashboard', 'TeacherStudents', 'TeacherAttendance', 'TeacherAssignments', 'TeacherSchedule', 'TeacherProgress', 'TeacherMessages', 'TeacherSettings', 'TeacherHelp', 'TeacherStudentReport', 'TeacherPortfolio', 'Resources', 'TeacherClassLearningPaths'];
   const MOBILE_PARENT_SCREENS  = ['ParentDashboard', 'ParentMyKids', 'ParentDailyTasks', 'ParentSchedule', 'ParentProgress', 'ParentMessages', 'ParentControls', 'ParentSettings', 'ParentHelp', 'ParentSubscription'];
-  const MOBILE_SCHOOL_ADMIN_SCREENS = ['SchoolAdminDashboard', 'SchoolAdminStudents', 'SchoolAdminTeachers', 'SchoolAdminParents', 'Timetable', 'Resources', 'SchoolAdminSettings', 'TeacherHelp'];
+  const MOBILE_SCHOOL_ADMIN_SCREENS = ['SchoolAdminDashboard', 'SchoolAdminStudents', 'SchoolAdminTeachers', 'SchoolAdminParents', 'SchoolAdminAttendance', 'Timetable', 'Resources', 'SchoolAdminSettings', 'TeacherHelp'];
   // Not for Platform Admin: their menu is ADMIN_NAV_ITEMS even when the underlying role is teacher/parent.
   // Platform Admin is explicitly out of mobile scope this phase.
   const mobileAllow = Platform.OS !== 'web' && !isAdmin
@@ -248,7 +249,7 @@ export default function DrawerContent(props: any) {
       {/* Logo */}
       <View style={isStudentRole ? styles.logoRow : null}>
       <TouchableOpacity style={styles.logo} activeOpacity={0.7} onPress={goToDashboard} accessibilityRole="button" accessibilityLabel="Go to your dashboard" testID="logo-home">
-          <BrandLogo height={isStudentRole ? 40 : 34} />
+          <BrandLogo height={Platform.OS === 'web' ? 28 : isStudentRole ? 40 : 34} />
         <Text style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</Text>
       </TouchableOpacity>
       {isStudentRole && (

@@ -1,3 +1,4 @@
+import { BrandLockup } from '../../../components/common/BrandLogo';
 import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Modal, Platform, Image } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
@@ -351,7 +352,7 @@ export default function TeacherSettingsScreen({ navigation }: any) {
             </View>
 
           </View>
-          <Text style={styles.versionText}>Aivorah v1.0.0 · NuShift</Text>
+          <BrandLockup height={18} style={{ alignSelf: 'center', marginTop: spacing.xl }}><Text style={styles.versionText}>Aivorah v1.0.0 · NuShift</Text></BrandLockup>
         </ScrollView>
       </View>
 
@@ -693,7 +694,7 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
     borderWidth: 1, borderColor: c.accentRed + '40', backgroundColor: c.accentRed + '0A',
   },
   actionBtnText: { fontSize: 14, fontWeight: '700' },
-  versionText: { textAlign: 'center', fontSize: 12, color: c.textDim, marginTop: spacing.xl },
+  versionText: { textAlign: 'center', fontSize: 12, color: c.textDim },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   modalBox: { backgroundColor: c.cardDark, borderWidth: 1, borderColor: c.borderColor, borderRadius: radius.xl, padding: spacing.xl, width: '100%', maxWidth: 440 },

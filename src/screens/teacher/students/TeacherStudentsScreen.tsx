@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, RefreshControl } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
-import { spacing } from '../../../theme';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useResponsive } from '../../../hooks/useResponsive';
@@ -16,13 +15,11 @@ import { useStudentsList } from './hooks/useStudentsList';
 import { useCreateStudent } from './hooks/useCreateStudent';
 import { useLinkStudents } from './hooks/useLinkStudents';
 import { useBulkImport } from './hooks/useBulkImport';
-import { usePromoteStudents } from './hooks/usePromoteStudents';
 import StudentCard from './components/StudentCard';
 import StudentStatsRow from './components/StudentStatsRow';
 import StudentFilterTabs from './components/StudentFilterTabs';
 import AddStudentModal from './components/AddStudentModal';
 import CredentialsModal from './components/CredentialsModal';
-import TeacherPromoteDialog from './components/TeacherPromoteDialog';
 
 export default function TeacherStudentsScreen({ navigation, route }: any) {
   const { colors, isDark } = useTheme();
@@ -59,7 +56,6 @@ export default function TeacherStudentsScreen({ navigation, route }: any) {
   const create  = useCreateStudent(user, load);
   const link    = useLinkStudents(user, load);
   const bulk    = useBulkImport(user, load);
-  const promote = usePromoteStudents(user, load);
 
   const closeAddModal = () => setAddModal(false);
   const reloadLinkable = () => link.loadLinkableStudents(allowedGrades, teacherGrades);
@@ -94,44 +90,11 @@ export default function TeacherStudentsScreen({ navigation, route }: any) {
           subtitle={`${stats.total} enrolled`}
           onMenuPress={() => navigation.openDrawer()}
         />
-        {/* Add Student / Promote Students buttons */}
         {(!isMobile || !showEmptyAdd) && (
-          <View style={{ flexDirection: 'row', flexWrap: isMobile ? 'wrap' : 'nowrap', justifyContent: 'flex-end', gap: 8, alignSelf: 'flex-end', marginHorizontal: isMobile ? 0 : spacing.xl, marginBottom: isMobile ? 0 : 4 }}>
-            <TouchableOpacity testID="teacher-students-add-button" style={[styles.addBtn, { marginHorizontal: 0, marginBottom: 0, alignSelf: 'auto' }]} onPress={openAddModal} activeOpacity={0.8}>
-              <Feather name="user-plus" size={14} color="#0B0B0B" />
-              <Text style={styles.addBtnText}>Add Student</Text>
-            </TouchableOpacity>
-            {students.length > 0 && (
-              promote.promoteMode ? (
-                <TouchableOpacity testID="teacher-students-promote-cancel" style={styles.promoteBtnActive} onPress={promote.exitPromoteMode} activeOpacity={0.8}>
-                  <Feather name="x" size={14} color={colors.textMuted} />
-                  <Text style={styles.promoteBtnActiveText}>Cancel</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity testID="teacher-students-promote-mode-button" style={styles.promoteBtn} onPress={() => promote.setPromoteMode(true)} activeOpacity={0.8}>
-                  <Feather name="arrow-up-circle" size={14} color="#0B0B0B" />
-                  <Text style={styles.promoteBtnText}>Promote Students</Text>
-                </TouchableOpacity>
-              )
-            )}
-          </View>
-        )}
-
-        {promote.promoteMode && (
-          <View testID="teacher-students-promote-bar" style={[styles.promoteBar, isMobile && { marginHorizontal: 0, marginBottom: 0 }]}>
-            <Text style={styles.promoteBarText}>
-              {promote.selectedForPromote.size === 0 ? 'Tap students to select them' : `${promote.selectedForPromote.size} selected`}
-            </Text>
-            <TouchableOpacity
-              testID="teacher-students-promote-confirm-button"
-              style={[styles.promoteConfirmBtn, promote.selectedForPromote.size === 0 && { opacity: 0.5 }]}
-              onPress={() => promote.setPromoteDialogOpen(true)}
-              disabled={promote.selectedForPromote.size === 0}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.promoteConfirmBtnText}>Promote</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity testID="teacher-students-add-button" style={[styles.addBtn, isMobile && { marginHorizontal: 0, marginBottom: 0 }]} onPress={openAddModal} activeOpacity={0.8}>
+            <Feather name="user-plus" size={14} color="#0B0B0B" />
+            <Text style={styles.addBtnText}>Add Student</Text>
+          </TouchableOpacity>
         )}
 
         <ScrollView
@@ -194,14 +157,9 @@ export default function TeacherStudentsScreen({ navigation, route }: any) {
                   key={s.id}
                   student={s}
                   colors={colors}
-                  gold={gold}
                   styles={styles}
-                  promoteMode={promote.promoteMode}
-                  isSelectedForPromote={promote.selectedForPromote.has(s.id)}
                   removingId={removingId}
-                  onPress={() => promote.promoteMode
-                    ? promote.togglePromoteSelect(s.id)
-                    : navigation.navigate('TeacherProgress' as any, { studentId: s.id })}
+                  onPress={() => navigation.navigate('TeacherProgress' as any, { studentId: s.id })}
                   onRemove={() => handleRemoveStudent(s.id, reloadLinkable)}
                 />
               ))}
@@ -282,13 +240,6 @@ export default function TeacherStudentsScreen({ navigation, route }: any) {
         inviteWarning={create.inviteWarning}
       />
 
-      <TeacherPromoteDialog
-        visible={promote.promoteDialogOpen}
-        selectedStudents={students.filter((s) => promote.selectedForPromote.has(s.id))}
-        colors={colors}
-        onClose={() => promote.setPromoteDialogOpen(false)}
-        onConfirm={promote.applyPromote}
-      />
     </ScreenLayout>
   );
 }

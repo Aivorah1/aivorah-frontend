@@ -12,6 +12,7 @@ import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal } from 'reac
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
+import { useAuth } from '../../../context/AuthContext';
 import ScreenLayout from '../../../components/common/ScreenLayout';
 import Header from '../../../components/common/Header';
 import { useToast } from '../../../components/common/Toast';
@@ -21,6 +22,7 @@ import type { ClassReportInfo, ReportClassRef, ReportClasses, ReportStudent } fr
 import ClassSelector from './components/ClassSelector';
 import UploadMarksModal from './components/UploadMarksModal';
 import ViewReportModal from './components/ViewReportModal';
+import StudentPromotion from './components/StudentPromotion';
 import { downloadReport, shareReport } from './utils/reportActions';
 import { downloadLearningReport } from '../../shared/learning-report/learningReport';
 
@@ -28,6 +30,7 @@ export default function StudentReportScreen({ navigation, route }: any) {
   // Opened from My Classes → a class: start on that class.
   const wanted = route?.params?.grade && route?.params?.section ? { grade: String(route.params.grade), section: String(route.params.section) } : null;
   const { colors } = useTheme();
+  const { user } = useAuth();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { showToast, ToastComponent } = useToast();
 
@@ -42,6 +45,8 @@ export default function StudentReportScreen({ navigation, route }: any) {
   const [viewFor, setViewFor] = useState<ReportStudent | null>(null);
   const [shareFor, setShareFor] = useState<ReportStudent | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showPromotion, setShowPromotion] = useState(false);
+  const [rosterRevision, setRosterRevision] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -77,7 +82,7 @@ export default function StudentReportScreen({ navigation, route }: any) {
       .then((i) => { if (alive) setLoaded({ key: selectedKey, info: i }); })
       .catch((e) => { if (alive) setLoaded({ key: selectedKey, error: e?.message || 'Could not load this class' }); });
     return () => { alive = false; };
-  }, [selected, selectedKey]);
+  }, [selected, selectedKey, rosterRevision]);
   const current = selected && loaded?.key === selectedKey ? loaded : null;
   const info = current?.info ?? null;
   const infoError = current?.error ?? '';
@@ -144,12 +149,40 @@ export default function StudentReportScreen({ navigation, route }: any) {
   return (
     <ScreenLayout>
       <Header
-        title="Student Report"
-        subtitle={classes?.academicYear ? `Marks and report cards · ${classes.academicYear}` : 'Marks and report cards'}
+        title={showPromotion ? 'Promote Students' : 'Student Report'}
+        subtitle={showPromotion ? 'Choose a student and target grade' : classes?.academicYear ? `Marks and report cards · ${classes.academicYear}` : 'Marks and report cards'}
         onMenuPress={() => navigation?.openDrawer?.()}
       />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-        {!classes && !classesError ? (
+        {!showPromotion && !!user?.email && (
+          <TouchableOpacity
+            style={[styles.actionBtn, styles.actionBtnPrimary, { alignSelf: 'flex-end' }]}
+            onPress={() => setShowPromotion(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Promote Students"
+          >
+            <Feather name="arrow-up-circle" size={13} color="#1C2B37" />
+            <Text style={[styles.actionBtnText, styles.actionBtnTextPrimary]}>Promote Students</Text>
+          </TouchableOpacity>
+        )}
+        {showPromotion && user?.email ? (
+          <StudentPromotion
+            key={user.email}
+            email={user.email}
+            colors={colors}
+            styles={styles}
+            onBack={() => setShowPromotion(false)}
+            onPromoted={(count, skipped) => {
+              setLoaded(null);
+              setRosterRevision((revision) => revision + 1);
+              showToast({
+                title: count === 1 ? 'Student promoted' : `${count} students promoted`,
+                subtitle: skipped ? `${skipped} could not be promoted` : undefined,
+                type: 'success',
+              });
+            }}
+          />
+        ) : !classes && !classesError ? (
           <ActivityIndicator size="large" color={colors.accentYellow} style={{ marginTop: 40 }} />
         ) : classesError ? (
           <View testID="report-error" style={styles.errorBox}>

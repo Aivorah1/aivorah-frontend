@@ -70,7 +70,7 @@ describe('header', () => {
   const nav = body.slice(body.indexOf('<nav'), body.indexOf('</nav>'));
 
   it('shows the tree logo beside the Aivorah wordmark (no Æ monogram anywhere)', () => {
-    const logo = '<a href="#" class="logo"><img class="logo-img" src="/brand/aivorah-tree-logo.png" width="240" height="230" alt="" aria-hidden="true">Aivorah</a>';
+    const logo = '<a href="#" class="logo"><img class="logo-img" src="/brand/aivorah-tree-logo.png" width="2048" height="2048" alt="" aria-hidden="true">Aivorah</a>';
     expect(nav).toContain(logo);
     expect(body.split(logo)).toHaveLength(3); // header + footer
     expect(fs.existsSync(path.join(ROOT, 'public/brand/aivorah-tree-logo.png'))).toBe(true);
@@ -153,7 +153,8 @@ describe('board layout details', () => {
   it('labels tutor and learner messages above their bubbles, without avatars', () => {
     const sim = body.slice(body.indexOf('id="sim"'), body.indexOf('id="replay"'));
     expect(sim).not.toContain('class="avatar');
-    expect(sim.match(/<div class="tag">[^<]+<\/div>\s*<div class="bubble/g)).toHaveLength(4);
+    expect(sim.match(/<div class="tag(?: brand-tag)?">(?:<img[^>]+>)?[^<]+<\/div>\s*<div class="bubble/g)).toHaveLength(4);
+    expect(sim.match(/class="tag brand-tag"><img [^>]*src="\/brand\/aivorah-tree-logo\.png"[^>]*>Aivorah/g)).toHaveLength(2);
   });
 
   it('lets the hero headline wrap naturally', () => {

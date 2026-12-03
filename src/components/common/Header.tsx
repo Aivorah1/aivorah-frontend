@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Modal, Image, Alert, Platform } from 'react-native';
 import ActivityIndicator from './AivorahLoader';
+import { BrandLockup } from './BrandLogo';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
@@ -739,7 +740,9 @@ const [editingName, setEditingName] = useState(false);
       <>
         <View style={styles.mobileWrap}>
           <View style={styles.mobileTop}>
-            <Text style={styles.wordmark} accessibilityRole="header">Aivorah</Text>
+            <BrandLockup height={narrowNav ? 24 : 28}>
+              <Text style={styles.wordmark} accessibilityRole="header">Aivorah</Text>
+            </BrandLockup>
             {rightEl}
           </View>
         </View>
@@ -761,9 +764,9 @@ const [editingName, setEditingName] = useState(false);
 
 const makeStyles = (c: AppColors, s = false, st = false, sm = false, narrowNav = false) => StyleSheet.create({
   mobileWrap: { backgroundColor: c.bgDark, borderBottomWidth: 1, borderBottomColor: c.borderColor, paddingHorizontal: narrowNav ? 10 : 16, paddingTop: 10, paddingBottom: 12 },
-  mobileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: narrowNav ? 4 : 8 },
+  mobileTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: narrowNav ? 4 : 8, rowGap: 8 },
   wordmark: {
-    fontSize: narrowNav ? 22 : 25, fontWeight: '600', color: c.textHeading, letterSpacing: -0.4, flexShrink: narrowNav ? 1 : 0,
+    fontSize: narrowNav ? 22 : 25, fontWeight: '600', color: c.textHeading, letterSpacing: -0.4,
     fontFamily: Platform.OS === 'web' ? '"Fraunces", Georgia, serif' : undefined,
   },
   container: {
@@ -838,7 +841,7 @@ const makeStyles = (c: AppColors, s = false, st = false, sm = false, narrowNav =
   roleBadgeTextAdmin: {
     color: c.accentYellow,
   },
-  right: { flexDirection: 'row', alignItems: 'center', gap: st ? narrowNav ? 4 : sm ? 6 : 10 : spacing.md, ...(st ? { flexShrink: 0 } : null) },
+  right: { flexDirection: 'row', alignItems: 'center', gap: st ? narrowNav ? 4 : sm ? 6 : 10 : spacing.md, ...(st ? { flexShrink: 0 } : null), ...(sm ? { marginLeft: 'auto' } : null) },
   searchWrapper: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: c.cardDark, borderWidth: 1, borderColor: c.borderColor,

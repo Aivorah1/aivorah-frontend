@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
+import BrandLogo from '../../../components/common/BrandLogo';
 import { Feather } from '@expo/vector-icons';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../../../config/firebase';
@@ -48,9 +49,7 @@ export default function AdminLoginScreen() {
     <View style={s.screen}>
       <View style={s.card} testID="admin-login-card">
         <View style={s.logoRow}>
-          <View style={s.logoBox}>
-            <Feather name="shield" size={20} color="#fff" />
-          </View>
+          <BrandLogo />
           <Text style={s.logoText}>Aivorah Admin</Text>
         </View>
         <Text style={s.mutedText}>Sign in with your admin account.</Text>
@@ -110,7 +109,6 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BG, alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { width: '100%', maxWidth: 420, backgroundColor: CARD, borderRadius: 20, borderWidth: 1, borderColor: BORDER, padding: 32, gap: 20 },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
-  logoBox: { width: 36, height: 36, borderRadius: 10, backgroundColor: PRIMARY, alignItems: 'center', justifyContent: 'center' },
   logoText: { fontSize: 20, fontWeight: '800', color: TEXT },
   mutedText: { fontSize: 14, color: MUTED },
   field: { gap: 6 },

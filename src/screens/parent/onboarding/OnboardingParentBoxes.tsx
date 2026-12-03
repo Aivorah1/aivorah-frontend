@@ -14,6 +14,7 @@ import { useAuth, getPendingReturnRole } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { fonts, type AppColors } from '../../../theme';
 import FontPresetMenu from '../../../components/common/FontPresetMenu';
+import { BrandLockup } from '../../../components/common/BrandLogo';
 import PortalThemeSwitch from '../../../components/common/PortalThemeSwitch';
 import TealActionButton from '../../../components/common/TealActionButton';
 import { computeParentCompletion } from './utils/parentCompletion';
@@ -121,7 +122,9 @@ export default function OnboardingParentBoxes() {
               <Feather name="arrow-left" size={18} color={colors.textMuted} />
               <Text style={styles.backTxt}>Back</Text>
             </TouchableOpacity>
-            <Text style={styles.logoTxt}>Aivorah</Text>
+            <BrandLockup>
+              <Text style={styles.logoTxt}>Aivorah</Text>
+            </BrandLockup>
             <View style={[styles.roleBadge, styles.roleBadgeParent]}>
               <Text style={[styles.roleBadgeText, styles.roleBadgeTextParent]}>Parent</Text>
             </View>

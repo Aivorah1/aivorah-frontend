@@ -12,6 +12,7 @@ export function makeStyles(colors: AppColors) {
       selectorBlock: { gap: 8 },
       roleNote: { fontFamily: fonts.serif, fontSize: 12.5, color: colors.textMuted },
       rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' },
+      promotionBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
       actionBtn: {
         flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: colors.borderColor,
         paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.sm, backgroundColor: colors.cardDark,

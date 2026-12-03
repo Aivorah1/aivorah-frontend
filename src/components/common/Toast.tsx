@@ -5,6 +5,7 @@
  *   showToast({ title: 'Saved!', subtitle: 'Changes applied.', type: 'success' });
  *   return <View>...{ToastComponent}</View>
  */
+import { BrandLockup } from './BrandLogo';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -75,7 +76,7 @@ function ToastView({ title, subtitle, type = 'success', duration = 4000, onDismi
         </View>
         <View style={s.textWrap}>
           <View style={s.titleRow}>
-            <Text style={[s.appName, { color: colors.textMuted }]}>AIVORAH</Text>
+            <BrandLockup height={18}><Text style={[s.appName, { color: colors.textMuted }]}>AIVORAH</Text></BrandLockup>
             <Text style={[s.timeText, { color: colors.textDim }]}>now</Text>
           </View>
           <Text style={[s.title, { color: colors.textMain }]} numberOfLines={1}>{title}</Text>

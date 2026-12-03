@@ -1,13 +1,13 @@
 import React from 'react';
-import { Image, View } from 'react-native';
+import { Image, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 
-// The Aivorah tree logo (hand-print canopy, open book, two children). It has
-// a transparent background and is shown as-is on both light and dark themes.
-const LOGO = require('../../../assets/brand/aivorah-tree-logo.png');
+// The website uses the supplied PNG as-is, including its original transparent canvas.
+const WEB_LOGO = { uri: '/brand/aivorah-tree-logo.png' };
+const NATIVE_LOGO = require('../../../assets/brand/aivorah-tree-logo.png');
 
-/** Width ÷ height of assets/brand/aivorah-tree-logo.png. */
-export const BRAND_LOGO_ASPECT = 240 / 230;
+export const WEB_BRAND_LOGO_ASPECT = 1;
+export const NATIVE_BRAND_LOGO_ASPECT = 240 / 230;
 
 interface Props {
   /** Rendered image height in px; width follows the logo's aspect ratio. */
@@ -16,14 +16,18 @@ interface Props {
   testID?: string;
 }
 
-export default function BrandLogo({ height = 32, style, testID = 'brand-logo' }: Props) {
-  const width = Math.round(height * BRAND_LOGO_ASPECT);
+export default function BrandLogo({ height, style, testID = 'brand-logo' }: Props) {
+  const { width: viewport } = useWindowDimensions();
+  const isWeb = Platform.OS === 'web';
+  const aspect = isWeb ? WEB_BRAND_LOGO_ASPECT : NATIVE_BRAND_LOGO_ASPECT;
+  const responsiveHeight = viewport < 768 ? 28 : viewport < 1024 ? 34 : viewport < 1920 ? 38 : 44;
+  const size = height ?? (isWeb ? responsiveHeight : 32);
   return (
-    <View testID={testID} style={style}>
+    <View testID={testID} style={[styles.logo, style]}>
       <Image
         testID={`${testID}-image`}
-        source={LOGO}
-        style={{ width, height }}
+        source={isWeb ? WEB_LOGO : NATIVE_LOGO}
+        style={{ width: Math.round(size * aspect), height: size }}
         resizeMode="contain"
         accessibilityIgnoresInvertColors
         // Decorative: the "Aivorah" text next to it (or the parent button's
@@ -33,3 +37,12 @@ export default function BrandLogo({ height = 32, style, testID = 'brand-logo' }:
     </View>
   );
 }
+
+export function BrandLockup({ children, height, style }: Pick<Props, 'height' | 'style'> & { children: React.ReactNode }) {
+  return <View style={[styles.lockup, style]}><BrandLogo height={height} />{children}</View>;
+}
+
+const styles = StyleSheet.create({
+  logo: { flexShrink: 0 },
+  lockup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+});

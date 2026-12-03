@@ -1,6 +1,41 @@
 import SCHOOL_ADMIN_SERVER_URL from '../../../config/schoolAdminServerUrl';
+import { authHeader } from '../../../services/authHeader';
+
+async function portfolioRequest(url: string, init?: RequestInit): Promise<Response> {
+  return fetch(url, { ...init, headers: { ...init?.headers, ...(await authHeader()) } });
+}
+
+export type PortfolioVisibility = 'class' | 'school' | 'private';
+export type PortfolioKind = 'activity' | 'announcement' | 'project' | 'skill' | 'achievement';
+export interface UploadedPortfolioMedia {
+  url: string;
+  type: string;
+  name: string;
+  size: number;
+  storageKey: string;
+  format: string;
+  signature: string;
+}
+export interface ClassWorkspace {
+  students: { id: string; name: string; curriculum: string | null }[];
+  academicYear: string | null;
+  assignmentCount: number;
+  completedAssignments: number;
+  learningOutcomes: string[];
+  skills: string[];
+  upcoming: { id: string; title: string; date: string; time?: string; type: 'assignment' | 'event' }[];
+}
+
+export async function fetchClassWorkspace(grade: string, section: string): Promise<ClassWorkspace> {
+  const query = new URLSearchParams({ grade, section });
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/workspace?${query}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not load class activity.');
+  return data;
+}
 
 export interface PortfolioAttachment {
+  id?: string;
   url: string;
   type: 'image' | 'video';
   name: string | null;
@@ -29,6 +64,9 @@ export interface PortfolioPost {
   folderId?: string | null;
   folderName?: string | null;
   folderColor?: string | null;
+  visibility?: PortfolioVisibility;
+  kind?: PortfolioKind;
+  learningOutcomes?: string[];
 }
 
 export interface PortfolioComment {
@@ -40,7 +78,7 @@ export interface PortfolioComment {
 }
 
 export async function fetchPosts(grade: string, section: string, userEmail: string): Promise<PortfolioPost[]> {
-  const res = await fetch(
+  const res = await portfolioRequest(
     `${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts?grade=${encodeURIComponent(grade)}&section=${encodeURIComponent(section || '')}&userEmail=${encodeURIComponent(userEmail)}`
   );
   const data = await res.json().catch(() => ({}));
@@ -54,14 +92,18 @@ export interface PostDraft {
   section: string;
   caption: string;
   status?: 'draft' | 'published';
-  attachments?: { url: string; type: string; name: string; size: number }[];
+  attachments?: (UploadedPortfolioMedia | PortfolioAttachment)[];
   studentIds?: string[];
   folderId?: string | null;
+  visibility?: PortfolioVisibility;
+  kind?: PortfolioKind;
+  learningOutcomes?: string[];
 }
 
-export async function createPost(draft: PostDraft): Promise<PortfolioPost> {
-  const res = await fetch(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts`, {
-    method: 'POST',
+export async function createPost(draft: PostDraft, draftId?: string): Promise<PortfolioPost> {
+  const path = draftId ? `/${encodeURIComponent(draftId)}` : '';
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts${path}`, {
+    method: draftId ? 'PUT' : 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(draft),
   });
@@ -71,7 +113,7 @@ export async function createPost(draft: PostDraft): Promise<PortfolioPost> {
 }
 
 export async function publishPost(postId: string, teacherEmail: string): Promise<{ ok: boolean }> {
-  const res = await fetch(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${postId}/publish`, {
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${postId}/publish`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ teacherEmail }),
@@ -81,7 +123,7 @@ export async function publishPost(postId: string, teacherEmail: string): Promise
   return data;
 }
 export async function deletePost(postId: string, teacherEmail: string): Promise<{ ok: boolean }> {
-  const res = await fetch(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${postId}`, {
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${postId}`, {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ teacherEmail }),
@@ -91,7 +133,7 @@ export async function deletePost(postId: string, teacherEmail: string): Promise<
   return data;
 }
 export async function toggleLike(postId: string, userEmail: string): Promise<{ liked: boolean }> {
-  const res = await fetch(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${postId}/like`, {
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${postId}/like`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ userEmail }),
@@ -102,14 +144,14 @@ export async function toggleLike(postId: string, userEmail: string): Promise<{ l
 }
 
 export async function fetchComments(postId: string): Promise<PortfolioComment[]> {
-  const res = await fetch(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${postId}/comments`);
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${postId}/comments`);
   const data = await res.json().catch(() => ([]));
   if (!res.ok) throw new Error((data as any)?.error || `Request failed (${res.status})`);
   return Array.isArray(data) ? data : [];
 }
 
 export async function addComment(postId: string, userEmail: string, body: string): Promise<PortfolioComment> {
-  const res = await fetch(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${postId}/comments`, {
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${postId}/comments`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ userEmail, body }),
@@ -119,10 +161,11 @@ export async function addComment(postId: string, userEmail: string, body: string
   return data;
 }
 
-export async function uploadAttachment(file: File): Promise<{ url: string; name: string; size: number; type: string }> {
+export async function uploadAttachment(file: File | { uri: string; name: string; type: string }, grade: string, section: string): Promise<UploadedPortfolioMedia> {
   const form = new FormData();
-  form.append('file', file);
-  const res = await fetch(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/upload`, { method: 'POST', body: form });
+  form.append('file', file as Blob);
+  const query = new URLSearchParams({ grade, section });
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/upload?${query}`, { method: 'POST', body: form });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error || 'Upload failed');
   return data;
@@ -137,7 +180,7 @@ export interface PortfolioFolder {
 }
 
 export async function fetchFolders(grade: string, section: string, userEmail: string): Promise<PortfolioFolder[]> {
-  const res = await fetch(
+  const res = await portfolioRequest(
     `${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/folders?grade=${encodeURIComponent(grade)}&section=${encodeURIComponent(section || '')}&userEmail=${encodeURIComponent(userEmail)}`
   );
   const data = await res.json().catch(() => ([]));
@@ -146,7 +189,7 @@ export async function fetchFolders(grade: string, section: string, userEmail: st
 }
 
 export async function createFolder(teacherEmail: string, grade: string, section: string, name: string, color?: string): Promise<PortfolioFolder> {
-  const res = await fetch(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/folders`, {
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/folders`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ teacherEmail, grade, section, name, color }),
@@ -157,7 +200,7 @@ export async function createFolder(teacherEmail: string, grade: string, section:
 }
 
 export async function renameFolder(folderId: string, teacherEmail: string, name: string): Promise<PortfolioFolder> {
-  const res = await fetch(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/folders/${folderId}`, {
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/folders/${folderId}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ teacherEmail, name }),
@@ -168,7 +211,7 @@ export async function renameFolder(folderId: string, teacherEmail: string, name:
 }
 
 export async function deleteFolder(folderId: string, teacherEmail: string): Promise<{ ok: boolean }> {
-  const res = await fetch(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/folders/${folderId}`, {
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/folders/${folderId}`, {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ teacherEmail }),

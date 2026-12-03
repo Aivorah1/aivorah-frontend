@@ -159,6 +159,7 @@ const SCHOOL_ADMIN_NAV_ITEMS: { label: string; icon: string; screen: string; gro
   { label: 'Students',           icon: 'users',         screen: 'SchoolAdminStudents',      group: 'STUDENT MANAGEMENT' },
   { label: 'Grades & Sections',  icon: 'list',          screen: 'SchoolAdminGradesSections', group: 'ACADEMIC STRUCTURE' },
   { label: 'Classes',            icon: 'layers',        screen: 'SchoolAdminClasses',       group: 'ACADEMIC STRUCTURE' },
+  { label: 'Attendance',         icon: 'clipboard',     screen: 'SchoolAdminAttendance',    group: 'ACADEMIC STRUCTURE' },
   { label: 'Timetable', icon: 'columns', screen: 'Timetable', group: 'ACADEMIC STRUCTURE' },
   { label: 'Teachers',           icon: 'user',          screen: 'SchoolAdminTeachers',      group: 'PEOPLE' },
   { label: 'Parents',            icon: 'heart',         screen: 'SchoolAdminParents',       group: 'PEOPLE' },
@@ -279,7 +280,7 @@ export default function Sidebar({ currentScreen, onNavigate }: SidebarProps) {
       {/* Logo */}
       <View style={[styles.logoRow, collapsed && styles.logoRowCollapsed]}>
         <TouchableOpacity style={[styles.logo, collapsed && { paddingLeft: 0 }]} activeOpacity={0.7} onPress={goToDashboard} accessibilityRole="button" accessibilityLabel="Go to your dashboard" testID="logo-home">
-          <BrandLogo height={isStudentRole ? 40 : 34} />
+          <BrandLogo height={Platform.OS === 'web' ? undefined : isStudentRole ? 40 : 34} />
           {!collapsed && <Text style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</Text>}
         </TouchableOpacity>
         {canCollapse && (

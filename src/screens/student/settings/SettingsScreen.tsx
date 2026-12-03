@@ -1,3 +1,4 @@
+import { BrandLockup } from '../../../components/common/BrandLogo';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
@@ -9,6 +10,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useStudentData, formatLevel } from '../../../context/StudentDataContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useNotification } from '../../../context/NotificationContext';
+import { spacing } from '../../../theme';
 import { auth } from '../../../config/firebase';
 
 import type { ModalType } from './types';
@@ -168,7 +170,7 @@ export default function SettingsScreen({ navigation, route }: any) {
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.versionText}>Aivorah v1.0.0 · Build 2024</Text>
+              <BrandLockup height={18} style={{ alignSelf: 'center', marginTop: spacing.xl }}><Text style={styles.versionText}>Aivorah v1.0.0 · Build 2024</Text></BrandLockup>
             </ScrollView>
           )}
         />

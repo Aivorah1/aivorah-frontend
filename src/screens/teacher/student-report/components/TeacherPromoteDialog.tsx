@@ -1,16 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, Modal, TouchableOpacity } from 'react-native';
+import { View, Text, Modal, StyleSheet, TouchableOpacity } from 'react-native';
 import ActivityIndicator from '../../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import type { AppColors } from '../../../../theme';
-import type { Student } from '../types';
-import { IB_PROGRAMS } from '../constants';
-import { gradeNum, gradesForProgram } from '../utils/studentDisplay';
-import { dialogStyles } from '../styles';
+import { IB_PROGRAMS } from '../../students/constants';
+import { gradeNum, gradesForProgram } from '../../students/utils/studentDisplay';
 
-export default function TeacherPromoteDialog({ visible, selectedStudents, colors, onClose, onConfirm }: {
-  visible: boolean; selectedStudents: Student[]; colors: AppColors;
-  onClose: () => void; onConfirm: (targetGrade: string, targetSection: string) => Promise<string | null>;
+export type PromotionStudent = { id: string; name: string; grade: string | null; curriculum: string | null };
+
+export default function TeacherPromoteDialog({ selectedStudents, colors, onClose, onConfirm }: {
+  selectedStudents: PromotionStudent[]; colors: AppColors;
+  onClose: () => void; onConfirm: (targetGrade: string) => Promise<string | null>;
 }) {
   const gold = colors.accentYellow;
   const [targetGrade, setTargetGrade] = useState('');
@@ -18,16 +18,8 @@ export default function TeacherPromoteDialog({ visible, selectedStudents, colors
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState('');
 
-  // Reset the form fields whenever the dialog opens — adjusted during render
-  // (React's documented "adjusting state when a prop changes" pattern)
-  // instead of an effect.
-  const [wasVisible, setWasVisible] = useState(visible);
-  if (visible !== wasVisible) {
-    setWasVisible(visible);
-    if (visible) { setTargetGrade(''); setTargetProgram(''); setErr(''); }
-  }
-
-  const currentGrades = useMemo(() => Array.from(new Set(selectedStudents.map((s) => s.grade).filter(Boolean))), [selectedStudents]);
+  const close = () => { if (!submitting) onClose(); };
+  const currentGrades = useMemo(() => Array.from(new Set(selectedStudents.map((s) => s.grade).filter((grade): grade is string => Boolean(grade)))), [selectedStudents]);
   const maxCurrentGradeNum = useMemo(() => {
     const nums = currentGrades.map(gradeNum).filter((n): n is number => n !== null);
     return nums.length ? Math.max(...nums) : null;
@@ -51,24 +43,26 @@ export default function TeacherPromoteDialog({ visible, selectedStudents, colors
     if (!targetGrade.trim()) { setErr('Pick a target grade.'); return; }
     setErr('');
     setSubmitting(true);
-    const error = await onConfirm(targetGrade.trim(), '');
+    const error = await onConfirm(targetGrade.trim());
     setSubmitting(false);
     if (error) setErr(error);
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={dialogStyles.overlay}>
-        <View testID="teacher-students-promote-dialog" style={[dialogStyles.card, { backgroundColor: colors.cardDark, borderColor: colors.borderColor }]}>
+        <View testID="report-promote-dialog" style={[dialogStyles.card, { backgroundColor: colors.cardDark, borderColor: colors.borderColor }]}>
           <View style={dialogStyles.header}>
-            <Text style={[dialogStyles.title, { color: colors.textHeading }]}>Promote Students</Text>
-            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
+            <Text style={[dialogStyles.title, { color: colors.textHeading }]}>
+              {selectedStudents.length === 1 ? 'Promote Student' : 'Promote Students'}
+            </Text>
+            <TouchableOpacity onPress={close} disabled={submitting} accessibilityRole="button" accessibilityLabel="Close">
               <Feather name="x" size={18} color={colors.textDim} />
             </TouchableOpacity>
           </View>
 
           <Text style={[dialogStyles.hint, { color: colors.textDim }]}>
-            {selectedStudents.length} student{selectedStudents.length === 1 ? '' : 's'} selected · currently {currentGrades.length > 0 ? currentGrades.join(', ') : 'an unset grade'}
+            {selectedStudents.length === 1 ? selectedStudents[0].name : `${selectedStudents.length} students selected`} · currently {currentGrades.length > 0 ? currentGrades.join(', ') : 'an unset grade'}
           </Text>
 
           {isIBSelection && (
@@ -78,9 +72,10 @@ export default function TeacherPromoteDialog({ visible, selectedStudents, colors
                 {IB_PROGRAMS.map((p) => (
                   <TouchableOpacity
                     key={p}
-                    testID={`teacher-students-promote-program-${p.toLowerCase().replace(/\s+/g, '-')}`}
+                    testID={`report-promote-program-${p.toLowerCase().replace(/\s+/g, '-')}`}
                     style={[dialogStyles.chip, { borderColor: colors.borderColor }, targetProgram === p && { borderColor: gold, backgroundColor: gold + '18' }]}
                     onPress={() => { setTargetProgram(p); setTargetGrade(''); }}
+                    disabled={submitting}
                   >
                     <Text style={{ fontSize: 12, fontWeight: '600', color: targetProgram === p ? gold : colors.textMuted }}>{p}</Text>
                   </TouchableOpacity>
@@ -95,9 +90,10 @@ export default function TeacherPromoteDialog({ visible, selectedStudents, colors
               {gradeChoices.map((g) => (
                 <TouchableOpacity
                   key={g}
-                  testID={`teacher-students-promote-grade-${g.toLowerCase().replace(/\s+/g, '-')}`}
+                  testID={`report-promote-grade-${g.toLowerCase().replace(/\s+/g, '-')}`}
                   style={[dialogStyles.chip, { borderColor: colors.borderColor }, targetGrade === g && { borderColor: gold, backgroundColor: gold + '18' }]}
                   onPress={() => setTargetGrade(g)}
+                  disabled={submitting}
                 >
                   <Text style={{ fontSize: 12, fontWeight: '600', color: targetGrade === g ? gold : colors.textMuted }}>{g}</Text>
                 </TouchableOpacity>
@@ -109,17 +105,18 @@ export default function TeacherPromoteDialog({ visible, selectedStudents, colors
             </Text>
           )}
 
-          {!!err && <Text testID="teacher-students-promote-error" style={{ color: colors.accentRed, fontSize: 12, marginTop: 8 }}>{err}</Text>}
+          {!!err && <Text testID="report-promote-error" style={{ color: colors.accentRed, fontSize: 12, marginTop: 8 }}>{err}</Text>}
 
           <View style={dialogStyles.footer}>
-            <TouchableOpacity testID="teacher-students-promote-dialog-cancel" style={[dialogStyles.cancelBtn, { borderColor: colors.borderColor }]} onPress={onClose} disabled={submitting}>
+            <TouchableOpacity style={[dialogStyles.cancelBtn, { borderColor: colors.borderColor }]} onPress={close} disabled={submitting} accessibilityRole="button">
               <Text style={{ color: colors.textMuted, fontWeight: '600', fontSize: 13 }}>Cancel</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              testID="teacher-students-promote-dialog-confirm"
+              testID="report-promote-confirm"
               style={[dialogStyles.submitBtn, { backgroundColor: gold }, (submitting || !targetGrade.trim()) && { opacity: 0.5 }]}
               onPress={handleConfirm}
               disabled={submitting || !targetGrade.trim()}
+              accessibilityRole="button"
             >
               {submitting ? <ActivityIndicator color="#0B0B0B" size="small" /> : <Text style={{ color: '#0B0B0B', fontWeight: '700', fontSize: 13 }}>Promote</Text>}
             </TouchableOpacity>
@@ -129,3 +126,17 @@ export default function TeacherPromoteDialog({ visible, selectedStudents, colors
     </Modal>
   );
 }
+
+const dialogStyles = StyleSheet.create({
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  card: { width: '100%', maxWidth: 420, borderRadius: 16, borderWidth: 1, padding: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  title: { fontSize: 17, fontWeight: '700' },
+  hint: { fontSize: 12, marginBottom: 14, lineHeight: 17 },
+  label: { fontSize: 11.5, fontWeight: '600', marginBottom: 6, marginTop: 4 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
+  footer: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  cancelBtn: { flex: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
+  submitBtn: { flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
+});

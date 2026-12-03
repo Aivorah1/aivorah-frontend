@@ -6,6 +6,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Modal } from 'react-native';
 import ActivityIndicator from '../../components/common/AivorahLoader';
+import { BrandLockup } from '../../components/common/BrandLogo';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
@@ -149,6 +150,9 @@ export default function SetPasswordScreen() {
             <Feather name="arrow-left" size={20} color={colors.textMain} />
             <Text style={styles.backText}>Back</Text>
           </TouchableOpacity>
+          <BrandLockup height={28}>
+            <Text style={styles.brandText}>Aivorah</Text>
+          </BrandLockup>
         </View>
 
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
@@ -319,7 +323,8 @@ export default function SetPasswordScreen() {
 }
 
 const makeStyles = (c: AppColors, isDark: boolean) => StyleSheet.create({
-  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: 18, paddingBottom: 4 },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: 18, paddingBottom: 4 },
+  brandText: { color: c.textHeading, fontSize: 20, fontWeight: '600' },
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 6 },
   backText: { fontSize: 15, fontWeight: '600', color: c.textMain },
   scroll: { flexGrow: 1, padding: spacing.xl, paddingTop: 12, alignItems: 'center' },

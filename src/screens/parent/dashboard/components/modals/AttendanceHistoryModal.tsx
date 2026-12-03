@@ -94,11 +94,15 @@ export default function AttendanceHistoryModal({
                   } else if (status === 'late') {
                     statusBgStyle = { backgroundColor: '#f59e0b' };
                     statusTextStyle = { color: '#fff', fontWeight: '700' };
+                  } else if (status === 'excused') {
+                    statusBgStyle = { backgroundColor: colors.accentBlue };
+                    statusTextStyle = { color: colors.bgDark, fontWeight: '700' };
                   }
 
                   return (
                     <View
                       key={idx}
+                      accessibilityLabel={status ? `${item.dateString}, ${status}` : undefined}
                       style={[
                         s.calendarDayCell,
                         statusBgStyle,

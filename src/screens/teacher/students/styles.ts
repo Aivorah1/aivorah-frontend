@@ -2,20 +2,6 @@ import { StyleSheet, Platform } from 'react-native';
 import { spacing, radius, fonts } from '../../../theme';
 import type { AppColors } from '../../../theme';
 
-export const dialogStyles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  card: { width: '100%', maxWidth: 420, borderRadius: 16, borderWidth: 1, padding: 20 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  title: { fontSize: 17, fontWeight: '700' },
-  hint: { fontSize: 12, marginBottom: 14, lineHeight: 17 },
-  label: { fontSize: 11.5, fontWeight: '600', marginBottom: 6, marginTop: 4 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
-  footer: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  cancelBtn: { flex: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
-  submitBtn: { flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
-});
-
 export const makeStyles = (c: AppColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.bgDark },
   scroll: { flex: 1 },
@@ -89,30 +75,6 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
     borderRadius: radius.md, backgroundColor: c.accentYellow,
   },
   addBtnText: { fontSize: 13, fontWeight: '700', color: '#0B0B0B' },
-
-  promoteBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: spacing.md, paddingVertical: 8,
-    borderRadius: radius.md, backgroundColor: c.accentYellow,
-  },
-  promoteBtnText: { fontSize: 13, fontWeight: '700', color: '#0B0B0B' },
-  promoteBtnActive: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: spacing.md, paddingVertical: 8,
-    borderRadius: radius.md, borderWidth: 1, borderColor: c.borderColor,
-  },
-  promoteBtnActiveText: { fontSize: 13, fontWeight: '600', color: c.textMuted },
-  promoteBar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginHorizontal: spacing.xl, marginBottom: 8,
-    paddingHorizontal: spacing.md, paddingVertical: 10,
-    borderRadius: radius.md, backgroundColor: c.accentYellow + '12',
-    borderWidth: 1, borderColor: c.accentYellow + '30',
-  },
-  promoteBarText: { fontSize: 12.5, fontWeight: '600', color: c.textMuted },
-  promoteConfirmBtn: { backgroundColor: c.accentYellow, borderRadius: radius.sm, paddingHorizontal: 16, paddingVertical: 7 },
-  promoteConfirmBtnText: { fontSize: 12.5, fontWeight: '700', color: '#0B0B0B' },
-  studentCardSelected: { borderColor: c.accentYellow, backgroundColor: c.accentYellow + '0D' },
 
   // Empty state add button
   emptyAddBtn: {

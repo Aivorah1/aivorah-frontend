@@ -1,3 +1,4 @@
+import { BrandLockup } from '../../../../components/common/BrandLogo';
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -15,7 +16,7 @@ export function SupportCards({
           <View style={styles.supportIconWrap}>
             <Feather name="message-circle" size={24} color={colors.accentYellow} />
           </View>
-          <Text style={styles.supportTitle}>Aivorah 24/7</Text>
+          <BrandLockup height={20}><Text style={styles.supportTitle}>Aivorah 24/7</Text></BrandLockup>
           <Text style={styles.supportSub}>Instant platform support</Text>
           <View style={styles.supportArrow}>
             <Feather name="arrow-right" size={14} color={colors.accentYellow} />

@@ -106,6 +106,7 @@ const LINKING_SCREENS = {
   SchoolAdminBulkImport: 'school-admin/bulk-import',
   SchoolAdminGradesSections: 'school-admin/grades-sections',
   SchoolAdminClasses: 'school-admin/classes',
+  SchoolAdminAttendance: 'school-admin/attendance',
   SchoolAdminPromotions: 'school-admin/promotions',
   SchoolAdminImportHistory: 'school-admin/import-history',
   AnnouncementManager: 'school-admin/announcements',
@@ -136,6 +137,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StyleSheet, View, Platform, Text, TextInput, TouchableOpacity, Modal } from 'react-native';
 import ActivityIndicator from './src/components/common/AivorahLoader';
+import { BrandLockup } from './src/components/common/BrandLogo';
 import { useFonts } from 'expo-font';
 import { Feather } from '@expo/vector-icons';
 import { applyActionCode, onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -324,6 +326,9 @@ function VerifySuccessPage({ onComplete }: { onComplete: () => void }) {
   return (
     <View style={[styles.verifySuccessScreen, { backgroundColor: c.bgDark }]}>
       <View style={[styles.verifySuccessCard, { backgroundColor: c.cardDark, borderColor: c.borderColor }]}>
+        <BrandLockup height={28} style={styles.verifySuccessBrand}>
+          <Text style={[styles.verifySuccessBrandText, { color: c.textHeading }]}>Aivorah</Text>
+        </BrandLockup>
         <View style={[styles.verifySuccessIcon, { backgroundColor: (isError ? c.accentRed : c.accentGreen) + '20' }]}>
           <Feather name={isError ? 'alert-circle' : status === 'checking' ? 'loader' : 'check'} size={28} color={isError ? c.accentRed : c.accentGreen} />
         </View>
@@ -1106,6 +1111,8 @@ const styles = StyleSheet.create({
     padding: 28,
     alignItems: 'center',
   },
+  verifySuccessBrand: { marginBottom: 12 },
+  verifySuccessBrandText: { fontSize: 20, fontWeight: '600' },
   verifySuccessIcon: {
     width: 64,
     height: 64,

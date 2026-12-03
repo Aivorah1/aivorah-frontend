@@ -12,6 +12,9 @@ jest.mock('../../../../../config/firebase', () => ({
 jest.mock('../../../../../context/ThemeContext', () => ({
   useTheme: () => ({ colors: { accentGreen: '#9a9', accentYellow: '#c90', accentRed: '#e33', textDim: '#999', textMain: '#111', textMuted: '#666', textHeading: '#000', borderColor: '#ddd', cardDark: '#fff', bgDark: '#fafafa' } }),
 }));
+jest.mock('../../../../../context/AuthContext', () => ({
+  useAuth: () => ({ user: { email: 'teacher@s.org' } }),
+}));
 jest.mock('../../../../../components/common/Header', () => {
   const { Text } = require('react-native');
   return { __esModule: true, default: ({ title, subtitle }: any) => <Text>{title} | {subtitle}</Text> };
@@ -45,6 +48,10 @@ function mockApi(handler: Handler) {
 const calls = () => (global.fetch as jest.Mock).mock.calls.map((c) => String(c[0]));
 
 const STUDENTS = [{ id: 'k1', name: 'Asha', admissionNumber: 'A-1' }, { id: 'k2', name: 'Ravi', admissionNumber: null }];
+const LINKED_STUDENTS = [
+  { id: 'k1', name: 'Asha', grade: 'Grade 8', curriculum: 'CBSE' },
+  { id: 'k2', name: 'Ravi', grade: 'Grade 8', curriculum: 'IB MYP' },
+];
 const HOME_8A = { grade: 'Grade 8', section: 'A', academicYear: '2026-27', isHomeClass: true, mySubjects: ['Maths'], canDownload: true, canShare: true, students: STUDENTS };
 const SUBJECT = (grade: string, section: string, subject: string) => ({
   grade, section, academicYear: '2026-27', isHomeClass: false, mySubjects: [subject], canDownload: false, canShare: false,
@@ -68,6 +75,11 @@ describe('homeroom teacher (T1)', () => {
     if (url.includes('/reports/marks') && init?.method === 'PUT') return { body: { ok: true, saved: 1, subject: 'Maths' } };
     if (url.includes('/reports/marks')) return { body: { subject: 'Maths', marks: { k1: 72 }, maxMarks: 100 } };
     if (url.includes('/reports/students/')) return { body: REPORT };
+    if (url.includes('/student/by-teacher/')) return { body: LINKED_STUDENTS };
+    if (url.includes('/students/promote')) {
+      const { studentIds } = JSON.parse(init.body);
+      return { body: { promoted: studentIds.length, skipped: [] } };
+    }
     return { ok: false, status: 404, body: {} };
   }));
 
@@ -78,6 +90,42 @@ describe('homeroom teacher (T1)', () => {
     expect(screen.getByText('Home Class')).toBeTruthy();
     for (const id of ['upload-k1', 'view-k1', 'download-k1', 'share-k1', 'share-k2']) expect(screen.getByTestId(id)).toBeTruthy();
     expect(screen.getByText(/2026-27/)).toBeTruthy();
+  });
+
+  test('each student has a Promote button and confirmation applies to that student only', async () => {
+    const user = userEvent.setup();
+    await render(<StudentReportScreen navigation={{}} />);
+    await user.press(screen.getByRole('button', { name: 'Promote Students' }));
+    expect(await screen.findByRole('button', { name: 'Promote Asha' })).toBeTruthy();
+    await user.press(screen.getByRole('button', { name: 'Promote Ravi' }));
+    expect(screen.getByText('Ravi · currently Grade 8')).toBeTruthy();
+    expect(screen.queryByTestId('report-promote-grade-grade-9')).toBeNull();
+    await user.press(screen.getByTestId('report-promote-program-ib-myp'));
+    await user.press(screen.getByTestId('report-promote-grade-grade-9'));
+    await user.press(screen.getByTestId('report-promote-confirm'));
+
+    expect(await screen.findByTestId('toast')).toHaveTextContent('Student promoted');
+    expect(screen.getByText('Grade 9')).toBeTruthy();
+    const request = (global.fetch as jest.Mock).mock.calls.find(([url]) => url.includes('/students/promote'));
+    expect(JSON.parse(request![1].body)).toEqual({ studentIds: ['k2'], grade: 'Grade 9' });
+    await user.press(screen.getByRole('button', { name: 'Back to Student Report' }));
+    expect(await screen.findByTestId('report-student-k1')).toBeTruthy();
+  });
+
+  test('selected students can still be promoted together', async () => {
+    const user = userEvent.setup();
+    await render(<StudentReportScreen navigation={{}} />);
+    await user.press(screen.getByRole('button', { name: 'Promote Students' }));
+    await user.press(await screen.findByRole('checkbox', { name: 'Select Asha for promotion' }));
+    await user.press(screen.getByRole('checkbox', { name: 'Select Ravi for promotion' }));
+    await user.press(screen.getByRole('button', { name: 'Promote selected (2)' }));
+    await user.press(screen.getByTestId('report-promote-program-ib-myp'));
+    await user.press(screen.getByTestId('report-promote-grade-grade-9'));
+    await user.press(screen.getByTestId('report-promote-confirm'));
+
+    expect(await screen.findByTestId('toast')).toHaveTextContent('2 students promoted');
+    const request = (global.fetch as jest.Mock).mock.calls.find(([url]) => url.includes('/students/promote'));
+    expect(JSON.parse(request![1].body)).toEqual({ studentIds: ['k1', 'k2'], grade: 'Grade 9' });
   });
 
   test('Upload Marks shows only their subject, pre-filled, and saves it', async () => {

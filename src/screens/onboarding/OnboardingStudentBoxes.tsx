@@ -28,7 +28,7 @@ import {
 import { computeStudentCompletion } from './utils/studentCompletion';
 import { checkDobGradeConsistency } from './utils/dobGradeValidation';
 import { resolveOnboardingSaveResult } from './utils/resolveOnboardingSaveResult';
-import BrandLogo from '../../components/common/BrandLogo';
+import BrandLogo, { BrandLockup } from '../../components/common/BrandLogo';
 import {
   HomeThemeProvider, useHomeTheme, ThemeSwitch, SelectChip, HomeTokens, SERIF, SANS, Decorative,
   FoldedPaperArt, PlaneArt, CornerShape, colorTransition,
@@ -587,7 +587,9 @@ function StudentOnboarding() {
             </TouchableOpacity>
           </View>
         </View>
-        <Text style={styles.footBrand} aria-hidden>Aivorah</Text>
+        <BrandLockup height={28} style={styles.footBrandRow}>
+          <Text style={styles.footBrand} aria-hidden>Aivorah</Text>
+        </BrandLockup>
       </ScrollView>
 
       {/* ── Leave-to-home confirmation ── */}
@@ -773,7 +775,8 @@ function makeStyles(t: HomeTokens, layout: Layout) {
       gap: 14, marginTop: 4, paddingVertical: 14,
     },
     footerDivider: { width: 1, alignSelf: 'stretch', backgroundColor: t.line },
-    footBrand: { fontFamily: SERIF, fontSize: 24, fontWeight: '500', color: t.heading, textAlign: 'center', marginTop: 18 },
+    footBrandRow: { alignSelf: 'center', marginTop: 18 },
+    footBrand: { fontFamily: SERIF, fontSize: 24, fontWeight: '500', color: t.heading, textAlign: 'center' },
     secureRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     secureTxt: { fontFamily: SANS, fontSize: 14, color: t.muted },
     footerBtns: { flexDirection: mobile ? 'column' : 'row', alignItems: mobile ? 'stretch' : 'center', gap: mobile ? 10 : 16 },

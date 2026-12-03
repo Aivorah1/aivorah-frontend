@@ -35,10 +35,10 @@ function ModeProbe() {
 }
 
 describe('shared controls', () => {
-  it('shows a text-only Aivorah wordmark (no Æ monogram)', async () => {
+  it('shows the shared logo beside the Aivorah wordmark', async () => {
     await render(<HomeThemeProvider><BrandMark /></HomeThemeProvider>);
     expect(screen.getByText('Aivorah')).toBeTruthy();
-    expect(screen.queryByText(/Æ/)).toBeNull();
+    expect(screen.getByTestId('brand-logo-image')).toBeTruthy();
   });
 
   it('switches between Light and Dark with one sun/moon switch, keeping state', async () => {

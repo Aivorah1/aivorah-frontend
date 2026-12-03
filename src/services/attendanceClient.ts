@@ -1,11 +1,21 @@
 import ATTENDANCE_SERVER_URL from '../config/attendanceServerUrl';
 import { authHeader } from './authHeader';
 
-export type AttendanceStatus = 'present' | 'absent' | 'late';
+export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
 export type AttendanceClass = { grade: string; section: string; label?: string; code?: string; studentCount?: number };
-export type RosterStudent = { id: string; name: string; email?: string; photoUrl?: string; status: AttendanceStatus | null };
+export type RosterStudent = { id: string; name: string; email?: string; identifier?: string | null; photoUrl?: string | null; status: AttendanceStatus | null; note?: string };
+export type AttendanceState = 'unmarked' | 'draft' | 'recorded' | 'submitted';
+export type AttendanceDay = { date: string; students: RosterStudent[]; version: number; state: AttendanceState; updatedAt: string | null; canCorrect: boolean };
+export type AttendanceCounts = { present: number; absent: number; late: number; excused: number };
+export type AttendanceRecord = { date: string; studentId: string; name: string; identifier: string | null; status: AttendanceStatus };
+export type AttendanceRange = {
+  canCorrect?: boolean;
+  days: { date: string; state: AttendanceState; updatedAt: string; draftCounts: Partial<AttendanceCounts> & { unmarked?: number } | null }[];
+  records: AttendanceRecord[];
+  students?: { id: string; name: string; identifier: string | null }[];
+};
 export type AttendanceSummary = {
-  summary: { present: number; absent: number; late: number; total: number; ratePct: number | null };
+  summary: { present: number; absent: number; late: number; excused?: number; total: number; ratePct: number | null };
   history: { date: string; status: AttendanceStatus }[];
 };
 
@@ -23,19 +33,38 @@ async function attRequest<T>(path: string, init: { method?: string; body?: unkno
   return data as T;
 }
 
-export async function fetchMyAttendanceClasses(): Promise<AttendanceClass[]> {
-  const data = await attRequest<{ classes?: AttendanceClass[] }>('/classes/mine', {}, 'Could not load your classes');
+export async function fetchMyAttendanceClasses(forWorkspace = false): Promise<AttendanceClass[]> {
+  const path = forWorkspace ? '/classes/mine?purpose=attendance' : '/classes/mine';
+  const data = await attRequest<{ classes?: AttendanceClass[] }>(path, {}, 'Could not load your classes');
   return data.classes || [];
 }
 
 export async function fetchClassAttendance(grade: string, section: string, date: string): Promise<RosterStudent[]> {
+  return (await fetchAttendanceDay(grade, section, date)).students;
+}
+
+export async function fetchAttendanceDay(grade: string, section: string, date: string): Promise<AttendanceDay> {
   const q = new URLSearchParams({ grade, section, date }).toString();
-  const data = await attRequest<{ students?: RosterStudent[] }>(`/attendance/class?${q}`, {}, 'Could not load attendance');
-  return data.students || [];
+  const data = await attRequest<Partial<AttendanceDay>>(`/attendance/class?${q}`, {}, 'Could not load attendance');
+  return { date, students: data.students || [], version: data.version ?? 0, state: data.state ?? 'unmarked', updatedAt: data.updatedAt ?? null, canCorrect: data.canCorrect ?? false };
 }
 
 export function saveClassAttendance(body: { grade: string; section: string; date: string; records: Record<string, AttendanceStatus> }) {
   return attRequest<{ success: boolean; date: string }>('/attendance/save', { method: 'POST', body }, 'Could not save attendance');
+}
+
+export type AttendanceSaveMode = 'draft' | 'submit' | 'correct';
+
+export function writeAttendanceDay(body: {
+  grade: string; section: string; date: string; mode: AttendanceSaveMode; version: number;
+  entries: { studentId: string; status: AttendanceStatus | null; note: string }[];
+}) {
+  return attRequest<{ success: boolean; version: number; finalized: boolean; updatedAt: string; canCorrect?: boolean }>('/attendance/save', { method: 'POST', body }, 'Could not save attendance');
+}
+
+export function fetchAttendanceRange(grade: string, section: string, from: string, to: string) {
+  const q = new URLSearchParams({ grade, section, from, to });
+  return attRequest<AttendanceRange>(`/attendance/range?${q}`, {}, 'Could not load attendance records');
 }
 
 export function fetchStudentAttendanceSummary(studentId: string) {

@@ -10,6 +10,7 @@ export interface ResourceFile {
 export interface ResourcesResponse {
   canManage: boolean;
   scopeLabel: string | null;
+  folderScope?: string | null;
   breadcrumb: { id: string; name: string }[];
   folders: ResourceFolder[];
   files: ResourceFile[];

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Modal, StyleSheet, TouchableOpacity, Image, TextInput, Platform, ScrollView } from 'react-native';
+import { View, Text, Modal, StyleSheet, TouchableOpacity, Image, TextInput, Platform, ScrollView, Linking, useWindowDimensions } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
@@ -7,6 +7,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { spacing, radius, fonts } from '../../../theme';
 import type { AppColors } from '../../../theme';
 import { fetchComments, addComment, toggleLike, PortfolioPost, PortfolioComment } from '../api/classPortfolioApi';
+import PortfolioCaption from './PortfolioCaption';
 
 // Enter sends; Shift+Enter (and IME composition) keeps the default newline.
 export function isSendKey(e: any): boolean {
@@ -16,22 +17,24 @@ export function isSendKey(e: any): boolean {
 
 // Full-screen media viewer + comment panel — the one genuinely new UI
 // component this feature needed (no existing lightbox in the app to fork).
-export default function PostLightbox({ post, onClose, onLikeChanged }: {
-  post: PortfolioPost; onClose: () => void; onLikeChanged: () => void;
+export default function PostLightbox({ post, initialIndex = 0, onClose, onLikeChanged }: {
+  post: PortfolioPost; initialIndex?: number; onClose: () => void; onLikeChanged: () => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const email = user?.email || '';
   const canComment = user?.role === 'parent' || user?.role === 'teacher' || user?.role === 'school_admin';
+  const { width, height } = useWindowDimensions();
 
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(initialIndex);
   const [liked, setLiked] = useState(post.isLiked);
   const [likeCount, setLikeCount] = useState(post.likeCount);
   const [comments, setComments] = useState<PortfolioComment[]>([]);
   const [loadingComments, setLoadingComments] = useState(true);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
   // State updates are async; the ref blocks a second Enter before re-render.
   const sendingRef = useRef(false);
   const inputRef = useRef<TextInput>(null);
@@ -42,7 +45,7 @@ export default function PostLightbox({ post, onClose, onLikeChanged }: {
     try {
       setComments(await fetchComments(post.id));
     } catch {
-      // best-effort — leave list empty on failure
+      setError('Could not load comments.');
     } finally {
       setLoadingComments(false);
     }
@@ -72,8 +75,8 @@ export default function PostLightbox({ post, onClose, onLikeChanged }: {
       const created = await addComment(post.id, email, body);
       setComments((prev) => [...prev, created]);
       setDraft('');
-    } catch {
-      // leave draft intact so the user can retry
+    } catch (err: any) {
+      setError(err.message || 'Could not send your comment.');
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -92,8 +95,8 @@ export default function PostLightbox({ post, onClose, onLikeChanged }: {
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          <View style={styles.mediaPane}>
+        <View style={[styles.sheet, { height: Math.min(660, height * 0.9) }, width < 700 && { flexDirection: 'column' }]}>
+          <View style={[styles.mediaPane, width < 700 && { flex: 0, minHeight: 0, height: attachment ? '40%' : 40 }]}>
             <TouchableOpacity style={styles.closeBtn} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
               <Feather name="x" size={18} color="#fff" />
             </TouchableOpacity>
@@ -102,7 +105,9 @@ export default function PostLightbox({ post, onClose, onLikeChanged }: {
                 // @ts-ignore — HTML5 video, per this app's convention (expo-av removed, crashes on web)
                 <video src={attachment.url} controls style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }} />
               ) : (
-                <View style={styles.videoFallback}><Feather name="video" size={36} color="#fff" /></View>
+                <TouchableOpacity style={styles.videoFallback} accessibilityRole="button" accessibilityLabel="Play video" onPress={() => Linking.openURL(attachment.url).catch(() => setError('Could not open the video.'))}>
+                  <Feather name="play-circle" size={36} color="#fff" />
+                </TouchableOpacity>
               )
             ) : attachment ? (
               Platform.OS === 'web' ? (
@@ -128,7 +133,7 @@ export default function PostLightbox({ post, onClose, onLikeChanged }: {
             )}
           </View>
 
-          <View style={styles.panel}>
+          <View style={[styles.panel, width < 700 && { width: '100%', minWidth: 0, maxWidth: undefined }]}>
             <View style={styles.panelHeader}>
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>{(post.createdByName || post.createdBy || '?').charAt(0).toUpperCase()}</Text>
@@ -140,7 +145,9 @@ export default function PostLightbox({ post, onClose, onLikeChanged }: {
             </View>
 
             <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.commentsScroll}>
-              {!!post.caption && renderFormattedText(post.caption, styles.caption)}
+              {!!post.caption && <PortfolioCaption caption={post.caption} style={styles.caption} />}
+              {!!post.learningOutcomes?.length && <Text style={styles.tagLine}>{post.learningOutcomes.join(' · ')}</Text>}
+              {!!error && <Text style={{ color: colors.accentRed }}>{error}</Text>}
               {post.tags.length > 0 && (
                 <Text style={styles.tagLine}>
                   Tagged: {post.tags.map((t) => t.studentName || 'Student').join(', ')}
@@ -258,20 +265,4 @@ function makeStyles(colors: AppColors) {
       borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 8,
     },
   });
-}
-
-function renderFormattedText(text: string, baseStyle: any) {
-  if (!text) return null;
-  const parts = text.split('**');
-  return (
-    <Text style={baseStyle}>
-      {parts.map((part, index) => {
-        // Odd indices are bold
-        if (index % 2 === 1) {
-          return <Text key={index} style={{ fontWeight: 'bold' }}>{part}</Text>;
-        }
-        return part;
-      })}
-    </Text>
-  );
 }

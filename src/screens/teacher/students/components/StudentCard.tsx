@@ -34,17 +34,14 @@ export const StudentAvatar = memo(StudentAvatarComponent);
 interface Props {
   student: Student;
   colors: AppColors;
-  gold: string;
   styles: any;
-  promoteMode: boolean;
-  isSelectedForPromote: boolean;
   removingId: string | null;
   onPress: () => void;
   onRemove: () => void;
 }
 
 export default function StudentCard({
-  student: s, colors, gold, styles, promoteMode, isSelectedForPromote,
+  student: s, colors, styles,
   removingId, onPress, onRemove,
 }: Props) {
   const displayName = toTitleCase(s.name);
@@ -53,39 +50,29 @@ export default function StudentCard({
   return (
     <TouchableOpacity
       testID={`teacher-students-card-${s.id}`}
-      style={[styles.studentCard, promoteMode && isSelectedForPromote && styles.studentCardSelected]}
+      style={styles.studentCard}
       activeOpacity={0.85}
       onPress={onPress}
     >
       {/* Top row */}
       <View style={styles.cardTop}>
-        {promoteMode && (
-          <Feather
-            name={isSelectedForPromote ? 'check-square' : 'square'}
-            size={16}
-            color={isSelectedForPromote ? gold : colors.textDim}
-            style={{ marginRight: 2 }}
-          />
-        )}
         <StudentAvatar photoUrl={s.photoUrl} name={displayName} grad={grad} styles={styles} />
         <View style={styles.cardInfo}>
           <Text style={styles.studentName}>{displayName}</Text>
           <Text style={styles.studentMeta}>{s.grade} · {normalizeCurriculum(s.curriculum)}</Text>
         </View>
         <StudentStatusBadge status={resolveStudentStatus(s)} testID={`teacher-students-status-${s.id}`} />
-        {!promoteMode && (
-          <TouchableOpacity
-            testID={`teacher-students-remove-${s.id}`}
-            onPress={onRemove}
-            disabled={removingId === s.id}
-            style={{ padding: 4, marginLeft: 4 }}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            {removingId === s.id
-              ? <ActivityIndicator size="small" color={colors.accentRed} />
-              : <Feather name="user-minus" size={15} color={colors.accentRed} />}
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity
+          testID={`teacher-students-remove-${s.id}`}
+          onPress={onRemove}
+          disabled={removingId === s.id}
+          style={{ padding: 4, marginLeft: 4 }}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          {removingId === s.id
+            ? <ActivityIndicator size="small" color={colors.accentRed} />
+            : <Feather name="user-minus" size={15} color={colors.accentRed} />}
+        </TouchableOpacity>
       </View>
 
       {/* Progress bar */}

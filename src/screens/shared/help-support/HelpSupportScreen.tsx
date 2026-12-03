@@ -6,6 +6,7 @@
  * orchestration only - state lives in hooks/, network calls in services/,
  * sections in components/.
  */
+import { BrandLockup } from '../../../components/common/BrandLogo';
 import React, { useMemo } from 'react';
 import { View, StyleSheet, ScrollView, Text, Platform } from 'react-native';
 import { spacing, radius } from '../../../theme';
@@ -55,7 +56,7 @@ export default function HelpSupportScreen({ navigation }: any) {
           <FaqList colors={colors} styles={styles} search={faq.search} openFaq={faq.openFaq} toggleFaq={faq.toggleFaq} filteredFaqs={faq.filteredFaqs} />
 
           <View style={styles.versionRow}>
-            <Text style={styles.versionText}>Aivorah v1.0.0 · NuShift</Text>
+            <BrandLockup height={18}><Text style={styles.versionText}>Aivorah v1.0.0 · NuShift</Text></BrandLockup>
           </View>
         </ScrollView>
 

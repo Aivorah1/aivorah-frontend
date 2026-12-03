@@ -15,6 +15,7 @@ const STATUS_STYLE: Record<string, { bg: string; fg: string; icon: any; note: st
   present: { bg: '#e6fcf5', fg: '#0ca678', icon: 'check-circle', note: 'Arrived on time for homeroom check-in' },
   absent: { bg: '#fff5f5', fg: '#f03e3e', icon: 'x-circle', note: 'No check-in recorded for the school day.' },
   late: { bg: '#ba905a12', fg: '#ba905a', icon: 'clock', note: 'Late arrival recorded. Student checked-in post homeroom.' },
+  excused: { bg: '#1d5db518', fg: '#1d5db5', icon: 'calendar', note: 'The school has excused this day.' },
 };
 
 export function formatDateLabel(dateStr: string) {
@@ -45,7 +46,7 @@ export default function ParentAttendanceScreen({ navigation, route }: any) {
   };
 
   const counts = summary?.summary;
-  const hasRecords = !!counts && counts.total > 0 && counts.ratePct !== null;
+  const hasRecords = !!counts?.total;
   const history = useMemo(() => [...(summary?.history || [])].sort((a, b) => b.date.localeCompare(a.date)), [summary]);
   const statusByDate = useMemo(() => Object.fromEntries(history.map((h) => [h.date, h.status])), [history]);
 
@@ -131,13 +132,13 @@ export default function ParentAttendanceScreen({ navigation, route }: any) {
                     <Feather name="award" size={18} color="#ba905a" />
                   </View>
                   <View testID="attendance-rate">
-                    <Text style={styles.overallRateText}>{hasRecords ? `${counts!.ratePct}%` : 'No attendance recorded yet'}</Text>
-                    {hasRecords && <Text style={styles.overallRateLabel}>Overall Attendance</Text>}
+                    <Text style={styles.overallRateText}>{counts?.ratePct != null ? `${counts.ratePct}%` : hasRecords ? 'Excused attendance only' : 'No attendance recorded yet'}</Text>
+                    {counts?.ratePct != null && <Text style={styles.overallRateLabel}>Overall Attendance</Text>}
                   </View>
                 </View>
 
                 <View style={styles.statsCardsGrid}>
-                  {(['present', 'absent', 'late'] as const).map((k) => (
+                  {(['present', 'absent', 'late', 'excused'] as const).filter((k) => k !== 'excused' || !!counts?.excused).map((k) => (
                     <View key={k} style={[styles.statCard, { borderLeftColor: STATUS_STYLE[k].fg, backgroundColor: STATUS_STYLE[k].bg }]}>
                       <View style={styles.statCardHeaderRow}>
                         <Text testID={`attendance-count-${k}`} style={[styles.statValue, { color: STATUS_STYLE[k].fg }]}>{counts?.[k] ?? 0}</Text>

@@ -1,76 +1,128 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  fetchClassAttendance, saveClassAttendance,
-  type AttendanceClass, type AttendanceStatus, type RosterStudent,
+  fetchAttendanceDay, writeAttendanceDay,
+  type AttendanceClass, type AttendanceDay, type AttendanceSaveMode, type AttendanceStatus, type RosterStudent,
 } from '../../../../services/attendanceClient';
-import { isValidISODate, recordsOf, toggleStatus } from '../utils/attendanceUtils';
+import { isValidISODate, toggleStatus } from '../utils/attendanceUtils';
 
 export type SaveMessage = { kind: 'success' | 'error'; text: string } | null;
 
-// Roster + marks for one class on one day; saving shows an inline message (Alert is invisible on web).
 export function useClassAttendance(selected: AttendanceClass | null, date: string) {
-  const [students, setStudents] = useState<RosterStudent[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const grade = selected?.grade;
+  const section = selected?.section;
+  const key = JSON.stringify([grade, section, date]);
+  const [view, setView] = useState<{ key: string; data?: AttendanceDay; error?: string }>();
+  const [working, setWorking] = useState<RosterStudent[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<SaveMessage>(null);
-  const [previous, setPrevious] = useState<Record<string, AttendanceStatus | null> | null>(null);
-  const seq = useRef(0);
+  const [previous, setPrevious] = useState<RosterStudent[] | null>(null);
+  const sequence = useRef(0);
+  const inFlight = useRef(false);
+  const current = view?.key === key ? view : undefined;
+  const day = current?.data;
+  const students = day ? working ?? day.students : [];
+  const dirty = !!day && !!working && working.some((student, index) =>
+    student.status !== day.students[index]?.status || (student.note || '') !== (day.students[index]?.note || ''),
+  );
+  const locked = day?.state === 'submitted' && !day.canCorrect;
 
-  const load = useCallback(async () => {
-    if (!selected || !isValidISODate(date)) return;
-    const mine = ++seq.current;
-    setLoading(true);
-    setLoadError(null);
+  const reload = useCallback(async () => {
+    const request = ++sequence.current;
+    setView(undefined);
+    setWorking(null);
+    setPrevious(null);
+    setMessage(null);
+    if (!grade || !section || !isValidISODate(date)) return;
     try {
-      const list = await fetchClassAttendance(selected.grade, selected.section, date);
-      if (mine === seq.current) setStudents(list);
-    } catch (e: any) {
-      if (mine === seq.current) { setStudents([]); setLoadError(e?.message || 'Could not load attendance'); }
-    } finally {
-      if (mine === seq.current) setLoading(false);
+      const data = await fetchAttendanceDay(grade, section, date);
+      if (request === sequence.current) setView({ key, data });
+    } catch (err: unknown) {
+      if (request === sequence.current) setView({ key, error: err instanceof Error ? err.message : 'Could not load attendance.' });
     }
-  }, [selected, date]);
+  }, [grade, section, date, key]);
 
   useEffect(() => {
-    // data fetching effect — clear the previous class/day's message, then load this one
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the prior day while loading the requested one
+    void reload();
+    return () => { sequence.current += 1; };
+  }, [reload]);
+
+  function edit(change: (rows: RosterStudent[]) => RosterStudent[]) {
+    if (!day || locked || inFlight.current) return;
     setMessage(null);
     setPrevious(null);
-    load();
-  }, [load]);
+    setWorking((currentRows) => change(currentRows ?? day.students));
+  }
 
-  const mark = (id: string, status: AttendanceStatus) => {
-    setMessage(null);
-    setStudents((prev) => toggleStatus(prev, id, status));
-  };
+  function mark(id: string, status: AttendanceStatus) {
+    edit((rows) => toggleStatus(rows, id, status));
+  }
 
-  // Second tap restores what was there before "Mark All Present".
-  const markAllPresent = () => {
+  function note(id: string, text: string) {
+    edit((rows) => rows.map((row) => row.id === id ? { ...row, note: text } : row));
+  }
+
+  function bulkMark(status: AttendanceStatus, ids?: string[]) {
+    if (!students.length || locked || inFlight.current) return;
+    const selectedIds = ids && new Set(ids);
+    const next = students.map((student) =>
+      (selectedIds ? selectedIds.has(student.id) : !student.status) ? { ...student, status } : student,
+    );
+    setPrevious(students);
+    setWorking(next);
     setMessage(null);
-    if (students.length > 0 && students.every((s) => s.status === 'present')) {
-      setStudents((prev) => prev.map((s) => ({ ...s, status: previous?.[s.id] ?? null })));
-      setPrevious(null);
-    } else {
-      setPrevious(Object.fromEntries(students.map((s) => [s.id, s.status])));
-      setStudents((prev) => prev.map((s) => ({ ...s, status: 'present' })));
+  }
+
+  function undoBulk() {
+    if (!previous || inFlight.current) return;
+    setWorking(previous);
+    setPrevious(null);
+  }
+
+  function reset() {
+    if (inFlight.current) return;
+    setWorking(null);
+    setPrevious(null);
+    setMessage(null);
+  }
+
+  async function save(mode: AttendanceSaveMode) {
+    if (!day || !grade || !section || locked || inFlight.current || !students.length) return;
+    if (mode !== 'draft' && students.some((student) => !student.status)) {
+      setMessage({ kind: 'error', text: 'Mark every student before submitting.' });
+      return;
     }
-  };
-
-  const save = async () => {
-    if (!selected) return;
+    inFlight.current = true;
     setSaving(true);
     setMessage(null);
+    const request = sequence.current;
     try {
-      await saveClassAttendance({ grade: selected.grade, section: selected.section, date, records: recordsOf(students) });
-      setMessage({ kind: 'success', text: `Saved attendance for ${date}` });
-      await load();
-    } catch (e: any) {
-      setMessage({ kind: 'error', text: e?.message || 'Could not save attendance' });
+      const result = await writeAttendanceDay({
+        grade, section, date, mode, version: day.version,
+        entries: students.map((student) => ({ studentId: student.id, status: student.status, note: student.note || '' })),
+      });
+      if (request !== sequence.current) return;
+      setView({
+        key,
+        data: {
+          ...day, state: result.finalized ? 'submitted' : 'draft', version: result.version, updatedAt: result.updatedAt,
+          canCorrect: result.canCorrect ?? day.canCorrect,
+          students: students.map((student) => ({ ...student, note: student.note?.trim() })),
+        },
+      });
+      setWorking(null);
+      setPrevious(null);
+      setMessage({ kind: 'success', text: mode === 'draft' ? 'Draft saved.' : mode === 'correct' ? 'Correction saved.' : 'Attendance submitted.' });
+    } catch (err: unknown) {
+      if (request === sequence.current) setMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Could not save attendance.' });
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
-  };
+  }
 
-  return { students, loading, loadError, saving, message, mark, markAllPresent, save, reload: load };
+  return {
+    day, students, dirty, locked, loading: !!selected && isValidISODate(date) && !current, loadError: current?.error,
+    saving, message, mark, note, bulkMark, undoBulk, canUndo: !!previous, reset, save, reload,
+  };
 }

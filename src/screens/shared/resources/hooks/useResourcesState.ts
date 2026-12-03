@@ -12,7 +12,7 @@ import { ViewerDoc } from '../components/PdfViewerModal';
 // and the window.confirm (web) vs Alert.alert (native) delete-confirmation
 // branches are preserved verbatim, as are the silent per-action error
 // messages surfaced only via the `error` state.
-export function useResourcesState() {
+export function useResourcesState(scope = 'school') {
   const [folderId, setFolderId] = useState<string | null>(null);
   const [data, setData] = useState<ResourcesResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,7 +44,7 @@ export function useResourcesState() {
     if (!newFolderName.trim()) return;
     setBusy(true);
     try {
-      await createFolder({ name: newFolderName.trim(), parentFolderId: folderId, scope: 'school' });
+      await createFolder({ name: newFolderName.trim(), parentFolderId: folderId, scope });
       setShowNewFolder(false); setNewFolderName('');
       await load(folderId);
     } catch (e: any) { setError(e?.message || 'Failed to create folder'); }
@@ -63,7 +63,7 @@ export function useResourcesState() {
       setBusy(true); setError('');
       try {
         const up = await trUpload(file, file.name);
-        await addFile({ folderId, title: up.name || file.name, fileUrl: up.url, fileType: up.type, fileSize: up.size || file.size, scope: 'school' });
+        await addFile({ folderId, title: up.name || file.name, fileUrl: up.url, fileType: up.type, fileSize: up.size || file.size, scope });
         await load(folderId);
       } catch (e: any) { setError(e?.message || 'Upload failed'); }
       finally { setBusy(false); }
