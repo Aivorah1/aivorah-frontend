@@ -287,3 +287,74 @@ test('"repeat" replays the previous narration and keeps the waiting hint', async
   t.spoken[4].h.onEnd(); await flush();
   expect(t.cb.onCaption).toHaveBeenLastCalledWith('Say your answer when you’re ready.');
 });
+
+describe('typed questions (ask)', () => {
+  test('without voice: no microphone, no greeting; the reply is spoken and the session goes idle', async () => {
+    const t = setup();
+    t.session.ask('  what is   LCM ');
+    expect(t.cb.turn).toHaveBeenCalledTimes(1);
+    expect(t.cb.turn.mock.calls[0][0]).toBe('what is LCM');
+    expect(t.lastStatus()).toBe('thinking');
+    t.reply(lesson());
+    await flush();
+    expect(t.spoken.map((s) => s.text)).toEqual(['LCM means least common multiple.']);
+    t.spoken[0].h.onStart(); t.spoken[0].h.onEnd(); await flush();
+    t.spoken[1].h.onStart(); t.spoken[1].h.onEnd(); await flush();
+    expect(t.cb.onNarrationDone).toHaveBeenCalledTimes(1);
+    expect(t.lastStatus()).toBe('idle');
+    expect(t.session.isActive).toBe(false);
+    expect(t.session.isVoiceOn).toBe(false);
+    expect(t.drivers.requestMic).not.toHaveBeenCalled();
+    expect(t.recs).toHaveLength(0);
+  });
+
+  test('a blank question does nothing', () => {
+    const t = setup();
+    t.session.ask('   ');
+    expect(t.cb.turn).not.toHaveBeenCalled();
+  });
+
+  test('a typed question while speaking cancels it; the old reply is dropped', async () => {
+    const t = setup();
+    t.session.ask('explain LCM');
+    t.reply(lesson());
+    await flush();
+    const first = t.spoken[0];
+    t.session.ask('explain HCF');
+    expect(t.drivers.cancelSpeech).toHaveBeenCalled();
+    first.h.onStart(); first.h.onEnd(); await flush();
+    expect(t.cb.onSegmentStart).not.toHaveBeenCalled(); // the cancelled segment never reveals the board
+    expect(t.cb.turn).toHaveBeenCalledTimes(2);
+    t.reply(lesson({ segments: [{ id: 'h', caption: 'HCF', speech: 'HCF is the highest common factor.', reveal: [] }] }));
+    await flush();
+    expect(t.spoken.at(-1)!.text).toBe('HCF is the highest common factor.');
+  });
+
+  test('with voice on: typing while listening sends the typed text and listening resumes after the reply', async () => {
+    const t = setup();
+    const rec = await startListening(t);
+    t.session.ask('explain LCM');
+    expect(rec.abort).toHaveBeenCalled();
+    expect(t.cb.turn.mock.calls[0][0]).toBe('explain LCM');
+    t.reply(lesson({ segments: [{ id: 'x', caption: 'x', speech: 'x', reveal: [] }] }));
+    await flush();
+    t.spoken.at(-1)!.h.onStart(); t.spoken.at(-1)!.h.onEnd(); await flush();
+    expect(t.lastStatus()).toBe('listening');
+    expect(t.recs).toHaveLength(2);
+    expect(t.session.isVoiceOn).toBe(true);
+  });
+
+  test('Start while a typed answer is being read stops it and turns the microphone on (no second greeting)', async () => {
+    const t = setup();
+    t.session.ask('explain LCM');
+    t.reply(lesson());
+    await flush();
+    t.session.start();
+    expect(t.drivers.cancelSpeech).toHaveBeenCalled();
+    await flush();
+    expect(t.session.isVoiceOn).toBe(true);
+    // The student already started by typing, so Start goes straight to listening.
+    expect(t.spoken).toHaveLength(1);
+    expect(t.lastStatus()).toBe('listening');
+  });
+});

@@ -41,8 +41,11 @@ async function call<T>(path: string, init: { method?: string; body?: unknown; si
   return data as T;
 }
 
+/** The Learning Paths topic page a question is asked from (Ask Aivorah). */
+export interface TopicContext { subject: string; chapter?: string; topic: string }
+
 export const aiTeacherApi = {
   me: () => call<{ firstName: string; grade: string | null; curriculum: string | null }>('/me'),
-  turn: (transcript: string, state: Record<string, any>, signal?: AbortSignal) =>
-    call<TurnResponse>('/turn', { method: 'POST', body: { transcript, state }, signal }),
+  turn: (transcript: string, state: Record<string, any>, signal?: AbortSignal, context?: TopicContext) =>
+    call<TurnResponse>('/turn', { method: 'POST', body: { transcript, state, ...(context ? { context } : {}) }, signal }),
 };

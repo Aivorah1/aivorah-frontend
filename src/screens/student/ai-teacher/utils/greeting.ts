@@ -24,3 +24,10 @@ export function greetingLine(firstName: string, buddyName: string, date: Date = 
   const name = (firstName || '').trim() || 'there';
   return `${greetingFor(date)}, ${name}! I'm ${buddyName}, your AI Teacher. Ask me about any topic from your lessons.`;
 }
+
+/** The greeting on a Learning Paths topic page (Ask Aivorah). */
+export function topicGreetingLine(firstName: string, buddyName: string, topic: string, date: Date = new Date()): string {
+  const name = (firstName || '').trim() || 'there';
+  const about = (topic || '').trim();
+  return `${greetingFor(date)}, ${name}! I'm ${buddyName}, your AI Teacher. Ask me anything about ${about ? `“${about}”` : 'this topic'}.`;
+}

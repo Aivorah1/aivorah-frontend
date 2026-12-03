@@ -1,7 +1,7 @@
 /**
  * AI Teacher board: the topic, its source, and the blocks the teacher reveals
  * as it speaks (explanations, worked steps, equations, curriculum images),
- * then the practice card: the prompt, "Say your answer aloud.", the timer and
+ * then the practice card: the prompt, "Type or say your answer.", the timer and
  * the spoken feedback. Maths uses the lesson screen's plainMath (2^2 → 2²).
  */
 import React, { useEffect, useState } from 'react';
@@ -94,8 +94,8 @@ export default function TeachingBoard({ topic, blocks, revealed, practice, color
         </>
       ) : (
         <View style={styles.empty}>
-          <Feather name="mic" size={22} color={colors.textMuted} />
-          <Text style={[styles.text, { color: colors.textMuted, textAlign: 'center' }]}>Press Start and ask a question out loud, like &quot;Explain LCM&quot; or &quot;Give me a problem to solve&quot;.</Text>
+          <Feather name="message-circle" size={22} color={colors.textMuted} />
+          <Text style={[styles.text, { color: colors.textMuted, textAlign: 'center' }]}>Type your question above, or press Start and ask it out loud. The explanation, steps and pictures appear here.</Text>
         </View>
       )}
       {shown.map((b) => <View key={b.id} testID={`board-block-${b.type}`}><BlockView b={b} colors={colors} /></View>)}
@@ -110,8 +110,8 @@ export default function TeachingBoard({ topic, blocks, revealed, practice, color
             {!!practice.timerEndsAt && !practice.feedback && <Timer endsAt={practice.timerEndsAt} colors={colors} />}
           </View>
           <Text style={[styles.prompt, { color: colors.textMain }]} testID="practice-prompt">{plainMath(practice.practice.prompt)}</Text>
-          {!practice.feedback && <Text style={[styles.say, { color: colors.textMuted }]}>Say your answer aloud.</Text>}
-          {timeUp && <Text style={[styles.say, { color: colors.textMain }]} testID="practice-time-up">Time&apos;s up — you can still say your answer, or say &quot;try again&quot;.</Text>}
+          {!practice.feedback && <Text style={[styles.say, { color: colors.textMuted }]}>Type or say your answer.</Text>}
+          {timeUp && <Text style={[styles.say, { color: colors.textMain }]} testID="practice-time-up">Time&apos;s up — you can still give your answer, or ask to &quot;try again&quot;.</Text>}
           {!!practice.feedback && (
             <View style={{ gap: 8 }} testID="practice-feedback">
               <View style={styles.row}>
