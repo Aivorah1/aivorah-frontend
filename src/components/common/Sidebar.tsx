@@ -45,7 +45,6 @@ const STUDENT_NAV_ITEMS = [
       'WordWizard', 'DrawingBuddy', 'AIStoryteller', 'NCERTChapters',
     ] },
   { label: 'AI Coach',         icon: 'message-circle',screen: 'AICoach',           group: 'MENU',    premium: false },
-  { label: 'AI Teacher',       icon: 'mic-vocal',   screen: 'AITeacher',          group: 'MENU',    premium: false },
   { label: 'Schedule',         icon: 'calendar-days',     screen: 'Schedule',           group: 'MENU',    premium: false },
   { label: 'Attendance',       icon: 'calendar-check',    screen: 'StudentAttendance',  group: 'MENU',    premium: false },
   { label: 'Timetable', icon: 'clock', screen: 'Timetable', group: 'MENU', premium: false },

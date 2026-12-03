@@ -17,12 +17,15 @@ import type { LipSync } from '../avatar/lipSync';
 
 const STATUS_LABEL: Record<VoiceStatus, string> = { idle: '', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…' };
 
-export default function AvatarPanel({ source, name, status, caption, active, onToggle, colors, compact = false, lips }: {
+export default function AvatarPanel({ source, name, status, caption, active, micOn = active, onToggle, colors, compact = false, lips }: {
   source: any;
   name: string;
   status: VoiceStatus;
   caption: string;
+  /** Something is happening (listening, thinking or speaking): the button reads Stop. */
   active: boolean;
+  /** The microphone is on (voice was started); defaults to `active`. */
+  micOn?: boolean;
   onToggle: () => void;
   colors: AppColors;
   compact?: boolean;
@@ -108,11 +111,11 @@ export default function AvatarPanel({ source, name, status, caption, active, onT
           )}
           <TouchableOpacity onPress={onToggle} style={[styles.button, { backgroundColor: colors.primary }]} accessibilityRole="button"
             accessibilityLabel={active ? 'Stop voice' : 'Start voice'} testID="ai-teacher-voice">
-            <Icon name={active ? 'mic' : 'mic-off'} size={20} color={colors.onPrimary} />
+            <Icon name={micOn ? 'mic' : 'mic-off'} size={20} color={colors.onPrimary} />
             <Text style={[styles.buttonText, { color: colors.onPrimary }]}>{active ? 'Stop' : 'Start'}</Text>
           </TouchableOpacity>
         </View>
-        <Text style={[styles.micState, { color: colors.textMuted }]} testID="ai-teacher-mic-state">{active ? 'Microphone on' : 'Microphone off'}</Text>
+        <Text style={[styles.micState, { color: colors.textMuted }]} testID="ai-teacher-mic-state">{micOn ? 'Microphone on' : 'Microphone off'}</Text>
       </View>
     </View>
   );

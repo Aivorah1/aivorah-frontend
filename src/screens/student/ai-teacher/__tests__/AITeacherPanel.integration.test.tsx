@@ -1,10 +1,12 @@
-// AI Teacher screen: the page on entry (avatar, India-time greeting, one
-// Start button, no typing), a spoken lesson revealing the board in step with
-// the narration, a practice question with its timer and feedback, and Stop /
-// leaving the screen turning the microphone off while keeping the board.
+// AI Teacher in a topic's Ask Aivorah tab: on entry (avatar, India-time topic
+// greeting, a question box, one Start button), typed questions sent with the
+// page's subject/chapter/topic and answered aloud on the board, a typed answer
+// to a practice question, voice (Start → listen → Stop), and leaving the page
+// or tab turning the microphone off. Also: the old /AITeacher link redirects.
 import React from 'react';
 import { render, screen, fireEvent, act, within } from '@testing-library/react-native';
-import AITeacherScreen from '../AITeacherScreen';
+import AITeacherPanel from '../components/AITeacherPanel';
+import AITeacherRedirect from '../AITeacherRedirect';
 import TeachingBoard from '../components/TeachingBoard';
 import type { VoiceDrivers, Recognizer } from '../voice/VoiceSession';
 import type { TurnResponse } from '../services/aiTeacherApi';
@@ -21,20 +23,15 @@ jest.mock('../../../../context/AuthContext', () => ({ useAuth: () => ({ user: mo
 jest.mock('../../../../context/ThemeContext', () => ({
   useTheme: () => ({ colors: require('../../../../theme').darkColors, isDark: true }),
 }));
-let mockMobile = false;
-jest.mock('../../../../hooks/useResponsive', () => ({ useResponsive: () => ({ isMobile: mockMobile, isDesktop: !mockMobile }) }));
-jest.mock('../../../../components/common/ScreenLayout', () => function MockLayout({ children }: any) { return children; });
-jest.mock('../../../../components/common/Header', () => {
-  const { Text } = require('react-native');
-  return function MockHeader({ title, subtitle }: any) { return <Text testID="header">{`${title} | ${subtitle}`}</Text>; };
-});
 const mockFocusCleanups: (() => void)[] = [];
+let mockFocused = true;
 jest.mock('@react-navigation/native', () => {
   const R = require('react');
   return {
     useFocusEffect: (fn: () => (() => void) | void) => {
       R.useEffect(() => { const c = fn(); if (c) mockFocusCleanups.push(c); return c || undefined; }, [fn]);
     },
+    useIsFocused: () => mockFocused,
   };
 });
 
@@ -47,7 +44,7 @@ let drivers: VoiceDrivers & { cancelSpeech: jest.Mock };
 beforeEach(() => {
   jest.clearAllMocks();
   mockFocusCleanups.length = 0;
-  mockMobile = false;
+  mockFocused = true;
   recs = []; spoken = []; timers = new Map();
   let id = 0;
   drivers = {
@@ -95,95 +92,134 @@ const FEEDBACK: TurnResponse = {
   segments: [{ id: 'fs', caption: 'Correct! The LCM of 8 and 12 is 24.', speech: 'Correct!', reveal: ['f1'] }],
 };
 
-test('on entry: the buddy avatar, an India-time greeting by first name, one Start button and no typing', async () => {
-  await render(<AITeacherScreen navigation={{}} drivers={drivers} />);
+const colors = require('../../../../theme').darkColors;
+const CONTEXT = { subject: 'Mathematics', chapter: 'Prime Time', topic: 'Common Multiples and Common Factors' };
+const renderPanel = () => render(<AITeacherPanel context={CONTEXT} colors={colors} drivers={drivers} />);
+async function typeQuestion(text: string) {
+  await fireEvent.changeText(screen.getByTestId('ai-teacher-input'), text);
+  await fireEvent.press(screen.getByTestId('ai-teacher-ask'));
+  await tick();
+}
+
+test('on entry: the buddy, a topic greeting, a question box and one Start button; silent, mic off', async () => {
+  await renderPanel();
   await tick();
   expect(screen.getByTestId('ai-teacher-buddy').props.accessibilityLabel).toBe('Meera, your AI Teacher');
-  expect(screen.getByTestId('ai-teacher-caption')).toHaveTextContent(/^Good (morning|afternoon|evening), Asha! I'm Meera, your AI Teacher\./);
-  expect(screen.getAllByRole('button')).toHaveLength(1);
+  expect(screen.getByTestId('ai-teacher-caption')).toHaveTextContent(/^Good (morning|afternoon|evening), Asha! I'm Meera, your AI Teacher\. Ask me anything about “Common Multiples and Common Factors”\.$/);
+  expect(screen.getByPlaceholderText('Ask about Common Multiples and Common Factors…')).toBeTruthy();
   expect(screen.getByTestId('ai-teacher-voice')).toHaveTextContent(/Start/);
   expect(screen.getByTestId('ai-teacher-mic-state')).toHaveTextContent('Microphone off');
-  expect(screen.queryByText(/Send|Check Answer|Replay|Tap to Speak/)).toBeNull();
-  expect(screen.queryByPlaceholderText(/.+/)).toBeNull();
-  expect(screen.queryByTestId('ai-teacher-status')).toBeNull(); // silent until Start
+  expect(screen.getByTestId('ai-teacher-ask').props.accessibilityState).toMatchObject({ disabled: true });
+  expect(screen.queryByTestId('ai-teacher-status')).toBeNull();
   expect(drivers.requestMic).not.toHaveBeenCalled();
   expect(spoken).toHaveLength(0);
 });
 
-test('Start → greeting → ask aloud → the lesson is spoken and the board reveals in step; Stop keeps the board', async () => {
+test('a typed question is sent with the topic context, spoken without the microphone, and the board reveals in step', async () => {
   mockTurn.mockResolvedValueOnce(LCM_LESSON);
-  await render(<AITeacherScreen navigation={{}} drivers={drivers} />);
+  await renderPanel();
+  await tick();
+  await typeQuestion('  what is LCM  ');
+  expect(mockTurn).toHaveBeenCalledTimes(1);
+  expect(mockTurn.mock.calls[0][0]).toBe('what is LCM');
+  expect(mockTurn.mock.calls[0][1]).toEqual({});
+  expect(mockTurn.mock.calls[0][3]).toEqual(CONTEXT);
+  expect(drivers.requestMic).not.toHaveBeenCalled();
+  expect(spoken[0].text).toBe('LCM is the least common multiple.'); // no greeting before a typed question
+  expect(screen.getByTestId('ai-teacher-input').props.value).toBe('');
+  expect(screen.getByTestId('board-title')).toHaveTextContent('LCM');
+  expect(screen.getByText(/From your book: CBSE Grade 6 Mathematics/)).toBeTruthy();
+  expect(screen.queryByTestId('board-block-text')).toBeNull(); // not yet said
+
+  await act(async () => { spoken[0].h.onStart(); });
+  expect(screen.getByTestId('ai-teacher-status')).toHaveTextContent(/Speaking…/);
+  expect(screen.getByTestId('ai-teacher-voice')).toHaveTextContent(/Stop/); // Stop silences a typed answer too
+  expect(screen.getByTestId('ai-teacher-mic-state')).toHaveTextContent('Microphone off');
+  expect(screen.getByTestId('ai-teacher-caption')).toHaveTextContent('LCM is the least common multiple.');
+  expect(screen.getByTestId('board-block-text')).toBeTruthy();
+  await act(async () => { spoken[0].h.onEnd(); });
+  await tick();
+  await play(1);
+  const eq = screen.getByTestId('board-equation');
+  expect(within(eq).getByText('LCM = 2² × 3² = 36')).toBeTruthy();
+  // Done: back to idle, and the microphone was never opened.
+  expect(screen.queryByTestId('ai-teacher-status')).toBeNull();
+  expect(screen.getByTestId('ai-teacher-voice')).toHaveTextContent(/Start/);
+  expect(recs).toHaveLength(0);
+});
+
+test('quick asks send their wording; the server state is echoed back on the next question', async () => {
+  mockTurn.mockResolvedValueOnce(LCM_LESSON).mockResolvedValueOnce(PRACTICE);
+  await renderPanel();
+  await tick();
+  await fireEvent.press(screen.getAllByTestId('ai-teacher-quick-ask')[0]);
+  await tick();
+  expect(mockTurn.mock.calls[0][0]).toBe('Explain this topic');
+  await fireEvent.press(screen.getAllByTestId('ai-teacher-quick-ask')[2]);
+  await tick();
+  expect(mockTurn.mock.calls[1][0]).toBe('Give me a question to practise');
+  expect(mockTurn.mock.calls[1][1]).toEqual({ topicKey: 'k' });
+  expect(mockTurn.mock.calls[1][3]).toEqual(CONTEXT);
+});
+
+test('practice: typed answer after the timer starts gets feedback; a new question cancels what was being said', async () => {
+  mockTurn.mockResolvedValueOnce(PRACTICE).mockResolvedValueOnce(FEEDBACK);
+  await renderPanel();
+  await tick();
+  await typeQuestion('give me a question');
+  const card = screen.getByTestId('practice-card');
+  expect(within(card).getByTestId('practice-prompt')).toHaveTextContent('Find the LCM of 8 and 12.');
+  expect(within(card).getByText('Type or say your answer.')).toBeTruthy();
+  expect(screen.queryByTestId('practice-timer')).toBeNull(); // not while the question is being read
+  await play(0);
+  expect(screen.getByTestId('practice-timer')).toHaveTextContent(/0(1:00|0:5\d)/);
+  expect(screen.getByTestId('ai-teacher-caption')).toHaveTextContent('Type or say your answer when you’re ready.');
+
+  await typeQuestion('24');
+  expect(mockTurn.mock.calls[1][0]).toBe('24');
+  expect(mockTurn.mock.calls[1][1]).toEqual({ topicKey: 'k', questionId: 'q1' });
+  expect(screen.getByTestId('practice-feedback')).toHaveTextContent(/Correct! The LCM of 8 and 12 is 24\./);
+  expect(screen.queryByTestId('practice-timer')).toBeNull();
+  await act(async () => { spoken[1].h.onStart(); });
+  expect(within(screen.getByTestId('practice-feedback')).getByText('LCM = 2³ × 3 = 24')).toBeTruthy();
+
+  // Typing again while it is still speaking: speech stops at once and the late end is ignored.
+  mockTurn.mockResolvedValueOnce(LCM_LESSON);
+  const cancels = drivers.cancelSpeech.mock.calls.length;
+  await typeQuestion('explain it again');
+  expect(drivers.cancelSpeech.mock.calls.length).toBeGreaterThan(cancels);
+  await act(async () => { spoken[1].h.onEnd(); });
+  await tick();
+  expect(spoken.at(-1)!.text).toBe('LCM is the least common multiple.');
+});
+
+test('Start → greeting → ask aloud → spoken lesson, listening again; Stop keeps the board', async () => {
+  mockTurn.mockResolvedValueOnce(LCM_LESSON);
+  await renderPanel();
   await tick();
   await fireEvent.press(screen.getByTestId('ai-teacher-voice'));
   await tick();
   expect(screen.getByTestId('ai-teacher-voice')).toHaveTextContent(/Stop/);
   expect(screen.getByTestId('ai-teacher-mic-state')).toHaveTextContent('Microphone on');
-  expect(spoken[0].text).toMatch(/Asha! I'm Meera/);
+  expect(spoken[0].text).toMatch(/Asha! I'm Meera, your AI Teacher\. Ask me anything about/);
   await play(0);
   expect(screen.getByTestId('ai-teacher-status')).toHaveTextContent(/Listening…/);
 
   await sayAloud('explain LCM');
-  expect(mockTurn).toHaveBeenCalledTimes(1);
   expect(mockTurn.mock.calls[0][0]).toBe('explain LCM');
-  expect(screen.getByTestId('board-title')).toHaveTextContent('LCM');
-  expect(screen.getByText(/From your book: CBSE Grade 6 Mathematics/)).toBeTruthy();
-  expect(screen.getByTestId('header')).toHaveTextContent('AI Teacher | Mathematics / LCM');
-  expect(screen.queryByTestId('board-block-text')).toBeNull(); // not yet said
+  expect(mockTurn.mock.calls[0][3]).toEqual(CONTEXT);
+  await play(1); await play(2);
+  expect(screen.getByTestId('ai-teacher-status')).toHaveTextContent(/Listening…/);
 
-  await act(async () => { spoken[1].h.onStart(); });
-  expect(screen.getByTestId('ai-teacher-status')).toHaveTextContent(/Speaking…/);
-  expect(screen.getByTestId('ai-teacher-caption')).toHaveTextContent('LCM is the least common multiple.');
-  expect(screen.getByTestId('board-block-text')).toBeTruthy();
-  expect(screen.queryByTestId('board-equation')).toBeNull();
-  await act(async () => { spoken[1].h.onEnd(); });
-  await tick();
-  await act(async () => { spoken[2].h.onStart(); });
-  const eq = screen.getByTestId('board-equation');
-  expect(within(eq).getByText('12 = 2² × 3')).toBeTruthy();
-  expect(within(eq).getByText('LCM = 2² × 3² = 36')).toBeTruthy();
-
-  // Stop mid-sentence: silence at once, mic off, the board stays.
   await fireEvent.press(screen.getByTestId('ai-teacher-voice'));
-  expect(drivers.cancelSpeech).toHaveBeenCalled();
+  expect(recs.at(-1)!.abort).toHaveBeenCalled();
   expect(screen.getByTestId('ai-teacher-voice')).toHaveTextContent(/Start/);
   expect(screen.getByTestId('ai-teacher-mic-state')).toHaveTextContent('Microphone off');
-  expect(screen.queryByTestId('ai-teacher-status')).toBeNull();
   expect(screen.getByTestId('board-equation')).toBeTruthy();
-  const recsAtStop = recs.length;
-  await act(async () => { spoken[2].h.onEnd(); });
-  await tick();
-  expect(recs.length).toBe(recsAtStop); // the late end event does not reopen the microphone
 });
 
-test('practice: the timer starts after the question is read, then the spoken answer gets feedback', async () => {
-  mockTurn.mockResolvedValueOnce(LCM_LESSON).mockResolvedValueOnce(PRACTICE).mockResolvedValueOnce(FEEDBACK);
-  await render(<AITeacherScreen navigation={{}} drivers={drivers} />);
-  await tick();
-  await fireEvent.press(screen.getByTestId('ai-teacher-voice'));
-  await tick();
-  await play(0);
-  await sayAloud('explain LCM');
-  await play(1); await play(2);
-  await sayAloud('give me a question');
-  expect(mockTurn.mock.calls[1][1]).toEqual({ topicKey: 'k' }); // the server's state is echoed back
-  const card = screen.getByTestId('practice-card');
-  expect(within(card).getByTestId('practice-prompt')).toHaveTextContent('Find the LCM of 8 and 12.');
-  expect(within(card).getByText('Say your answer aloud.')).toBeTruthy();
-  expect(screen.queryByTestId('practice-timer')).toBeNull(); // not while the question is being read
-  await play(3);
-  expect(screen.getByTestId('practice-timer')).toHaveTextContent(/0(1:00|0:5\d)/);
-  expect(screen.getByTestId('ai-teacher-caption')).toHaveTextContent('Say your answer when you’re ready.');
-
-  await sayAloud('twenty four');
-  expect(mockTurn.mock.calls[2][0]).toBe('twenty four');
-  expect(screen.getByTestId('practice-feedback')).toHaveTextContent(/Correct! The LCM of 8 and 12 is 24\./);
-  expect(screen.queryByTestId('practice-timer')).toBeNull();
-  await act(async () => { spoken[4].h.onStart(); });
-  expect(within(screen.getByTestId('practice-feedback')).getByText('LCM = 2³ × 3 = 24')).toBeTruthy();
-});
-
-test('leaving the screen turns the microphone off and silences the teacher', async () => {
-  await render(<AITeacherScreen navigation={{}} drivers={drivers} />);
+test('leaving the page turns the microphone off and silences the teacher', async () => {
+  await renderPanel();
   await tick();
   await fireEvent.press(screen.getByTestId('ai-teacher-voice'));
   await tick();
@@ -195,28 +231,50 @@ test('leaving the screen turns the microphone off and silences the teacher', asy
   expect(screen.getByTestId('ai-teacher-voice')).toHaveTextContent(/Start/);
 });
 
-test('microphone denied: the message is shown and the button stays on Start', async () => {
+test('switching tabs (unmounting the panel) stops the voice too', async () => {
+  const view = await renderPanel();
+  await tick();
+  await fireEvent.press(screen.getByTestId('ai-teacher-voice'));
+  await tick();
+  await play(0);
+  const rec = recs.at(-1)!;
+  await act(async () => { view.unmount(); });
+  expect(rec.abort).toHaveBeenCalled();
+});
+
+test('microphone denied: the message is shown, the button stays on Start, and typing still works', async () => {
   drivers.requestMic = jest.fn(async () => ({ granted: false, reason: 'denied' as const }));
-  await render(<AITeacherScreen navigation={{}} drivers={drivers} />);
+  mockTurn.mockResolvedValueOnce(LCM_LESSON);
+  await renderPanel();
   await tick();
   await fireEvent.press(screen.getByTestId('ai-teacher-voice'));
   await tick();
   expect(screen.getByTestId('ai-teacher-error')).toHaveTextContent(/Microphone access is blocked/);
   expect(screen.getByTestId('ai-teacher-voice')).toHaveTextContent(/Start/);
   expect(spoken).toHaveLength(0);
+  await typeQuestion('what is LCM');
+  expect(screen.queryByTestId('ai-teacher-error')).toBeNull();
+  expect(spoken[0].text).toBe('LCM is the least common multiple.');
 });
 
-test('mobile: the avatar and voice button sit above the scrolling board', async () => {
-  mockMobile = true;
-  await render(<AITeacherScreen navigation={{}} drivers={drivers} />);
+test('a browser without speech recognition: Start explains, typing still answers', async () => {
+  drivers.supported = () => false;
+  mockTurn.mockResolvedValueOnce(LCM_LESSON);
+  await renderPanel();
   await tick();
-  expect(screen.getByTestId('ai-teacher-voice')).toBeTruthy();
-  expect(within(screen.getByTestId('ai-teacher-board-scroll')).queryByTestId('ai-teacher-voice')).toBeNull();
-  expect(within(screen.getByTestId('ai-teacher-board-scroll')).getByTestId('ai-teacher-board')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('ai-teacher-voice'));
+  expect(screen.getByTestId('ai-teacher-error')).toHaveTextContent(/You can still type your question/);
+  await typeQuestion('what is LCM');
+  expect(mockTurn).toHaveBeenCalledTimes(1);
+});
+
+test('the old /AITeacher page sends the student to My Learning Paths', async () => {
+  const navigate = jest.fn();
+  await render(<AITeacherRedirect navigation={{ navigate }} />);
+  expect(navigate).toHaveBeenCalledWith('LearningPaths');
 });
 
 describe('TeachingBoard', () => {
-  const colors = require('../../../../theme').darkColors;
   const practice = { id: 'q1', prompt: 'Find the LCM of 6 and 9.', answerFormat: 'number' as const, durationSeconds: 30 };
 
   test("shows Time's up when the countdown has run out", async () => {
@@ -239,6 +297,6 @@ describe('TeachingBoard', () => {
         feedbackBlocks: [{ id: 'w', type: 'equation', lines: ['6 = 2 \\times 3', '9 = 3^2', 'LCM = 2 \\times 3^2 = 18'], highlightLast: true }] }} />);
     expect(screen.getByTestId('practice-feedback')).toHaveTextContent(/Not quite\. 54 is a common multiple/);
     expect(screen.getByText('LCM = 2 × 3² = 18')).toBeTruthy();
-    expect(screen.queryByText('Say your answer aloud.')).toBeNull();
+    expect(screen.queryByText('Type or say your answer.')).toBeNull();
   });
 });

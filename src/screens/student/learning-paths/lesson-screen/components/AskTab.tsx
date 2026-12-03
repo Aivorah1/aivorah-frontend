@@ -3,7 +3,7 @@ import { View, Text, Platform, ScrollView, useWindowDimensions } from 'react-nat
 import { Feather } from '@expo/vector-icons';
 import type { AppColors } from '../../../../../theme';
 import { fonts, radius, spacing } from '../../../../../theme';
-import TopicAICoach from '../../../../../components/common/TopicAICoach';
+import AITeacherPanel from '../../../ai-teacher/components/AITeacherPanel';
 import { makeStyles } from '../styles';
 import BookPane from './BookPane';
 import TopicPractice, { lessonTextOf, type CoachRequest } from '../../practice-followup/components/TopicPractice';
@@ -18,7 +18,6 @@ export default function AskTab({
   chapter,
   grade,
   subject,
-  curriculum,
   chapterIndex,
   colors,
   styles,
@@ -40,7 +39,7 @@ export default function AskTab({
   styles: ReturnType<typeof makeStyles>;
   onReadFullBook: () => void;
 }) {
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const hasSidePreview = Platform.OS === 'web' && width >= 1100 && !!topic.pdfFile && !!topic.pdfPage;
   return (
     <View style={styles.dualPane}>
@@ -76,16 +75,13 @@ export default function AskTab({
             onGoToPractice={onGoToPractice}
           />
         </View>
-        {/* The chat keeps its own scrolling at a usable height inside the column. */}
-        <View style={{ height: Math.max(420, Math.min(560, height - 152)), width: '100%', maxWidth: 840, alignSelf: 'center' }}>
-          <TopicAICoach
-            topic={topic.name}
-            subject={subject}
-            grade={grade}
-            curriculum={curriculum}
-            chapter={chapter.title}
-            autoOpen
-            inline
+        {/* AI Teacher: typed or spoken questions about this topic, answered aloud on a teaching board.
+            Keyed by topic so a new topic starts a fresh conversation. */}
+        <View style={{ width: '100%', maxWidth: 840, alignSelf: 'center' }}>
+          <AITeacherPanel
+            key={`${subject}|${chapter?.title || ''}|${topic.name}`}
+            context={{ subject, chapter: chapter?.title || undefined, topic: topic.name }}
+            colors={colors}
           />
         </View>
         </ScrollView>
