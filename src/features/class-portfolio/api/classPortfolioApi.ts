@@ -22,6 +22,8 @@ export interface UploadedPortfolioMedia {
   signature: string;
 }
 export interface ClassWorkspace {
+  /** Your role in this class: Home Class teacher, or the subjects you teach here. */
+  role?: { homeClass: boolean; subjects: string[] };
   students: { id: string; name: string; curriculum: string | null }[];
   academicYear: string | null;
   assignmentCount: number;

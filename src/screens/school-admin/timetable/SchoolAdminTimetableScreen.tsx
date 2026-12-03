@@ -18,9 +18,10 @@ import ClassListPanel from '../../../features/timetable/components/ClassListPane
 import PeriodSettingsPanel from '../../../features/timetable/components/PeriodSettingsPanel';
 import TargetWorkspace, { type WorkspaceMode } from '../../../features/timetable/components/TargetWorkspace';
 import UploadWizard from '../../../features/timetable/components/UploadWizard';
+import TeachingAssignmentsPanel from '../../../features/timetable/components/TeachingAssignmentsPanel';
 import { TT_SCOPE, TTBanner, TTError, TTLoading, TTTabs, useTTFocusStyles, useTTLayout } from '../../../features/timetable/ui/TimetableUi';
 
-export type HubTab = 'overview' | 'teachers' | 'classes' | 'periods';
+export type HubTab = 'overview' | 'teachers' | 'classes' | 'assignments' | 'periods';
 type View_ =
   | { name: 'hub'; tab: HubTab }
   | { name: 'target'; target: Target; mode: WorkspaceMode }
@@ -32,7 +33,9 @@ export default function SchoolAdminTimetableScreen({ navigation, route }: any) {
   const { isMobile, isTV } = useTTLayout();
   const pGrade: string | undefined = route?.params?.grade;
   const pSection: string = route?.params?.section || '';
-  const [view, setView] = useState<View_>(() => (pGrade ? { name: 'target', target: { kind: 'class', grade: pGrade, section: pSection }, mode: 'view' } : { name: 'hub', tab: route?.params?.tab || 'overview' }));
+  const pTeacherId: string | undefined = route?.params?.teacherId;
+  const [view, setView] = useState<View_>(() => (pTeacherId ? { name: 'target', target: { kind: 'teacher', teacherId: pTeacherId }, mode: 'view' }
+    : pGrade ? { name: 'target', target: { kind: 'class', grade: pGrade, section: pSection }, mode: 'view' } : { name: 'hub', tab: route?.params?.tab || 'overview' }));
   const [overview, setOverview] = useState<Overview | null>(null);
   const [overviewError, setOverviewError] = useState('');
   const [options, setOptions] = useState<ManageOptions | null>(null);
@@ -51,8 +54,9 @@ export default function SchoolAdminTimetableScreen({ navigation, route }: any) {
   // Opened again for another class (e.g. from Class Detail).
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- follow route params
-    if (pGrade) setView({ name: 'target', target: { kind: 'class', grade: pGrade, section: pSection }, mode: 'view' });
-  }, [pGrade, pSection]);
+    if (pTeacherId) setView({ name: 'target', target: { kind: 'teacher', teacherId: pTeacherId }, mode: 'view' });
+    else if (pGrade) setView({ name: 'target', target: { kind: 'class', grade: pGrade, section: pSection }, mode: 'view' });
+  }, [pGrade, pSection, pTeacherId]);
 
   const changed = () => { setRefreshKey((k) => k + 1); loadOverview(); loadOptions(); };
   const goTab = (tab: HubTab) => setView({ name: 'hub', tab });
@@ -71,6 +75,7 @@ export default function SchoolAdminTimetableScreen({ navigation, route }: any) {
     { key: 'overview' as const, label: 'Overview', icon: 'home' as const },
     { key: 'teachers' as const, label: isMobile ? 'Teachers' : 'Teacher Timetables', icon: 'users' as const },
     { key: 'classes' as const, label: isMobile ? 'Classes' : 'Class Timetables', icon: 'layers' as const },
+    { key: 'assignments' as const, label: isMobile ? 'Assignments' : 'Teaching Assignments', icon: 'users' as const },
     { key: 'periods' as const, label: isMobile ? 'Periods' : 'Period Settings', icon: 'clock' as const },
   ];
 
@@ -101,6 +106,7 @@ export default function SchoolAdminTimetableScreen({ navigation, route }: any) {
         {view.tab === 'classes' && (
           <ClassListPanel refreshKey={refreshKey} onOpen={(c, mode) => open({ kind: 'class', grade: c.grade, section: c.section }, mode)} onUpload={(c) => setView({ name: 'upload', kind: 'class', target: c ? { kind: 'class', grade: c.grade, section: c.section } : null })} />
         )}
+        {view.tab === 'assignments' && <TeachingAssignmentsPanel refreshKey={refreshKey} onOpenClass={(grade, section) => open({ kind: 'class', grade, section })} />}
         {view.tab === 'periods' && <PeriodSettingsPanel onSaved={changed} />}
       </View>
     );

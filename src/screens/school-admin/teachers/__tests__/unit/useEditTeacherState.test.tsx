@@ -56,7 +56,7 @@ describe('useEditTeacherState', () => {
 
     await act(async () => hookRef.save());
 
-    expect(mockUpdate).toHaveBeenCalledWith('alice@x.com', [{ curriculum: 'CBSE', grade: 'Grade 3', subjects: ['Maths'] }]);
+    expect(mockUpdate).toHaveBeenCalledWith('admin@x.com', 't1', [{ curriculum: 'CBSE', grade: 'Grade 3', subjects: ['Maths'] }]);
     expect(onSaved).toHaveBeenCalledWith('Alice Adams');
   });
 

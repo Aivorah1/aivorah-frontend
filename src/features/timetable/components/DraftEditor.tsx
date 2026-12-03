@@ -271,7 +271,7 @@ export default function DraftEditor({ draft: initial, label, options, parseIssue
         <TTButton icon="upload-cloud" label="Publish" onPress={openPublish} disabled={saving || checking} testID="tt-publish" />
       </View>
 
-      <CellEditor visible={!!cell} kind={draft.kind} day={cell?.day || 'MON'} period={cell?.period || null} entries={cell?.list || []} options={options}
+      <CellEditor visible={!!cell} kind={draft.kind} classOf={draft.kind === 'class' ? { grade: draft.grade || '', section: draft.section || '' } : null} day={cell?.day || 'MON'} period={cell?.period || null} entries={cell?.list || []} options={options}
         issues={(cell?.list || []).flatMap((e) => issues.get(e.id) || [])} onApply={applyCell} onClose={() => setCell(null)} />
 
       <TTModal visible={confirmPublish} onClose={() => setConfirmPublish(false)} title={`Publish ${label}`} testID="tt-publish-modal"

@@ -154,6 +154,12 @@ function ClassOverview({ scope, email, data, error, model, styles, colors, navig
   return <ScrollView style={styles.screen} contentContainerStyle={styles.page}>
     {error ? <View style={styles.row}><Text accessibilityRole="alert" style={styles.muted}>{error}</Text>{action('Retry', 'refresh-cw', onRetry)}</View>
       : !data && <Text style={styles.muted}>Loading class overview…</Text>}
+    {data?.role && !data.role.homeClass && (
+      <View style={styles.row} testID="class-subject-role">
+        <Feather name="book-open" size={16} color={colors.accentBlue} />
+        <Text style={[styles.label, { flex: 1 }]}>Subject teacher · {data.role.subjects.join(', ') || 'no subjects'}. Marks, reports and progress here are for your subjects; attendance and the full report stay with the Home Class teacher.</Text>
+      </View>
+    )}
     <View style={styles.row}>
       {tiles.map(tile => <TouchableOpacity key={tile.label} style={[styles.tile, { backgroundColor: tile.tone + '16' }]}
         accessibilityRole="button" onPress={tile.press}>
@@ -184,7 +190,7 @@ function ClassOverview({ scope, email, data, error, model, styles, colors, navig
         <Text style={styles.heading}>Quick Actions</Text>
         <View style={styles.row}>
           {action('Create Assignment', 'edit-3', () => go('TeacherAssignments', { openNew: Date.now() }))}
-          {action('Record Attendance', 'check-square', () => go('TeacherAttendance'))}
+          {data?.role?.homeClass !== false && action('Record Attendance', 'check-square', () => go('TeacherAttendance'))}
           {action('View Reports', 'file-text', onReports)}
           {action('Class Resources', 'folder', onResources)}
         </View>

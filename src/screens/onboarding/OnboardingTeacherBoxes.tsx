@@ -26,6 +26,7 @@ import {
   SelectField, COUNTRIES, INDIA_STATES, INDIA_CITIES, PhoneCodeSelect,
 } from './OnboardingSharedFields';
 import { PhoneOtpModal } from './phoneOtpVerification';
+import { signedInJsonHeaders } from '../../services/signedInHeaders';
 import { useMobileOtpVerification, MOBILE_VERIFICATION_ENABLED } from './mobileOtpVerification';
 
 const TEACHER_ROLES = ['Teacher', 'Coordinator', 'Principal'];
@@ -130,7 +131,7 @@ export default function OnboardingTeacherBoxes() {
       const email = user?.email || '';
       await fetch(`${PROFILE_SERVER_URL}/user/profile`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await signedInJsonHeaders(),
         body: JSON.stringify({
           email, role: 'teacher',
           name: fullName.trim() || undefined,
@@ -208,7 +209,7 @@ export default function OnboardingTeacherBoxes() {
 
       const profileRes = await fetch(`${PROFILE_SERVER_URL}/user/profile`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await signedInJsonHeaders(),
         body: JSON.stringify(body),
       });
       if (!profileRes.ok) {
