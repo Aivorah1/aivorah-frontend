@@ -1,5 +1,5 @@
-// The Aivorah tree logo: keeps the image's aspect ratio at any height, and
-// sits on a white tile in dark themes so the dark-blue trunk stays visible.
+// The Aivorah tree logo: keeps the image's aspect ratio at any height and
+// is shown as-is (no white tile) on both light and dark themes.
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
@@ -22,19 +22,12 @@ test('renders the tree logo at the requested height, keeping its aspect ratio', 
   expect(BRAND_LOGO_ASPECT).toBeCloseTo(1.04, 2);
 });
 
-test('has no tile in the light theme', async () => {
-  await render(<BrandLogo />);
+test.each([false, true])('shows the logo with no background tile (dark theme: %s)', async (dark) => {
+  mockIsDark = dark;
+  await render(<BrandLogo height={30} />);
   const style = StyleSheet.flatten(screen.getByTestId('brand-logo').props.style) || {};
   expect(style.backgroundColor).toBeUndefined();
-});
-
-test('sits on a white rounded tile in the dark theme', async () => {
-  mockIsDark = true;
-  await render(<BrandLogo height={30} />);
-  const style = StyleSheet.flatten(screen.getByTestId('brand-logo').props.style);
-  expect(style.backgroundColor).toBe('#FFFFFF');
-  expect(style.borderRadius).toBeGreaterThan(0);
-  expect(style.padding).toBeGreaterThan(0);
+  expect(style.padding).toBeUndefined();
 });
 
 test('is hidden from screen readers (the wordmark names the brand)', async () => {

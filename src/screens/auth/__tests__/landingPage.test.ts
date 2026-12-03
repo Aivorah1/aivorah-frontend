@@ -74,8 +74,8 @@ describe('header', () => {
     expect(nav).toContain(logo);
     expect(body.split(logo)).toHaveLength(3); // header + footer
     expect(fs.existsSync(path.join(ROOT, 'public/brand/aivorah-tree-logo.png'))).toBe(true);
-    // The tree is drawn for white; dark mode puts it on a white tile.
-    expect(style).toContain(':root[data-theme="dark"] .logo-img{background:#fff;');
+    // Shown as-is in dark mode too: no white tile behind it.
+    expect(style).not.toMatch(/\.logo-img\{[^}]*background/);
     expect(html).toContain('<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">');
     expect(html).not.toContain('Æ');
     expect(html).not.toContain('logo-mark');
