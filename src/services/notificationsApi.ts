@@ -2,12 +2,12 @@
 // from the Firebase ID token, never from an email parameter.
 import MESSAGES_SERVER_URL from '../config/messagesServerUrl';
 
-export type V2NotificationType = 'challenge_assigned' | 'assignment_assigned' | 'challenge_due' | 'assignment_due' | 'event_scheduled' | 'class_post' | 'announcement' | 'account_updated' | 'assignment_feedback';
+export type V2NotificationType = 'challenge_assigned' | 'assignment_assigned' | 'challenge_due' | 'assignment_due' | 'event_scheduled' | 'class_post' | 'announcement' | 'account_updated' | 'assignment_feedback' | 'timetable_updated';
 
 export interface V2Notification {
   id: string;
   type: V2NotificationType;
-  entityType: 'challenge_assignment' | 'assignment' | 'schedule_event' | 'class_post' | 'announcement' | 'user';
+  entityType: 'challenge_assignment' | 'assignment' | 'schedule_event' | 'class_post' | 'announcement' | 'user' | 'timetable';
   entityId: string;
   childId: string | null;
   title: string;
