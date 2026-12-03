@@ -70,7 +70,7 @@ describe('header', () => {
   const nav = body.slice(body.indexOf('<nav'), body.indexOf('</nav>'));
 
   it('shows the tree logo beside the Aivorah wordmark (no Æ monogram anywhere)', () => {
-    const logo = '<a href="#" class="logo"><img class="logo-img" src="/brand/aivorah-tree-logo.png" width="240" height="189" alt="" aria-hidden="true">Aivorah</a>';
+    const logo = '<a href="#" class="logo"><img class="logo-img" src="/brand/aivorah-tree-logo.png" width="240" height="230" alt="" aria-hidden="true">Aivorah</a>';
     expect(nav).toContain(logo);
     expect(body.split(logo)).toHaveLength(3); // header + footer
     expect(fs.existsSync(path.join(ROOT, 'public/brand/aivorah-tree-logo.png'))).toBe(true);

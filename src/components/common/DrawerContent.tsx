@@ -248,7 +248,7 @@ export default function DrawerContent(props: any) {
       {/* Logo */}
       <View style={isStudentRole ? styles.logoRow : null}>
       <TouchableOpacity style={styles.logo} activeOpacity={0.7} onPress={goToDashboard} accessibilityRole="button" accessibilityLabel="Go to your dashboard" testID="logo-home">
-          <BrandLogo height={isStudentRole ? 34 : 30} />
+          <BrandLogo height={isStudentRole ? 40 : 34} />
         <Text style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</Text>
       </TouchableOpacity>
       {isStudentRole && (

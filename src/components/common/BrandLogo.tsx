@@ -3,13 +3,13 @@ import { Image, View, StyleSheet } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 
-// The Aivorah tree logo (children's hand prints as the canopy). It's drawn
+// The Aivorah tree logo (hand-print canopy, open book, two children). It is drawn
 // for a white page, so on dark themes it sits on a soft white tile — the
 // dark-blue trunk and children would otherwise disappear.
 const LOGO = require('../../../assets/brand/aivorah-tree-logo.png');
 
 /** Width ÷ height of assets/brand/aivorah-tree-logo.png. */
-export const BRAND_LOGO_ASPECT = 240 / 189;
+export const BRAND_LOGO_ASPECT = 240 / 230;
 
 interface Props {
   /** Rendered image height in px; width follows the logo's aspect ratio. */
