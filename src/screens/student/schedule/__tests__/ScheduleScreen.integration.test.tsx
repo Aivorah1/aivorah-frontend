@@ -5,12 +5,22 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import ScheduleScreen from '../ScheduleScreen';
+
+// Screen width decides the layout (< 768 = phone). Jest's default is a phone width.
+let mockWindowWidth = 750;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: mockWindowWidth, height: 900, scale: 1, fontScale: 1 }),
+}));
 import type { ScheduleEvent } from '../types';
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
   useRoute: () => ({ key: 'Schedule', name: 'Schedule' }),
+  useFocusEffect: jest.fn(), // the wide-screen sidebar uses it
 }));
+// The page Header (search, notifications, avatar menu) is tested on its own.
+jest.mock('../../../../components/common/Header', () => function MockHeader() { return null; });
 jest.mock('../../../../context/ThemeContext', () => ({
   useTheme: () => ({ colors: {
     bgDark: '#000', accentYellow: '#fa0', textMain: '#fff', textMuted: '#888', textDim: '#666',
@@ -19,6 +29,7 @@ jest.mock('../../../../context/ThemeContext', () => ({
 }));
 jest.mock('../../../../context/AuthContext', () => ({
   useAuth: () => ({ user: { name: 'A Student', email: 'a@a.com', role: 'student' } }),
+  getPendingReturnRole: () => null, // the wide-screen sidebar reads it
 }));
 jest.mock('../../../../context/StudentDataContext', () => ({
   useStudentData: () => ({ studentId: 's1', exploreTopic: jest.fn() }),
@@ -35,6 +46,8 @@ jest.mock('../../../../context/NotificationContext', () => ({
 
 const mockAddEvent = jest.fn();
 const mockRemoveEvent = jest.fn();
+const mockSelectDate = jest.fn();
+const mockSyncPickerMonth = jest.fn();
 let scheduleEventsState: any;
 
 function baseScheduleEventsState(overrides: any = {}) {
@@ -48,6 +61,16 @@ function baseScheduleEventsState(overrides: any = {}) {
 jest.mock('../hooks/useScheduleEvents', () => ({
   useScheduleEvents: (...args: any[]) => (global as any).__mockUseScheduleEvents(...args),
 }));
+// Week at a Glance and Timetable have their own tests; stubbed here so these
+// tests cover only how the Schedule screen switches between its tabs.
+jest.mock('../../../../features/week-at-a-glance/components/WeekAtAGlanceView', () => {
+  const { Text } = require('react-native');
+  return function MockWeekView() { return <Text testID="mock-week-view">week</Text>; };
+});
+jest.mock('../../../shared/timetable/TimetableScreen', () => {
+  const { Text } = require('react-native');
+  return function MockTimetable(props: any) { return <Text testID="mock-timetable">{props.embedded ? 'embedded' : 'standalone'}</Text>; };
+});
 jest.mock('../hooks/useBrowserNotifications', () => ({ useBrowserNotifications: () => {} }));
 jest.mock('../../../../services/authHeader', () => ({ authHeader: jest.fn(async () => ({ Authorization: 'Bearer test-token' })) }));
 
@@ -68,7 +91,7 @@ jest.mock('../hooks/useWeekNavigation', () => ({
     colWidth: 140, gridHeight: 1344,
     hScrollRef: { current: null }, vScrollRef: { current: null }, didInitialScrollRef: { current: true },
     prevWeek: jest.fn(), nextWeek: jest.fn(), goToday: jest.fn(),
-    prevMonth: jest.fn(), nextMonth: jest.fn(), selectDate: jest.fn(),
+    prevMonth: jest.fn(), nextMonth: jest.fn(), selectDate: mockSelectDate, syncPickerMonth: mockSyncPickerMonth,
     scrollToToday: jest.fn(), scrollToCurrentTime: jest.fn(),
   }),
 }));
@@ -128,6 +151,19 @@ describe('ScheduleScreen — opening the Add Event modal', () => {
 
     expect(mockAddEvent).toHaveBeenCalledWith(expect.objectContaining({ title: 'Homework' }));
   });
+});
+
+test('opens the selected month and closes the picker after choosing a date', async () => {
+  const user = userEvent.setup();
+  await render(<ScheduleScreen navigation={navProp()} />);
+
+  await user.press(await screen.findByTestId('schedule-date-picker-button'));
+  expect(mockSyncPickerMonth).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('April 2026')).toBeTruthy();
+
+  await user.press(screen.getByTestId('schedule-minical-date-2026-04-15'));
+  expect(mockSelectDate).toHaveBeenCalledWith(2026, 4, 15);
+  expect(screen.queryByText('April 2026')).toBeNull();
 });
 
 describe('ScheduleScreen — event detail + navigation', () => {
@@ -199,5 +235,51 @@ describe('ScheduleScreen — removing an event', () => {
     await user.press(await screen.findByTestId('schedule-delete-event-ev-77'));
 
     expect(mockRemoveEvent).toHaveBeenCalledWith('ev-77', '2026-04-13');
+  });
+});
+
+describe('ScheduleScreen — Week at a Glance | Calendar | Timetable tabs', () => {
+  test('opened from the sidebar it shows the Calendar, as before', async () => {
+    await render(<ScheduleScreen navigation={navProp()} />);
+    expect(await screen.findByTestId('schedule-tab-week')).toBeTruthy();
+    expect(screen.getByTestId('schedule-filter-all')).toBeTruthy();
+    expect(screen.queryByTestId('mock-week-view')).toBeNull();
+  });
+
+  test('"View Full Week" (tab: week) opens Week at a Glance; the Calendar tab brings the calendar back', async () => {
+    const user = userEvent.setup();
+    await render(<ScheduleScreen navigation={navProp()} route={{ params: { tab: 'week', openedAt: 1 } }} />);
+    expect(await screen.findByTestId('mock-week-view')).toBeTruthy();
+    await user.press(screen.getByTestId('schedule-tab-calendar'));
+    expect(screen.queryByTestId('mock-week-view')).toBeNull();
+    expect(screen.getByTestId('schedule-week-label')).toBeTruthy();
+  });
+
+  test('the Timetable tab shows the existing timetable inside Schedule', async () => {
+    const user = userEvent.setup();
+    await render(<ScheduleScreen navigation={navProp()} />);
+    await user.press(await screen.findByTestId('schedule-tab-timetable'));
+    expect(screen.getByTestId('mock-timetable').props.children).toBe('embedded');
+  });
+
+  test('New Event from another tab switches to the Calendar first (wide screens: button in the header)', async () => {
+    mockWindowWidth = 1280;
+    try {
+      const user = userEvent.setup();
+      await render(<ScheduleScreen navigation={navProp()} route={{ params: { tab: 'week', openedAt: 2 } }} />);
+      await user.press(await screen.findByTestId('schedule-add-event-button'));
+      expect(screen.queryByTestId('mock-week-view')).toBeNull();
+    } finally {
+      mockWindowWidth = 750;
+    }
+  });
+
+  test('phones: New Event sits with the Calendar, so it is only on the Calendar tab', async () => {
+    const user = userEvent.setup();
+    await render(<ScheduleScreen navigation={navProp()} route={{ params: { tab: 'week', openedAt: 3 } }} />);
+    expect(await screen.findByTestId('mock-week-view')).toBeTruthy();
+    expect(screen.queryByTestId('schedule-add-event-button')).toBeNull();
+    await user.press(screen.getByText('Calendar'));
+    expect(await screen.findByTestId('schedule-add-event-button')).toBeTruthy();
   });
 });

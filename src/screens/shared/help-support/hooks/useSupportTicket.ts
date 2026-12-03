@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { submitTicket } from '../services/helpSupportService';
 
 // Confirmation/validation messages are rendered as inline state, not
@@ -12,6 +12,7 @@ export function useSupportTicket(email: string | undefined) {
   const [ticketLoading, setTicketLoading] = useState(false);
   const [ticketError, setTicketError] = useState('');
   const [ticketSuccess, setTicketSuccess] = useState('');
+  const submitting = useRef(false);
 
   function openTicket() {
     setTicketError('');
@@ -20,11 +21,13 @@ export function useSupportTicket(email: string | undefined) {
   }
 
   async function handleSubmitTicket() {
+    if (submitting.current || ticketSuccess) return;
     const subject = ticketSubject.trim();
     const message = ticketMessage.trim();
     setTicketError('');
     if (!subject) { setTicketError('Please enter a subject.'); return; }
     if (!message) { setTicketError('Please describe your issue.'); return; }
+    submitting.current = true;
     setTicketLoading(true);
     try {
       await submitTicket(email || '', subject, message);
@@ -34,6 +37,7 @@ export function useSupportTicket(email: string | undefined) {
     } catch (err: any) {
       setTicketError(err?.message || 'Please try again.');
     } finally {
+      submitting.current = false;
       setTicketLoading(false);
     }
   }

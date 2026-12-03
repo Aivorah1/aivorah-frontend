@@ -16,7 +16,8 @@ const LessonScreen = screens.lazyScreen(() => import('../screens/student/learnin
 const ProfileScreen = screens.lazyScreen(() => import('../screens/student/profile/ProfileScreen'));
 const LearningPathsScreen = screens.lazyScreen(() => import('../screens/student/learning-paths/LearningPathsScreen'));
 const AICoachScreen = screens.lazyScreen(() => import('../screens/student/ai-coach/AICoachScreen'));
-const AITeacherScreen = screens.lazyScreen(() => import('../screens/student/ai-teacher/AITeacherScreen'));
+// AI Teacher now lives in each topic's Ask Aivorah tab; the old /AITeacher link opens My Learning Paths.
+const AITeacherRedirect = screens.lazyScreen(() => import('../screens/student/ai-teacher/AITeacherRedirect'));
 const ScheduleScreen = screens.lazyScreen(() => import('../screens/student/schedule/ScheduleScreen'));
 const TimetableScreen = screens.lazyScreen(() => import('../screens/shared/timetable/TimetableScreen'));
 const ResourcesScreen = screens.lazyScreen(() => import('../screens/shared/resources/ResourcesScreen'));
@@ -31,6 +32,7 @@ const VideoPlayerScreen = screens.lazyScreen(() => import('@legacy/student-legac
 const NCERTChaptersScreen = screens.lazyScreen(() => import('@legacy/student-legacy/NCERTChaptersScreen'));
 const SubjectTopicsScreen = screens.lazyScreen(() => import('@legacy/student-legacy/SubjectTopicsScreen'));
 const SubjectSyllabusScreen = screens.lazyScreen(() => import('../screens/student/learning-paths/subject-syllabus/SubjectSyllabusScreen'));
+const ChapterExercisesScreen = screens.lazyScreen(() => import('../screens/student/learning-paths/chapter-exercises/ChapterExercisesScreen'));
 const TeacherPublishedLearningPathScreen = screens.lazyScreen(() => import('../screens/student/learning-paths/teacher-learning-paths/TeacherPublishedLearningPathScreen'));
 const Learn5EScreen = screens.lazyScreen(() => import('@legacy/student-legacy/Learn5EScreen'));
 const MathHelperScreen = screens.lazyScreen(() => import('@legacy/student-legacy/MathHelperScreen'));
@@ -96,7 +98,7 @@ function StudentNavigator() {
       <Drawer.Screen name="Profile" component={ProfileScreen} />
       <Drawer.Screen name="LearningPaths" component={LearningPathsScreen} />
       <Drawer.Screen name="AICoach" component={AICoachScreen} />
-      <Drawer.Screen name="AITeacher" component={AITeacherScreen} />
+      <Drawer.Screen name="AITeacher" component={AITeacherRedirect} />
       <Drawer.Screen name="Schedule" component={ScheduleScreen} />
       <Drawer.Screen name="Timetable" component={TimetableScreen} />
       <Drawer.Screen name="Resources" component={ResourcesScreen} />
@@ -112,6 +114,7 @@ function StudentNavigator() {
       <Drawer.Screen name="NCERTChapters" component={NCERTChaptersScreen} />
       <Drawer.Screen name="SubjectTopics" component={SubjectTopicsScreen} />
       <Drawer.Screen name="SubjectSyllabus" component={SubjectSyllabusScreen} />
+      <Drawer.Screen name="ChapterExercises" component={ChapterExercisesScreen} />
       <Drawer.Screen name="TeacherPublishedLearningPath" component={TeacherPublishedLearningPathScreen} />
       <Drawer.Screen name="LessonScreen" component={LessonScreen} />
       <Drawer.Screen name="Learn5E" component={Learn5EScreen} />

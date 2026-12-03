@@ -3,7 +3,7 @@ jest.mock('../../config/firebase', () => ({
 }));
 
 import {
-  fetchMyAttendanceClasses, fetchClassAttendance, saveClassAttendance, fetchStudentAttendanceSummary,
+  fetchMyAttendanceClasses, fetchClassAttendance, saveClassAttendance, fetchStudentAttendanceSummary, writeAttendanceDay,
 } from '../attendanceClient';
 import ATTENDANCE_SERVER_URL from '../../config/attendanceServerUrl';
 
@@ -53,5 +53,11 @@ describe('attendanceClient', () => {
     const s = await fetchStudentAttendanceSummary('c 1');
     expect(s.summary.ratePct).toBeNull();
     expect(fetchMock.mock.calls[0][0]).toBe(`${ATTENDANCE_SERVER_URL}/attendance/student/c%201/summary`);
+  });
+  test('an incomplete HTTP success cannot show an empty roster or a saved mark', async () => {
+    fetchMock.mockReturnValue(reply({}));
+    await expect(fetchClassAttendance('Grade 5', 'A', '2026-09-15')).rejects.toThrow('invalid roster');
+    await expect(writeAttendanceDay({ grade: 'Grade 5', section: 'A', date: '2026-09-15', version: 0, mode: 'draft',
+      entries: [{ studentId: 's1', status: 'late', note: '' }] })).rejects.toThrow('did not confirm the save');
   });
 });

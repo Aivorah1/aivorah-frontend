@@ -1,3 +1,4 @@
+import { BrandLockup, BrandWordmark } from '../../../../components/common/BrandLogo';
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -17,7 +18,7 @@ export default function WelcomeSection({ userGrade, suggestions, onSuggestionPre
       <View style={styles.welcomeIconWrap}>
         <Feather name="zap" size={28} color={colors.accentYellow} />
       </View>
-      <Text style={styles.welcomeTitle}>Aivorah AI Coach</Text>
+      <BrandLockup height={28}><BrandWordmark style={styles.welcomeTitle}>Aivorah AI Coach</BrandWordmark></BrandLockup>
       <Text style={styles.welcomeSub}>Ask me anything about your {userGrade} curriculum</Text>
       <View style={styles.suggestionsGrid}>
         {suggestions.map((s) => (

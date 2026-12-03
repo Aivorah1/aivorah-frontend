@@ -1,3 +1,4 @@
+import { BrandLockup, BrandWordmark } from '../../../../../components/common/BrandLogo';
 import React from 'react';
 import { View, Text } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -108,7 +109,7 @@ export function ScheduleCard({ item, index, messages, colors, styles }: CardProp
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={styles.assignmentSender}>AIVORAH</Text>
+              <BrandLockup height={18}><BrandWordmark style={styles.assignmentSender}>AIVORAH</BrandWordmark></BrandLockup>
               <View style={styles.assignmentAIBadge}><Text style={styles.assignmentAIBadgeText}>AI</Text></View>
               <Text style={styles.assignmentTime}>{formatTime(item.created_at)}</Text>
             </View>
@@ -166,7 +167,7 @@ export function AssignmentCard({ item, index, messages, colors, styles }: CardPr
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={styles.assignmentSender}>AIVORAH</Text>
+              <BrandLockup height={18}><BrandWordmark style={styles.assignmentSender}>AIVORAH</BrandWordmark></BrandLockup>
               <View style={styles.assignmentAIBadge}><Text style={styles.assignmentAIBadgeText}>AI</Text></View>
               <Text style={styles.assignmentTime}>{formatTime(item.created_at)}</Text>
             </View>

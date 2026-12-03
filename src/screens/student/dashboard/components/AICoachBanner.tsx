@@ -1,3 +1,4 @@
+import { BrandLockup, BrandWordmark } from '../../../../components/common/BrandLogo';
 import React from 'react';
 import { Animated, TouchableOpacity, View, Text } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -34,7 +35,7 @@ export function AICoachBanner({ styles, pulseAnim, navigation }: AICoachBannerPr
             <View style={styles.aiOnline} />
           </View>
           <View style={styles.aiBannerBody}>
-            <Text style={styles.aiTag}>AIVORAH AI COACH</Text>
+            <BrandLockup height={18}><BrandWordmark style={styles.aiTag}>AIVORAH AI COACH</BrandWordmark></BrandLockup>
             <Text style={styles.aiTitle}>Ask me anything</Text>
             <Text style={styles.aiSub}>Maths, Science, any topic — patient & always here.</Text>
           </View>

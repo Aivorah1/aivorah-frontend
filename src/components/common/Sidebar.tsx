@@ -25,6 +25,7 @@ import SCHOOL_ADMIN_SERVER_URL from '../../config/schoolAdminServerUrl';
 import { isAdminEmail } from '../../constants/adminEmails';
 import { SwitchProfile } from './SwitchProfile';
 import Icon from './Icon';
+import BrandLogo, { BrandWordmark } from './BrandLogo';
 
 const STUDENT_NAV_ITEMS = [
   { label: 'Dashboard',        icon: 'layout-grid',         screen: 'Dashboard',          group: 'MENU',    premium: false },
@@ -39,12 +40,11 @@ const STUDENT_NAV_ITEMS = [
     // Learning Paths." Keep in sync with AppNavigator.tsx's Drawer.Screen
     // list if a new topic-flow screen is added.
     childScreens: [
-      'SubjectTopics', 'SubjectSyllabus', 'LessonScreen', 'TopicLesson',
+      'SubjectTopics', 'SubjectSyllabus', 'ChapterExercises', 'LessonScreen', 'TopicLesson',
       'VideoLesson', 'VideoPlayer', 'Quiz', 'Learn5E', 'MathHelper',
       'WordWizard', 'DrawingBuddy', 'AIStoryteller', 'NCERTChapters',
     ] },
   { label: 'AI Coach',         icon: 'message-circle',screen: 'AICoach',           group: 'MENU',    premium: false },
-  { label: 'AI Teacher',       icon: 'mic-vocal',   screen: 'AITeacher',          group: 'MENU',    premium: false },
   { label: 'Schedule',         icon: 'calendar-days',     screen: 'Schedule',           group: 'MENU',    premium: false },
   { label: 'Attendance',       icon: 'calendar-check',    screen: 'StudentAttendance',  group: 'MENU',    premium: false },
   { label: 'Timetable', icon: 'clock', screen: 'Timetable', group: 'MENU', premium: false },
@@ -76,7 +76,6 @@ const TEACHER_NAV_ITEMS = [
   { label: 'Timetable', icon: 'columns', screen: 'Timetable', group: 'CLASS' },
   // "School Policies" is the Resources page (Library), unchanged — only its menu label differs for teachers.
   { label: 'School Policies', icon: 'folder', screen: 'Resources', group: 'RESOURCES' },
-  { label: 'Student Report', icon: 'file-text', screen: 'TeacherStudentReport', group: 'RESOURCES' },
   // Its own page (blank until a Portfolio feature exists).
   { label: 'Portfolio', icon: 'image', screen: 'TeacherPortfolio', group: 'RESOURCES' },
   { label: 'Assignments', icon: 'check-square', screen: 'TeacherAssignments', group: 'MANAGE', childScreens: ['TeacherPrepareWorksheet'] },
@@ -85,12 +84,8 @@ const TEACHER_NAV_ITEMS = [
   { label: 'Learning Paths', icon: 'map', screen: 'TeacherClassLearningPaths', group: 'MANAGE' },
   { label: 'Messages', icon: 'message-square', screen: 'TeacherMessages', group: 'MANAGE' },
   { label: 'Professional Development', icon: 'briefcase', screen: 'TeacherLearningPaths', group: 'MANAGE' },
-  // Student Progress restored 2026-08-29 — it's now a real, refactored
-  // screen backed by a real extracted endpoint (see
-  // aivorah-teacher-dashboard-service's /heatmap route), not the dummy
-  // mock it was on 2026-08-28 when this whole group was removed.
   { label: 'Announcements', icon: 'volume-2', screen: 'TeacherAnnouncements', group: 'MANAGE' },
-  { label: 'Send Announcement', icon: 'edit-3', screen: 'AnnouncementManager', group: 'MANAGE' },
+  { label: 'Help Center', icon: 'help-circle', screen: 'TeacherHelp', group: 'SYSTEM' },
   { label: 'Settings', icon: 'settings', screen: 'TeacherSettings', group: 'SYSTEM' },
 ];
 
@@ -160,6 +155,7 @@ const SCHOOL_ADMIN_NAV_ITEMS: { label: string; icon: string; screen: string; gro
   { label: 'Students',           icon: 'users',         screen: 'SchoolAdminStudents',      group: 'STUDENT MANAGEMENT' },
   { label: 'Grades & Sections',  icon: 'list',          screen: 'SchoolAdminGradesSections', group: 'ACADEMIC STRUCTURE' },
   { label: 'Classes',            icon: 'layers',        screen: 'SchoolAdminClasses',       group: 'ACADEMIC STRUCTURE' },
+  { label: 'Attendance',         icon: 'clipboard',     screen: 'SchoolAdminAttendance',    group: 'ACADEMIC STRUCTURE' },
   { label: 'Timetable', icon: 'columns', screen: 'Timetable', group: 'ACADEMIC STRUCTURE' },
   { label: 'Teachers',           icon: 'user',          screen: 'SchoolAdminTeachers',      group: 'PEOPLE' },
   { label: 'Parents',            icon: 'heart',         screen: 'SchoolAdminParents',       group: 'PEOPLE' },
@@ -280,14 +276,8 @@ export default function Sidebar({ currentScreen, onNavigate }: SidebarProps) {
       {/* Logo */}
       <View style={[styles.logoRow, collapsed && styles.logoRowCollapsed]}>
         <TouchableOpacity style={[styles.logo, collapsed && { paddingLeft: 0 }]} activeOpacity={0.7} onPress={goToDashboard} accessibilityRole="button" accessibilityLabel="Go to your dashboard" testID="logo-home">
-          {isStudentRole ? null : isStudentPortal ? (
-            <Feather name="book-open" size={24} color={colors.textHeading} />
-          ) : (
-            <View style={styles.logoMark}>
-              <Feather name="zap" size={18} color="white" />
-            </View>
-          )}
-          {!collapsed && <Text style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</Text>}
+          <BrandLogo height={Platform.OS === 'web' ? undefined : isStudentRole ? 40 : 34} />
+          {!collapsed && <BrandWordmark style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</BrandWordmark>}
         </TouchableOpacity>
         {canCollapse && (
           <TouchableOpacity
@@ -532,14 +522,6 @@ const makeStyles = (c: AppColors, s = false, st = false) => StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingLeft: spacing.md,
-  },
-  logoMark: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
-    backgroundColor: c.accentYellow,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   wordmark: {
     fontSize: 27, fontWeight: '600', color: c.textHeading, letterSpacing: -0.4, paddingLeft: 4,

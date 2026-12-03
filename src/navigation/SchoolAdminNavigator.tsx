@@ -30,6 +30,7 @@ const SchoolAdminBulkImportScreen = screens.lazyScreen(() => import('../screens/
 const SchoolAdminAddStudentScreen = screens.lazyScreen(() => import('../screens/school-admin/students/SchoolAdminAddStudentScreen'));
 const SchoolAdminGradesSectionsScreen = screens.lazyScreen(() => import('../screens/school-admin/grades-sections/SchoolAdminGradesSectionsScreen'));
 const SchoolAdminClassesScreen = screens.lazyScreen(() => import('../screens/school-admin/classes/SchoolAdminClassesScreen'));
+const AttendanceScreen = screens.lazyScreen(() => import('../screens/teacher/attendance/TeacherAttendanceScreen'));
 const SchoolAdminAddTeacherScreen = screens.lazyScreen(() => import('../screens/school-admin/teachers/SchoolAdminAddTeacherScreen'));
 const SchoolAdminEditTeacherScreen = screens.lazyScreen(() => import('../screens/school-admin/teachers/SchoolAdminEditTeacherScreen'));
 const SchoolAdminTeacherBulkImportScreen = screens.lazyScreen(() => import('../screens/school-admin/bulk-import/SchoolAdminTeacherBulkImportScreen'));
@@ -57,6 +58,7 @@ export type SchoolAdminDrawerParamList = {
   SchoolAdminBulkImport: { title?: string; icon?: string; description?: string } | undefined;
   SchoolAdminGradesSections: { title?: string; icon?: string; description?: string } | undefined;
   SchoolAdminClasses: { title?: string; icon?: string; description?: string } | undefined;
+  SchoolAdminAttendance: undefined;
   SchoolAdminPromotions: { title?: string; icon?: string; description?: string } | undefined;
   SchoolAdminImportHistory: { title?: string; icon?: string; description?: string } | undefined;
   AnnouncementManager: { openComposer?: boolean; statusTab?: 'all' | 'published' | 'scheduled' | 'draft' | 'archived' } | undefined;
@@ -66,7 +68,7 @@ export type SchoolAdminDrawerParamList = {
   TeacherHelp: undefined;
   Messages: undefined;
   Channels: undefined;
-  Timetable: undefined;
+  Timetable: { grade?: string; section?: string; teacherId?: string; tab?: string } | undefined;
   Resources: undefined;
 };
 
@@ -124,6 +126,7 @@ function SchoolAdminPortalNavigator() {
         component={SchoolAdminGradesSectionsScreen}
       />
       <Drawer.Screen name="SchoolAdminClasses" component={SchoolAdminClassesScreen} />
+      <Drawer.Screen name="SchoolAdminAttendance" component={AttendanceScreen} />
       <Drawer.Screen
         name="SchoolAdminPromotions"
         component={SchoolAdminComingSoonScreen}

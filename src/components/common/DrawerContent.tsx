@@ -22,6 +22,7 @@ import { getAvatarGradient, getAvatarIcon } from '../../constants/avatarStyles';
 import { roleLabel } from '../../constants/roleLabels';
 import { SwitchProfile } from './SwitchProfile';
 import Icon from './Icon';
+import BrandLogo, { BrandWordmark } from './BrandLogo';
 import { useFocusEffect } from '@react-navigation/native';
 import SCHOOL_ADMIN_SERVER_URL from '../../config/schoolAdminServerUrl';
 import { isAdminEmail } from '../../constants/adminEmails';
@@ -37,12 +38,11 @@ const STUDENT_NAV_ITEMS = [
   { label: 'Profile', icon: 'circle-user-round', screen: 'Profile', group: 'MENU' },
   { label: 'My Learning Paths', icon: 'book-open', screen: 'LearningPaths', group: 'MENU',
     childScreens: [
-      'SubjectTopics', 'SubjectSyllabus', 'LessonScreen', 'TopicLesson',
+      'SubjectTopics', 'SubjectSyllabus', 'ChapterExercises', 'LessonScreen', 'TopicLesson',
       'VideoLesson', 'VideoPlayer', 'Quiz', 'Learn5E', 'MathHelper',
       'WordWizard', 'DrawingBuddy', 'AIStoryteller', 'NCERTChapters',
     ] },
   { label: 'AI Coach', icon: 'message-circle', screen: 'AICoach', group: 'MENU' },
-  { label: 'AI Teacher', icon: 'mic-vocal', screen: 'AITeacher', group: 'MENU' },
   { label: 'Schedule', icon: 'calendar-days', screen: 'Schedule', group: 'MENU' },
   { label: 'Attendance', icon: 'calendar-check', screen: 'StudentAttendance', group: 'MENU' },
   { label: 'Timetable', icon: 'clock', screen: 'Timetable', group: 'MENU' },
@@ -93,7 +93,6 @@ const TEACHER_NAV_ITEMS = [
   { label: 'Timetable', icon: 'columns', screen: 'Timetable', group: 'CLASS' },
   // Same as Sidebar.tsx: "School Policies" is the Resources page, unchanged.
   { label: 'School Policies', icon: 'folder', screen: 'Resources', group: 'RESOURCES' },
-  { label: 'Student Report', icon: 'file-text', screen: 'TeacherStudentReport', group: 'RESOURCES' },
   { label: 'Portfolio', icon: 'image', screen: 'TeacherPortfolio', group: 'RESOURCES' },
   { label: 'Assignments', icon: 'check-square', screen: 'TeacherAssignments', group: 'MANAGE' },
   { label: 'Challenges', icon: 'target', screen: 'TeacherChallenges', group: 'MANAGE' },
@@ -102,10 +101,6 @@ const TEACHER_NAV_ITEMS = [
   { label: 'Messages', icon: 'message-square', screen: 'TeacherMessages', group: 'MANAGE' },
   { label: 'Professional Development', icon: 'briefcase', screen: 'TeacherLearningPaths', group: 'MANAGE' },
   { label: 'Announcements', icon: 'volume-2', screen: 'TeacherAnnouncements', group: 'MANAGE' },
-  { label: 'Send Announcement', icon: 'edit-3', screen: 'AnnouncementManager', group: 'MANAGE' },
-  { label: 'Student Progress', icon: 'bar-chart-2', screen: 'TeacherProgress', group: 'MANAGE' },
-  { label: 'Achievements', icon: 'award', screen: 'TeacherAchievements', group: 'TEACHING DEVELOPMENT' },
-  { label: 'Project Details', icon: 'activity', screen: 'ProjectDetails', group: 'SYSTEM' },
   { label: 'Help Center', icon: 'help-circle', screen: 'TeacherHelp', group: 'SYSTEM' },
   { label: 'Settings', icon: 'settings', screen: 'TeacherSettings', group: 'SYSTEM' },
 ];
@@ -149,6 +144,7 @@ const SCHOOL_ADMIN_NAV_ITEMS: { label: string; icon: string; screen: string; gro
   { label: 'Students',           icon: 'users',         screen: 'SchoolAdminStudents',      group: 'STUDENT MANAGEMENT' },
   { label: 'Grades & Sections',  icon: 'list',          screen: 'SchoolAdminGradesSections', group: 'ACADEMIC STRUCTURE' },
   { label: 'Classes',            icon: 'layers',        screen: 'SchoolAdminClasses',       group: 'ACADEMIC STRUCTURE' },
+  { label: 'Attendance',         icon: 'clipboard',     screen: 'SchoolAdminAttendance',    group: 'ACADEMIC STRUCTURE' },
   { label: 'Timetable', icon: 'columns', screen: 'Timetable', group: 'ACADEMIC STRUCTURE' },
   { label: 'Teachers',           icon: 'user',          screen: 'SchoolAdminTeachers',      group: 'PEOPLE' },
   { label: 'Parents',            icon: 'heart',         screen: 'SchoolAdminParents',       group: 'PEOPLE' },
@@ -211,10 +207,10 @@ export default function DrawerContent(props: any) {
   // ── Mobile app = focused four-portal companion ─────────────────────────────
   // On native (the mobile app) show only the founder-approved modules per portal.
   // Web keeps the full menu untouched. (Other screens stay registered for deep nav.)
-  const MOBILE_STUDENT_SCREENS = ['Dashboard', 'Profile', 'LearningPaths', 'AICoach', 'AITeacher', 'Schedule', 'Assignments', 'Challenges', 'Leaderboard', 'Progress', 'Rewards', 'Messages', 'HelpCenter', 'Settings', 'Subscription'];
+  const MOBILE_STUDENT_SCREENS = ['Dashboard', 'Profile', 'LearningPaths', 'AICoach', 'Schedule', 'Assignments', 'Challenges', 'Leaderboard', 'Progress', 'Rewards', 'Messages', 'HelpCenter', 'Settings', 'Subscription'];
   const MOBILE_TEACHER_SCREENS = ['TeacherDashboard', 'TeacherStudents', 'TeacherAttendance', 'TeacherAssignments', 'TeacherSchedule', 'TeacherProgress', 'TeacherMessages', 'TeacherSettings', 'TeacherHelp', 'TeacherStudentReport', 'TeacherPortfolio', 'Resources', 'TeacherClassLearningPaths'];
   const MOBILE_PARENT_SCREENS  = ['ParentDashboard', 'ParentMyKids', 'ParentDailyTasks', 'ParentSchedule', 'ParentProgress', 'ParentMessages', 'ParentControls', 'ParentSettings', 'ParentHelp', 'ParentSubscription'];
-  const MOBILE_SCHOOL_ADMIN_SCREENS = ['SchoolAdminDashboard', 'SchoolAdminStudents', 'SchoolAdminTeachers', 'SchoolAdminParents', 'Timetable', 'Resources', 'SchoolAdminSettings', 'TeacherHelp'];
+  const MOBILE_SCHOOL_ADMIN_SCREENS = ['SchoolAdminDashboard', 'SchoolAdminStudents', 'SchoolAdminTeachers', 'SchoolAdminParents', 'SchoolAdminAttendance', 'Timetable', 'Resources', 'SchoolAdminSettings', 'TeacherHelp'];
   // Not for Platform Admin: their menu is ADMIN_NAV_ITEMS even when the underlying role is teacher/parent.
   // Platform Admin is explicitly out of mobile scope this phase.
   const mobileAllow = Platform.OS !== 'web' && !isAdmin
@@ -229,7 +225,12 @@ export default function DrawerContent(props: any) {
   // The logo / brand name takes you to your own dashboard (the first item of
   // your menu). It used to ask "Leave to Home?" and sign you out.
   const homeItem = NAV_ITEMS[0];
-  const goToDashboard = () => { if (homeItem) navigation.navigate(homeItem.screen, (homeItem as any).params); };
+  const closeMenu = () => navigation.closeDrawer?.();
+  const openItem = (item: { screen: string; params?: Record<string, unknown> }) => {
+    navigation.navigate(item.screen, item.params);
+    closeMenu();
+  };
+  const goToDashboard = () => { if (homeItem) openItem(homeItem); };
   const groups = isAdmin ? ['MENU'] : isTeacher ? ['MENU', 'CLASS', 'RESOURCES', 'MANAGE', 'TEACHING DEVELOPMENT', 'SYSTEM'] : isSuperAdmin ? ['MENU', 'TEACHING DEVELOPMENT', 'SYSTEM'] : isSchoolAdmin ? ['WORKSPACE', 'STUDENT MANAGEMENT', 'ACADEMIC STRUCTURE', 'PEOPLE', 'COMMUNICATION', 'ADMINISTRATION', 'SUPPORT'] : isParent ? ['MENU', 'CHILDREN', 'SYSTEM'] : ['MENU', 'FOCUS', 'SYSTEM'];
   const { unreadCount, unreadAssignments, unreadChallenges } = useNotification();
   const { bannerAnnouncements } = useAnnouncements();
@@ -244,18 +245,12 @@ export default function DrawerContent(props: any) {
       {/* Logo */}
       <View style={isStudentRole ? styles.logoRow : null}>
       <TouchableOpacity style={styles.logo} activeOpacity={0.7} onPress={goToDashboard} accessibilityRole="button" accessibilityLabel="Go to your dashboard" testID="logo-home">
-          {isStudentRole ? null : isStudentPortal ? (
-          <Feather name="book-open" size={24} color={colors.textHeading} />
-        ) : (
-          <View style={styles.logoMark}>
-            <Feather name="zap" size={18} color="white" />
-          </View>
-        )}
-        <Text style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</Text>
+          <BrandLogo height={Platform.OS === 'web' ? 28 : isStudentRole ? 40 : 34} />
+        <BrandWordmark style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</BrandWordmark>
       </TouchableOpacity>
       {isStudentRole && (
         <TouchableOpacity
-          onPress={() => { try { (navigation as any).closeDrawer?.(); } catch (_) {} }}
+          onPress={closeMenu}
           style={styles.closeBtn}
           accessibilityRole="button"
           accessibilityLabel="Close menu"
@@ -282,7 +277,7 @@ export default function DrawerContent(props: any) {
         </View>
       )}
 
-      <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
         {groups.map((group) => {
           const items = NAV_ITEMS.filter((i) => i.group === group);
           // A section with nothing to show (e.g. on the phone app) gets no heading.
@@ -302,7 +297,7 @@ export default function DrawerContent(props: any) {
                   <TouchableOpacity
                     key={`${item.screen}-${item.label}`}
                     style={[styles.navItem, isActive && styles.navItemActive]}
-                    onPress={() => navigation.navigate(item.screen, (item as any).params)}
+                    onPress={() => openItem(item)}
                     activeOpacity={0.7}
                   >
                     {isActive && !isStudentPortal && <View style={styles.activeBar} />}
@@ -445,14 +440,6 @@ const makeStyles = (c: AppColors, s = false, st = false) => StyleSheet.create({
     gap: 10,
     marginBottom: 36,
     paddingLeft: spacing.md,
-  },
-  logoMark: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
-    backgroundColor: c.accentYellow,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   logoText: {
     fontSize: s ? 20 : 18,

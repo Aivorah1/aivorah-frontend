@@ -14,6 +14,7 @@ import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import BrandLogo, { BrandWordmark } from '../../components/common/BrandLogo';
 import PROFILE_SERVER_URL from '../../config/profileServerUrl';
 import { AVATAR_STYLES } from '../../constants/avatarStyles';
 import { TEAL, DatePickerInput } from './OnboardingScreen';
@@ -25,6 +26,7 @@ import {
   SelectField, COUNTRIES, INDIA_STATES, INDIA_CITIES, PhoneCodeSelect,
 } from './OnboardingSharedFields';
 import { PhoneOtpModal } from './phoneOtpVerification';
+import { signedInJsonHeaders } from '../../services/signedInHeaders';
 import { useMobileOtpVerification, MOBILE_VERIFICATION_ENABLED } from './mobileOtpVerification';
 
 const TEACHER_ROLES = ['Teacher', 'Coordinator', 'Principal'];
@@ -129,7 +131,7 @@ export default function OnboardingTeacherBoxes() {
       const email = user?.email || '';
       await fetch(`${PROFILE_SERVER_URL}/user/profile`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await signedInJsonHeaders(),
         body: JSON.stringify({
           email, role: 'teacher',
           name: fullName.trim() || undefined,
@@ -207,7 +209,7 @@ export default function OnboardingTeacherBoxes() {
 
       const profileRes = await fetch(`${PROFILE_SERVER_URL}/user/profile`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await signedInJsonHeaders(),
         body: JSON.stringify(body),
       });
       if (!profileRes.ok) {
@@ -280,8 +282,8 @@ export default function OnboardingTeacherBoxes() {
               <Feather name="arrow-left" size={18} color={colors.textMuted} />
               <Text style={styles.backTxt}>Back</Text>
             </TouchableOpacity>
-            <View style={styles.logoMark}><Feather name="zap" size={14} color="#fff" /></View>
-            <Text style={styles.logoTxt}>Aivorah</Text>
+            <BrandLogo height={26} />
+            <BrandWordmark style={styles.logoTxt}>Aivorah</BrandWordmark>
             <View style={[styles.roleBadge, styles.roleBadgeTeacher]}>
               <Text style={[styles.roleBadgeText, styles.roleBadgeTextTeacher]}>Teacher</Text>
             </View>
@@ -603,7 +605,6 @@ function useStyles(colors: any) {
     confirmPrimaryTxt: { fontSize: 15, fontWeight: '700', color: '#fff' },
     confirmSecondary: { width: '100%', paddingVertical: 12, alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: colors.borderColor },
     confirmSecondaryTxt: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
-    logoMark: { width: 28, height: 28, borderRadius: 8, backgroundColor: TEAL, alignItems: 'center', justifyContent: 'center' },
     logoTxt: { fontSize: 16, fontWeight: '800', color: colors.textMain },
     roleBadge: {
       paddingHorizontal: 8,

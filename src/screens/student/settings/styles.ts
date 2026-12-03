@@ -136,7 +136,7 @@ export const makeStyles = (c: AppColors, isDark: boolean) => StyleSheet.create({
   },
   actionBtnText: { fontSize: 14, fontWeight: '700' },
 
-  versionText: { textAlign: 'center', fontSize: 12, color: c.textDim, marginTop: spacing.xl },
+  versionText: { textAlign: 'center', fontSize: 12, color: c.textDim },
 
   // Modal styles
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center', padding: spacing.xl },

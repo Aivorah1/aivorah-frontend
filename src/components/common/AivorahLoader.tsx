@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Platform, StyleProp, View, ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
+import { BrandLockup, BrandWordmark } from './BrandLogo';
+import { fonts } from '../../theme';
 
 /**
  * Aivorah loader — replaces the platform's indeterminate circular spinner.
@@ -20,6 +22,7 @@ type Props = {
   hidesWhenStopped?: boolean;
   testID?: string;
   accessibilityLabel?: string;
+  startupBrand?: 'light' | 'dark';
 };
 
 const IS_TEST = typeof process !== 'undefined' && !!process.env?.JEST_WORKER_ID;
@@ -87,7 +90,7 @@ export function LoadingDots({ color, dot = 7, style }: { color?: string; dot?: n
 }
 
 export default function AivorahLoader({
-  size = 'small', color, style, animating = true, hidesWhenStopped = true, testID, accessibilityLabel = 'Loading',
+  size = 'small', color, style, animating = true, hidesWhenStopped = true, testID, accessibilityLabel = 'Loading', startupBrand,
 }: Props) {
   const { colors } = useTheme();
   if (!animating && hidesWhenStopped) return null;
@@ -105,8 +108,16 @@ export default function AivorahLoader({
   }
   return (
     <View {...a11y} style={[{ alignItems: 'center', justifyContent: 'center', gap: 10, padding: 8 }, style]}>
-      <Feather name="book-open" size={34} color={colors?.primary || color || '#075D75'} />
+      {startupBrand ? (
+        <BrandLockup height={48}>
+          <BrandWordmark dark={startupBrand === 'dark'} style={styles.startupWordmark} />
+        </BrandLockup>
+      ) : <Feather name="book-open" size={34} color={colors?.primary || color || '#075D75'} />}
       <LoadingDots dot={9} />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  startupWordmark: { fontFamily: fonts.serif, fontSize: 36, fontWeight: '600' },
+});

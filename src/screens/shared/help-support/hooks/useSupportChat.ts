@@ -7,6 +7,9 @@ export function useSupportChat(firstName: string, greeting: string) {
   const [chatVisible, setChatVisible] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
+  const [chatStatus, setChatStatus] = useState<'unchecked' | 'connected' | 'unavailable'>('unchecked');
+  const sending = useRef(false);
+  const nextMessageId = useRef(1);
   const [chatMsgs, setChatMsgs] = useState<ChatMsg[]>([
     { id: 0, role: 'ai', text: greeting },
   ]);
@@ -14,20 +17,27 @@ export function useSupportChat(firstName: string, greeting: string) {
 
   async function sendSupportMessage(text?: string) {
     const msg = (text ?? chatInput).trim();
-    if (!msg || chatLoading) return;
+    if (!msg || sending.current) return;
+    sending.current = true;
+    const userId = nextMessageId.current++;
+    const replyId = nextMessageId.current++;
     setChatInput('');
-    setChatMsgs((prev) => [...prev, { id: Date.now(), role: 'user', text: msg }]);
+    setChatMsgs((prev) => [...prev, { id: userId, role: 'user', text: msg }]);
     setChatLoading(true);
     setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: true }), 80);
     try {
       const reply = await sendChatMessage(msg, firstName);
-      setChatMsgs((prev) => [...prev, { id: Date.now() + 1, role: 'ai', text: reply }]);
+      setChatStatus('connected');
+      setChatMsgs((prev) => [...prev, { id: replyId, role: 'ai', text: reply }]);
     } catch {
-      setChatMsgs((prev) => [...prev, { id: Date.now() + 1, role: 'ai', text: 'Could not reach support. Please try again.' }]);
+      setChatStatus('unavailable');
+      setChatMsgs((prev) => [...prev, { id: replyId, role: 'ai', text: 'Could not reach support. Please try again.', failed: true }]);
+    } finally {
+      sending.current = false;
+      setChatLoading(false);
+      setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: true }), 100);
     }
-    setChatLoading(false);
-    setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: true }), 100);
   }
 
-  return { chatVisible, setChatVisible, chatInput, setChatInput, chatLoading, chatMsgs, chatScrollRef, sendSupportMessage };
+  return { chatVisible, setChatVisible, chatInput, setChatInput, chatLoading, chatStatus, chatMsgs, chatScrollRef, sendSupportMessage };
 }

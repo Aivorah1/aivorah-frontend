@@ -31,19 +31,24 @@ export default function StudentOverviewCard({
         <Text style={styles.cardTitle}>Student Overview</Text>
         <Icon name="chevron-right" size={20} color={colors.textMuted} />
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 28 }}>
-        <View>
-          <Text style={styles.bigNumber}>{totalStudents}</Text>
-          <Text style={[styles.changeText, { color: colors.accentGreen }]}>Total Students</Text>
+      <View style={styles.overviewTiles}>
+        <View style={[styles.overviewTile, { backgroundColor: colors.tintMint }]}>
+          <Icon name="users" size={23} color={colors.accentGreen} />
+          <View style={styles.overviewTileInfo}>
+            <Text style={styles.bigNumber}>{totalStudents}</Text>
+            <Text style={[styles.changeText, { color: colors.accentGreen }]}>Total Students</Text>
+          </View>
         </View>
         {classesCount != null && (
-          <View>
-            <Text style={styles.bigNumber}>{classesCount}</Text>
-            <Text style={[styles.changeText, { color: colors.textMuted }]}>{classesCount === 1 ? 'Class' : 'Classes'}</Text>
+          <View style={[styles.overviewTile, { backgroundColor: colors.tintBlue }]}>
+            <Icon name="layers" size={23} color={colors.accentBlue} />
+            <View style={styles.overviewTileInfo}>
+              <Text style={styles.bigNumber}>{classesCount}</Text>
+              <Text style={[styles.changeText, { color: colors.accentBlue }]}>{classesCount === 1 ? 'Class' : 'Classes'}</Text>
+            </View>
           </View>
         )}
       </View>
-      <Text style={styles.overviewLabel}>Enrolled in your class</Text>
       <View style={styles.overviewDivider} />
       <View style={styles.overviewRow}>
         <TouchableOpacity style={styles.overviewStat} activeOpacity={0.7}
@@ -59,9 +64,9 @@ export default function StudentOverviewCard({
       </View>
 
       <View style={[styles.overviewDivider, { marginTop: spacing.md, marginBottom: spacing.md }]} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm }}>
-        <Text style={styles.cardTitle}>Recent Activity</Text>
-        <Feather name="clock" size={12} color={colors.textDim} />
+      <View style={styles.recentHeading}>
+        <Feather name="clock" size={15} color={colors.primary} />
+        <Text style={styles.recentHeadingText}>Recent Activity</Text>
       </View>
       {recentStudents.length === 0 ? (
         <Text style={[styles.overviewLabel, { textAlign: 'center', marginVertical: spacing.sm }]}>

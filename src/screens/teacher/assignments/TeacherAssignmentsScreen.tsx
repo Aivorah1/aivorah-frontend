@@ -9,6 +9,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useFocusEffect } from '@react-navigation/native';
 import ScreenLayout from '../../../components/common/ScreenLayout';
 import Header from '../../../components/common/Header';
+import TealActionButton from '../../../components/common/TealActionButton';
 import TEACHER_DASHBOARD_SERVER_URL from '../../../config/teacherDashboardServerUrl';
 
 import type { Assignment, StudentItem } from './types';
@@ -26,6 +27,7 @@ import { useUploadWorksheet } from './hooks/useUploadWorksheet';
 import { useQuizLibrary } from './hooks/useQuizLibrary';
 import { useTeacherScope } from './hooks/useTeacherScope';
 import { MyLibrary } from './components/MyLibrary';
+import { saveLibraryTemplate } from './services/libraryService';
 import { useTaskSteps } from './hooks/useTaskSteps';
 import { useIBGeneration } from './hooks/useIBGeneration';
 import { useQuizGeneration } from './hooks/useQuizGeneration';
@@ -168,6 +170,13 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
     teacherFeedback, setTeacherFeedback, sendingFeedback, sendFeedback,
     editingFeedbackFor, setEditingFeedbackFor,
   } = useAssignmentDetail(teacherEmail);
+  const linkedAssignmentId = route?.params?.assignmentId;
+  useFocusEffect(useCallback(() => {
+    if (!linkedAssignmentId || loading) return;
+    const linked = assignments.find(assignment => assignment.id === linkedAssignmentId);
+    navigation.setParams({ assignmentId: undefined });
+    if (linked) setDetailAssignment(linked);
+  }, [linkedAssignmentId, loading, assignments, navigation, setDetailAssignment]));
 
   const {
     bulkPhase, setBulkPhase, bulkItems, setBulkItems, bulkDueDate, setBulkDueDate,
@@ -209,6 +218,7 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
   useFocusEffect(useCallback(() => {
     if (!openNew) return;
     navigation.setParams({ openNew: undefined });
+    if (route?.params?.grade) setGrade(route.params.grade);
     setShowModal(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per click (nonce)
   }, [openNew]));
@@ -230,6 +240,7 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
   // Library: "My Library" (this teacher's own saved assignments) or the
   // school's shared quiz bank - both limited to the grades/subjects they teach.
   const [libraryView, setLibraryView] = useState<'mine' | 'school'>('mine');
+  const [libraryRevision, setLibraryRevision] = useState(0);
   const teacherScope = useTeacherScope(teacherEmail, (user as any)?.teaches);
   const librarySubjects = teacherScope.subjects.length
     ? [...SUBJECTS.filter((x) => teacherScope.subjects.includes(x)), ...teacherScope.subjects.filter((x) => !SUBJECTS.includes(x))]
@@ -295,11 +306,27 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
 
   // Re-fetch the student list on EVERY focus (not just mount) so a student the
   // teacher just added shows up in the assign picker instantly — no manual refresh.
+  const assignStudentId = route?.params?.assignStudentId as string | undefined;
   useFocusEffect(useCallback(() => {
     if (!teacherEmail) return;
+    let active = true;
+    function openStudentAssignment(student?: StudentItem) {
+      if (!assignStudentId) return;
+      resetForm();
+      setCreateMode('upload');
+      setAssignTo('specific');
+      setSelectedStudent(student ?? null);
+      if (student?.grade) setGrade(student.grade);
+      if (student?.curriculum) setCurriculum(student.curriculum);
+      if (!student) setFormError('Could not select this student. Choose a linked student before assigning.');
+      setShowModal(true);
+      navigation.setParams({ assignStudentId: undefined });
+    }
     fetch(`${TEACHER_DASHBOARD_SERVER_URL}/student/by-teacher/${encodeURIComponent(teacherEmail)}`)
       .then(r => r.ok ? r.json() : [])
-      .then((data: StudentItem[]) => {
+      .then((result: unknown) => {
+        if (!active) return;
+        const data: StudentItem[] = Array.isArray(result) ? result : [];
         // Filter to only show students matching the teacher's curriculum
         const tc = user?.teaches?.[0]?.curriculum || user?.curriculum || '';
         const matched = tc
@@ -309,10 +336,14 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
         // Only show students actually linked to this teacher — no fallback
         // to by-curriculum, which would show students from other classes.
         setStudents(matched);
+        openStudentAssignment(data.find(student => student.id === assignStudentId));
       })
-      .catch(() => {})
-      .finally(() => setStudentsLoaded(true));
-  }, [teacherEmail, user?.curriculum, user?.school]));
+      .catch(() => { if (active) openStudentAssignment(); })
+      .finally(() => { if (active) setStudentsLoaded(true); });
+    return () => { active = false; };
+    // Only a roster/focus change or explicit card action should reopen the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teacherEmail, user?.curriculum, user?.school, assignStudentId]));
 
   const filtered = assignments.filter(a => {
     if (activeTab === 'Active') return a.status === 'pending';
@@ -327,9 +358,38 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
     overdue: assignments.filter(a => a.status === 'pending' && new Date(a.dueDate) < new Date()).length,
   };
 
+  function assignmentPayload() {
+    return buildAssignmentPayload({
+      title, subject, chapter, dueDate, type, assignTo, selectedStudentId: selectedStudent?.id ?? null,
+      teacherEmail, grade, curriculum, questions, uploadedExtracted: buildUploadedExtractedQuestions(extractedQuestions), extractedQuestions,
+      ibLearningOutcomes, successCriteria, taskSteps, ibWordBank, quizQuestions, interactiveQuiz, docFiles,
+      ibPurpose, note, unitOfInquiry, selectedLanguage, ibCentralIdea, ibLinesOfInquiry,
+      ibLearnerProfile, ibAtlSkill, ibKeyConcept, requireReasoning,
+    });
+  }
+
+  async function saveTemplate() {
+    if (creating || !title.trim()) return;
+    setFormError('');
+    setCreating(true);
+    try {
+      await saveLibraryTemplate(assignmentPayload());
+      setLibraryRevision(value => value + 1);
+      setShowModal(false);
+      setShowPreview(false);
+      resetForm();
+      setLibraryView('mine');
+      setActiveTab('Quiz Library');
+      showToast({ title: 'Template saved to My Library', type: 'success' });
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Could not save the template.');
+    } finally { setCreating(false); }
+  }
+
   async function createAssignment() {
     if (!title.trim()) { setFormError('Title is required'); return; }
     if (!dueDate.trim()) { setFormError('Due date is required'); return; }
+    if (assignTo === 'specific' && !selectedStudent) { setFormError('Choose a specific student.'); return; }
     if (type === 'quiz' && quizQuestions.length === 0) { setFormError('Generate quiz questions first before assigning this quiz.'); return; }
     const incompleteStep = type === 'assignment' ? findIncompleteTaskStep(taskSteps) : null;
     if (incompleteStep) { setFormError(incompleteStep); return; }
@@ -343,18 +403,15 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
     setCreating(true);
     console.log('[createAssignment] Publishing...', { title, subject, grade, curriculum, type, dueDate, docFiles: docFiles.length, questions: questions.length, quizQuestions: quizQuestions.length });
     try {
-      const uploadedExtracted = buildUploadedExtractedQuestions(extractedQuestions);
-
-      const payload = buildAssignmentPayload({
-        title, subject, chapter, dueDate, type, assignTo, selectedStudentId: selectedStudent?.id ?? null,
-        teacherEmail, grade, curriculum, questions, uploadedExtracted, extractedQuestions,
-        ibLearningOutcomes, successCriteria, taskSteps, ibWordBank, quizQuestions, interactiveQuiz, docFiles,
-        ibPurpose, note, unitOfInquiry, selectedLanguage, ibCentralIdea, ibLinesOfInquiry,
-        ibLearnerProfile, ibAtlSkill, ibKeyConcept, requireReasoning,
-      });
+      const payload = assignmentPayload();
 
       const result = await postCreateAssignment(payload);
       if (result.ok) {
+        if (result.data.librarySaved === false) {
+          try { await saveLibraryTemplate(payload, result.data.id); }
+          catch { showToast({ title: 'Assignment published. My Library could not save the template.', type: 'error' }); }
+        }
+        setLibraryRevision(value => value + 1);
         setAssignments(prev => [result.data, ...prev]);
         setShowPreview(false);
         setShowModal(false);
@@ -390,7 +447,7 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
       <View style={styles.screen}>
         <Header
           title="Assignments"
-          subtitle="Manage and track student assignments"
+          subtitle={inLibrary ? 'Find and reuse your teaching materials' : 'Manage and track student assignments'}
           onMenuPress={() => navigation.openDrawer()}
         />
 
@@ -401,7 +458,7 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={colors.accentYellow} />}
         >
           {/* Stats Row */}
-          <View style={styles.statsRow}>
+          {!inLibrary && <View style={styles.statsRow}>
             {[
               { label: 'Total', value: stats.total, color: gold },
               { label: 'Active', value: stats.active, color: colors.accentYellow },
@@ -413,7 +470,7 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
                 <Text style={styles.statLabel}>{s.label}</Text>
               </View>
             ))}
-          </View>
+          </View>}
 
           {/* Quiz Library Hook Banner */}
           {!inLibrary && (
@@ -435,8 +492,8 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
 
           {/* Create button + Tabs row */}
           <View style={styles.actionsRow}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-              {(inLibrary ? [...TABS, SHARED_TAB] : TABS).map((tab) => (
+            {!inLibrary && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScroll} contentContainerStyle={styles.tabs}>
+              {[...TABS, SHARED_TAB].map((tab) => (
                 <TouchableOpacity
                   key={tab}
                   style={[styles.tab, activeTab === tab && styles.tabActive]}
@@ -446,32 +503,29 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
                   <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{tab}</Text>
                 </TouchableOpacity>
               ))}
-            </ScrollView>
+            </ScrollView>}
             <TouchableOpacity
-              style={[styles.createBtn, inLibrary ? { backgroundColor: gold } : { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: gold }]}
+              style={[styles.createBtn, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.borderColor }]}
               onPress={() => setActiveTab(inLibrary ? 'All' : 'Quiz Library')}
               activeOpacity={0.85}
             >
-              <Feather name="book-open" size={15} color={inLibrary ? '#0F0F0F' : gold} />
-              <Text style={[styles.createBtnText, { color: inLibrary ? '#0F0F0F' : gold }]}>Library</Text>
+              <Feather name={inLibrary ? 'arrow-left' : 'book-open'} size={15} color={colors.textMain} />
+              <Text style={[styles.createBtnText, { color: colors.textMain }]}>{inLibrary ? 'Back to Assignments' : 'Library'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.createBtn} onPress={() => setShowModal(true)} activeOpacity={0.85}>
-              <Feather name="plus" size={15} color={colors.onPrimary} />
-              <Text style={styles.createBtnText}>New</Text>
-            </TouchableOpacity>
+            <TealActionButton label="New Assignment" icon="plus" onPress={() => setShowModal(true)} />
           </View>
 
           {/* ── QUIZ LIBRARY TAB ── */}
           {activeTab === 'Quiz Library' && (
             <View style={{ flex: 1 }}>
               {/* My Library (private) / School Library (shared bank) */}
-              <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 14 }} accessibilityRole="tablist">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingTop: 14 }} accessibilityRole="tablist">
                 {([['mine', 'My Library'], ['school', 'School Library']] as const).map(([key, label]) => (
                   <TouchableOpacity
                     key={key}
                     testID={`library-view-${key}`}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, borderWidth: 1.5, borderColor: libraryView === key ? gold : colors.borderColor, backgroundColor: libraryView === key ? gold + '20' : 'transparent' }}
-                    onPress={() => setLibraryView(key)}
+                    onPress={() => { setLibraryView(key); setActiveTab('Quiz Library'); }}
                     activeOpacity={0.75}
                     accessibilityRole="tab"
                     accessibilityState={{ selected: libraryView === key }}
@@ -481,14 +535,14 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
                   </TouchableOpacity>
                 ))}
               </View>
-              <Text style={{ paddingHorizontal: 16, paddingTop: 6, fontSize: 12, color: colors.textMuted }}>
+              <Text style={{ paddingHorizontal: 16, paddingTop: 6, fontSize: 13, color: colors.textMuted }}>
                 {libraryView === 'mine'
-                  ? 'Every assignment you create is saved here. Only you can see it. Assign it again any time, e.g. to a new student.'
+                  ? 'Your private collection of reusable assignment templates.'
                   : 'Quizzes shared in your school, for the grades and subjects you teach.'}
               </Text>
 
               {/* Subject + Grade filters: only what this teacher teaches */}
-              <View style={{ paddingHorizontal: 16, paddingTop: 10, gap: 10 }}>
+              {(libraryView === 'school' || Platform.OS !== 'web') && <View style={{ paddingHorizontal: 16, paddingTop: 10, gap: 10 }}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                   {['', ...librarySubjects].map((s) => (
                     <TouchableOpacity
@@ -513,12 +567,13 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
-              </View>
+              </View>}
 
               {/* Results */}
               <View style={{ marginTop: 10, paddingHorizontal: 16, flex: 1 }}>
                 {libraryView === 'mine' ? (
                   <MyLibrary
+                    key={`${teacherEmail}:${libraryRevision}`}
                     active={activeTab === 'Quiz Library' && libraryView === 'mine'}
                     teacherEmail={teacherEmail}
                     students={students}
@@ -744,6 +799,15 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
         {/* Assignment Detail Modal */}
         {detailAssignment && (
           <AssignmentDetailModal
+            onSaveTemplate={Platform.OS === 'web' ? async () => {
+              try {
+                await saveLibraryTemplate(undefined, detailAssignment.id);
+                setLibraryRevision(value => value + 1);
+                showToast({ title: 'Template saved to My Library', type: 'success' });
+              } catch (err) {
+                showToast({ title: err instanceof Error ? err.message : 'Could not save the template', type: 'error' });
+              }
+            } : undefined}
             assignment={detailAssignment}
             detailTab={detailTab} setDetailTab={setDetailTab}
             detailSubmissions={detailSubmissions} detailTotalLinked={detailTotalLinked}
@@ -882,6 +946,9 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
                 )}
 
                 <ScrollView ref={uploadScrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.modalContent, createMode === 'choose' && { flex: 1, justifyContent: 'center' }]}>
+                  {assignTo === 'specific' && selectedStudent && (
+                    <Text style={{ color: colors.textMain, fontSize: 14, fontWeight: '700' }}>Assigning to {selectedStudent.name}</Text>
+                  )}
 
                   {createMode === 'choose' && (
                     <CreationModeSelector
@@ -981,6 +1048,12 @@ export default function TeacherAssignmentsScreen({ navigation, route }: any) {
                   )}
                 </ScrollView>
 
+                {Platform.OS === 'web' && (createMode === 'ai' || createMode === 'upload') && !!title.trim() && <View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 6 }}>
+                  <TouchableOpacity accessibilityRole="button" disabled={creating || uploadingDoc || extractingQuestions} onPress={() => void saveTemplate()}
+                    style={{ alignSelf: 'flex-start', paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.borderColor, borderRadius: 9 }}>
+                    <Text style={{ color: colors.textMain, fontWeight: '700' }}>Save template to My Library</Text>
+                  </TouchableOpacity>
+                </View>}
                 {/* ── UPLOAD WIZARD FOOTER (fixed at bottom) ── */}
                 {createMode === 'upload' && (
                   <UploadWizardFooter
@@ -1029,7 +1102,8 @@ const makeStyles = (c: AppColors) => StyleSheet.create({
   statValue: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
   statLabel: { fontSize: 10, color: c.textDim, textAlign: 'center', fontWeight: '500' },
 
-  actionsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  actionsRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md },
+  tabScroll: { flexGrow: 1, flexShrink: 1, flexBasis: 230, minWidth: 0 },
   tabs: { gap: spacing.sm },
   tab: {
     paddingHorizontal: spacing.md, paddingVertical: 8,

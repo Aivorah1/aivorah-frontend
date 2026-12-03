@@ -69,8 +69,14 @@ describe('homepage copy is unchanged', () => {
 describe('header', () => {
   const nav = body.slice(body.indexOf('<nav'), body.indexOf('</nav>'));
 
-  it('uses a text-only Aivorah wordmark (no Æ monogram anywhere)', () => {
-    expect(nav).toMatch(/<a href="#" class="logo">Aivorah<\/a>/);
+  it('shows the tree logo beside the Aivorah wordmark (no Æ monogram anywhere)', () => {
+    const logo = '<a href="#" class="logo"><img class="logo-img" src="/brand/aivorah-tree-logo.png" width="2048" height="2048" alt="" aria-hidden="true"><span class="brand-wordmark">Aivorah</span></a>';
+    expect(nav).toContain(logo);
+    expect(body.split(logo)).toHaveLength(3); // header + footer
+    expect(fs.existsSync(path.join(ROOT, 'public/brand/aivorah-tree-logo.png'))).toBe(true);
+    // Shown as-is in dark mode too: no white tile behind it.
+    expect(html).toContain('<link rel="stylesheet" href="/brand/wordmark.css">');
+    expect(html).toContain('<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">');
     expect(html).not.toContain('Æ');
     expect(html).not.toContain('logo-mark');
   });
@@ -147,7 +153,8 @@ describe('board layout details', () => {
   it('labels tutor and learner messages above their bubbles, without avatars', () => {
     const sim = body.slice(body.indexOf('id="sim"'), body.indexOf('id="replay"'));
     expect(sim).not.toContain('class="avatar');
-    expect(sim.match(/<div class="tag">[^<]+<\/div>\s*<div class="bubble/g)).toHaveLength(4);
+    expect(sim.match(/<div class="tag(?: brand-tag)?">(?:<img[^>]+><span class="brand-wordmark">Aivorah<\/span>|[^<]+)<\/div>\s*<div class="bubble/g)).toHaveLength(4);
+    expect(sim.match(/class="tag brand-tag"><img [^>]*src="\/brand\/aivorah-tree-logo\.png"[^>]*><span class="brand-wordmark">Aivorah/g)).toHaveLength(2);
   });
 
   it('lets the hero headline wrap naturally', () => {

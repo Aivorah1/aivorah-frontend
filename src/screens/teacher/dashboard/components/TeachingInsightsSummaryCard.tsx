@@ -36,15 +36,15 @@ export default function TeachingInsightsSummaryCard({
         <Icon name="chevron-right" size={20} color={colors.textMuted} />
       </TouchableOpacity>
       <View style={{ gap: 10 }}>
-        <View style={styles.bulletRow}>
+        <View style={[styles.bulletRow, { backgroundColor: colors.tintPeach }]}>
           <View style={[styles.bulletDot, { backgroundColor: colors.primary }]} />
           <Text style={styles.bulletText} numberOfLines={2}>{suggestion}</Text>
         </View>
         {picks.map(({ tile, index }) => (
-          <TouchableOpacity key={index} style={styles.bulletRow} activeOpacity={0.7} onPress={() => onTilePress(index)}
+          <TouchableOpacity key={index} style={[styles.bulletRow, { backgroundColor: tile.color + '19' }]} activeOpacity={0.7} onPress={() => onTilePress(index)}
             accessibilityRole="button" accessibilityLabel={`${tile.title}: ${tile.body}`}>
-            <View style={[styles.bulletDot, { backgroundColor: colors.primary }]} />
-            <Text style={styles.bulletText} numberOfLines={2}>{`${tile.title} · ${tile.body}`}</Text>
+            <View style={[styles.bulletDot, { backgroundColor: tile.color }]} />
+            <Text style={styles.bulletText}>{`${tile.title} · ${tile.body}`}</Text>
           </TouchableOpacity>
         ))}
       </View>

@@ -1,24 +1,45 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, Platform, Alert, Modal, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image, Platform, Alert, Modal, TextInput, useWindowDimensions } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather, AntDesign } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { spacing, radius, fonts } from '../../../theme';
 import type { AppColors } from '../../../theme';
-import { toggleLike, publishPost, deletePost, PortfolioPost } from '../api/classPortfolioApi';
+import { toggleLike, publishPost, deletePost, fetchPost, updatePostOptions, visibilityLabels, PortfolioPost } from '../api/classPortfolioApi';
+import type { ClassWorkspace, PortfolioKind } from '../api/classPortfolioApi';
 import { usePortfolioPosts } from '../hooks/usePortfolioPosts';
 import { fetchMyClasses } from '../../classes/api/classesApi';
 import PostLightbox from './PostLightbox';
 import PortfolioComposerModal from './PortfolioComposerModal';
+import PortfolioCaption from './PortfolioCaption';
 
-export default function PortfolioFeed({ grade, section, classTeacherEmail: classTeacherEmailProp, initialOpenPostId }: {
+type FeedProps = {
   grade: string; section: string; classTeacherEmail?: string | null; initialOpenPostId?: string | null;
+};
+
+export default function PortfolioFeed(props: FeedProps) {
+  const { user } = useAuth();
+  const model = usePortfolioPosts(props.grade, props.section, user?.email || '');
+  return <ClassPortfolioFeed {...props} model={model} />;
+}
+
+export function ClassPortfolioFeed({
+  grade, section, classTeacherEmail: classTeacherEmailProp, initialOpenPostId, model,
+  workspace, variant = 'feed', studentId, initialKindFilter = 'all', classFeed = false,
+}: FeedProps & {
+  model: ReturnType<typeof usePortfolioPosts>;
+  workspace?: ClassWorkspace;
+  variant?: 'feed' | 'overview' | 'evidence';
+  studentId?: string;
+  initialKindFilter?: PortfolioKind | 'all';
+  classFeed?: boolean;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const email = user?.email || '';
+  const { width } = useWindowDimensions();
 
   // When classTeacherEmail prop is missing (e.g. page refresh loses the URL
   // param), fetch it from the /classes/mine API so the "New post" button still
@@ -41,11 +62,15 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
   const classTeacherEmail = classTeacherEmailProp || fetchedClassTeacherEmail;
   const isHomeroomTeacher = !!classTeacherEmail && email.toLowerCase() === String(classTeacherEmail).toLowerCase();
 
-  const { posts, setPosts, folders: dbFolders, loading, error, refresh } = usePortfolioPosts(grade, section, email);
+  const { posts, setPosts, folders: dbFolders, loading, error, refresh } = model;
   const load = useCallback(() => refresh(), [refresh]);
   const [openPostId, setOpenPostId] = useState<string | null>(initialOpenPostId || null);
-  const openPost = openPostId ? posts.find((p) => p.id === openPostId) : undefined;
+  const [mediaIndex, setMediaIndex] = useState(0);
+  const [referencedPost, setReferencedPost] = useState<PortfolioPost>();
+  const openPost = openPostId ? posts.find((p) => p.id === openPostId) || (referencedPost?.id === openPostId ? referencedPost : undefined) : undefined;
+  const split = classFeed && width >= 1200 && !!openPost?.attachments.length;
   const [showComposer, setShowComposer] = useState(false);
+  const [draft, setDraft] = useState<PortfolioPost>();
 
   // Sync openPostId when the deep-link prop changes (render-time adjustment
   // instead of an effect — see React docs "Adjusting state when a prop changes").
@@ -53,14 +78,27 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
   if (initialOpenPostId !== prevInitialOpenPostId) {
     setPrevInitialOpenPostId(initialOpenPostId);
     if (initialOpenPostId) setOpenPostId(initialOpenPostId);
+    setMediaIndex(0);
   }
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [kindFilter, setKindFilter] = useState<PortfolioKind | 'all'>(initialKindFilter);
   const [selectedFolder, setSelectedFolder] = useState('all');
   const [showFolderDropdown, setShowFolderDropdown] = useState(false);
   const [showDateModal, setShowDateModal] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [tagFilter, setTagFilter] = useState('');
+  const [showTagFilter, setShowTagFilter] = useState(false);
+  const [withAttachments, setWithAttachments] = useState(false);
+  const [onlyPinned, setOnlyPinned] = useState(false);
+  const [oldestFirst, setOldestFirst] = useState(false);
+  const [limit, setLimit] = useState(12);
+  const [feedError, setFeedError] = useState('');
+  const [feedNotice, setFeedNotice] = useState('');
+  const [editTags, setEditTags] = useState<{ post: PortfolioPost; ids: string[] } | null>(null);
+  const [tagSearch, setTagSearch] = useState('');
+  const [updating, setUpdating] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [activeDateField, setActiveDateField] = useState<'start' | 'end' | null>(null);
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
@@ -100,13 +138,22 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
   };
 
   const filteredPosts = useMemo(() => {
-    return posts.filter(post => {
+    const matches = posts.filter(post => {
+      const kind = post.kind || 'activity';
+      if (studentId && !post.tags.some((tag) => tag.studentId === studentId)) return false;
+      if (variant === 'overview' && post.status !== 'published') return false;
+      if (variant === 'evidence' && kind === 'announcement') return false;
+      if (kindFilter !== 'all' && kind !== kindFilter) return false;
+      if (classFeed && ((tagFilter && !post.tags.some(tag => tag.studentId === tagFilter))
+        || (withAttachments && !post.attachments.length) || (onlyPinned && !post.pinned))) return false;
       // 1. Text Search query
       if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const captionMatch = post.caption?.toLowerCase().includes(query);
+        const query = searchQuery.trim().toLowerCase();
+        const captionMatch = post.caption?.toLowerCase().includes(query) || post.title?.toLowerCase().includes(query);
         const creatorMatch = post.createdByName?.toLowerCase().includes(query) || post.createdBy?.toLowerCase().includes(query);
-        if (!captionMatch && !creatorMatch) return false;
+        const tagMatch = post.tags.some((tag) => tag.studentName?.toLowerCase().includes(query));
+        const outcomeMatch = post.learningOutcomes?.some((outcome) => outcome.toLowerCase().includes(query));
+        if (!captionMatch && !creatorMatch && !tagMatch && !outcomeMatch) return false;
       }
 
       // 2. Folder filter
@@ -117,20 +164,51 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
       // 3. Date range filter
       if (startDate) {
         const postDate = new Date(post.createdAt);
-        const start = new Date(startDate);
+        const start = new Date(`${startDate}T00:00:00`);
         start.setHours(0, 0, 0, 0);
         if (postDate < start) return false;
       }
       if (endDate) {
         const postDate = new Date(post.createdAt);
-        const end = new Date(endDate);
+        const end = new Date(`${endDate}T00:00:00`);
         end.setHours(23, 59, 59, 999);
         if (postDate > end) return false;
       }
 
       return true;
     });
-  }, [posts, searchQuery, selectedFolder, startDate, endDate]);
+    if (classFeed) matches.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned)
+      || (oldestFirst ? 1 : -1) * (Date.parse(a.createdAt) - Date.parse(b.createdAt)));
+    return variant === 'overview' ? matches.slice(0, 3) : matches;
+  }, [posts, searchQuery, selectedFolder, startDate, endDate, variant, studentId, kindFilter, classFeed, tagFilter, withAttachments, onlyPinned, oldestFirst]);
+  const filterKey = JSON.stringify([searchQuery, selectedFolder, startDate, endDate, kindFilter, tagFilter, withAttachments, onlyPinned, oldestFirst]);
+  const [previousFilters, setPreviousFilters] = useState(filterKey);
+  if (previousFilters !== filterKey) { setPreviousFilters(filterKey); setLimit(12); }
+  const tagOptions = Array.from(new Map(posts.flatMap(post => post.tags).map(tag => [tag.studentId, tag])).values());
+
+  async function openReference(id: string) {
+    setFeedError('');
+    try {
+      if (!posts.some(post => post.id === id)) setReferencedPost(await fetchPost(id));
+      setMediaIndex(0);
+      setOpenPostId(id);
+    } catch (err) {
+      setFeedError(err instanceof Error ? err.message : 'The referenced post is unavailable.');
+    }
+  }
+
+  async function saveOptions(post: PortfolioPost, changes: { pinned?: boolean; studentIds?: string[] }) {
+    if (updating) return;
+    setUpdating(true);
+    setFeedError('');
+    try {
+      await updatePostOptions(post.id, changes);
+      setEditTags(null);
+      await load();
+    } catch (err) {
+      setFeedError(err instanceof Error ? err.message : 'Could not update this post.');
+    } finally { setUpdating(false); }
+  }
 
   async function onLike(post: PortfolioPost) {
     // Optimistic toggle — matches the app's existing like/dismiss patterns.
@@ -145,11 +223,19 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
   }
 
   async function onPublish(postId: string) {
+    if (updating) return;
+    setUpdating(true);
+    setFeedError('');
+    setFeedNotice('');
     try {
       await publishPost(postId, email);
+      if (classFeed) setFeedNotice('Post published.');
       load();
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Failed to publish draft');
+      if (classFeed) setFeedError(e?.message || 'Failed to publish draft.');
+      else Alert.alert('Error', e?.message || 'Failed to publish draft');
+    } finally {
+      setUpdating(false);
     }
   }
   async function onDelete(postId: string) {
@@ -284,16 +370,17 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
           }
         `}} />
       )}
-      {isHomeroomTeacher && (
-        <View style={styles.newBtnRow}>
-          <TouchableOpacity style={styles.newBtn} onPress={() => setShowComposer(true)} accessibilityRole="button">
-            <Feather name="plus" size={15} color="#241f16" />
-            <Text style={styles.newBtnText}>New post</Text>
+      <View style={styles.newBtnRow}>
+        {variant === 'overview' && <Text style={styles.sectionHeading}>Classroom activity</Text>}
+        {isHomeroomTeacher && !studentId && (
+          <TouchableOpacity style={[styles.newBtn, classFeed && styles.feedPrimary]} onPress={() => setShowComposer(true)} accessibilityRole="button">
+            <Feather name="plus" size={15} color={classFeed ? '#fff' : colors.onPrimary} />
+            <Text style={[styles.newBtnText, classFeed && styles.feedPrimaryText]}>{variant === 'evidence' ? 'Add evidence' : 'New Post'}</Text>
           </TouchableOpacity>
-        </View>
-      )}
+        )}
+      </View>
 
-      {/* Toddle Search & Filter Header Bar */}
+      {variant !== 'overview' && <>
       <View style={styles.filterBar}>
         <View style={styles.searchContainer}>
           <Feather name="search" size={16} color={colors.textDim} style={{ marginLeft: 10, marginRight: 6 }} />
@@ -307,14 +394,14 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
         </View>
 
         {/* Date Filter Button */}
-        <TouchableOpacity style={styles.filterBtn} onPress={() => setShowDateModal(true)} accessibilityRole="button">
+        <TouchableOpacity style={styles.filterBtn} onPress={() => setShowDateModal(true)} accessibilityRole="button" accessibilityLabel="Filter by date">
           <Feather name="calendar" size={15} color={colors.textMain} />
           <Feather name="chevron-down" size={11} color={colors.textDim} style={{ marginLeft: 2 }} />
         </TouchableOpacity>
 
         {/* Folder Filter Button */}
         <View style={{ position: 'relative' }}>
-          <TouchableOpacity style={styles.filterBtn} onPress={() => setShowFolderDropdown(!showFolderDropdown)} accessibilityRole="button">
+          <TouchableOpacity style={styles.filterBtn} onPress={() => setShowFolderDropdown(!showFolderDropdown)} accessibilityRole="button" accessibilityLabel="Filter by folder" accessibilityState={{ expanded: showFolderDropdown }}>
             <Feather name="folder" size={15} color={colors.textMain} />
             <Feather name="chevron-down" size={11} color={colors.textDim} style={{ marginLeft: 2 }} />
           </TouchableOpacity>
@@ -345,8 +432,30 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
           )}
         </View>
       </View>
+      <View style={styles.kindFilters}>
+        {(['all', 'general', 'activity', 'announcement', 'project', 'skill', 'achievement'] as const).filter((kind) => (classFeed || kind !== 'general') && (variant !== 'evidence' || kind !== 'announcement')).map((kind) => (
+          <TouchableOpacity key={kind} style={[styles.kindFilter, kindFilter === kind && { borderColor: colors.accentYellow }]} accessibilityRole="button" accessibilityState={{ selected: kindFilter === kind }} onPress={() => setKindFilter(kind)}>
+            <Text style={styles.kindLabel}>{kind === 'all' ? 'All posts' : kind}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {classFeed && <View style={styles.kindFilters}>
+        <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: showTagFilter }} style={styles.kindFilter} onPress={() => setShowTagFilter(value => !value)}><Text style={styles.kindLabel}>{tagOptions.find(tag => tag.studentId === tagFilter)?.studentName || 'All student tags'}</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: withAttachments }} style={[styles.kindFilter, withAttachments && { borderColor: colors.primary }]} onPress={() => setWithAttachments(value => !value)}><Text style={styles.kindLabel}>With attachments</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: onlyPinned }} style={[styles.kindFilter, onlyPinned && { borderColor: colors.primary }]} onPress={() => setOnlyPinned(value => !value)}><Text style={styles.kindLabel}>Pinned</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" style={styles.kindFilter} onPress={() => setOldestFirst(value => !value)}><Text style={styles.kindLabel}>{oldestFirst ? 'Oldest first' : 'Newest first'}</Text></TouchableOpacity>
+      </View>}
+      {showTagFilter && <View style={styles.kindFilters}>
+        {[{ studentId: '', studentName: 'All tags' }, ...tagOptions].map(tag => <TouchableOpacity key={tag.studentId} accessibilityRole="button" accessibilityState={{ selected: tagFilter === tag.studentId }}
+          style={styles.kindFilter} onPress={() => { setTagFilter(tag.studentId); setShowTagFilter(false); }}><Text style={styles.kindLabel}>{tag.studentName || 'Student'}</Text></TouchableOpacity>)}
+      </View>}
+      </>}
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {!!feedError && <Text accessibilityRole="alert" style={[styles.emptyText, { color: colors.accentRed }]}>{feedError}</Text>}
+      {!!feedNotice && <Text accessibilityLiveRegion="polite" style={[styles.emptyText, { color: colors.textMain }]}>{feedNotice}</Text>}
+      <View style={split && openPost ? { flexDirection: 'row', alignItems: 'flex-start', gap: 12, flex: 1 } : { flex: 1 }}>
+      <View style={{ flex: split && openPost ? 0.8 : 1, minWidth: 0, alignSelf: 'stretch' }}>
+      <ScrollView scrollEnabled={variant !== 'overview'} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {loading ? (
           <ActivityIndicator color={colors.accentYellow} style={{ marginTop: 40 }} />
         ) : error ? (
@@ -357,11 +466,11 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
         ) : filteredPosts.length === 0 ? (
           <View style={styles.emptyBox}>
             <Feather name="image" size={28} color={colors.textDim} />
-            <Text style={styles.emptyText}>No posts match your filters.</Text>
+            <Text style={styles.emptyText}>{variant === 'overview' ? 'No classroom activity yet.' : 'No posts match your filters.'}</Text>
           </View>
         ) : (
-          filteredPosts.map((post) => (
-            <View key={post.id} style={styles.card}>
+          (classFeed ? filteredPosts.slice(0, limit) : filteredPosts).map((post) => (
+            <View key={post.id} style={[styles.card, classFeed && post.id === openPostId && { borderColor: colors.primary }]}>
               <View style={styles.cardHeader}>
                 <View style={styles.avatarContainer}>
                   <View style={styles.avatar}>
@@ -381,7 +490,7 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
                     {post.tags.length > 0 && (
                       <>
                         <Text style={styles.taggedText}>tagged</Text>
-                        <Text style={styles.taggedStudentName}>{post.tags[0].studentName}</Text>
+                        <Text style={styles.taggedStudentName}>{post.tags.map((tag) => tag.studentName || 'Student').join(', ')}</Text>
                         {post.tags.length > 1 && (
                           <Text style={styles.taggedText}>and {post.tags.length - 1} others</Text>
                         )}
@@ -394,7 +503,10 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
                     )}
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
-                    <Text style={styles.postDate}>{formatToddleDate(post.createdAt)}</Text>
+                    <Text style={styles.postDate}>{formatPostDate(post.createdAt)}</Text>
+                    {!!post.kind && post.kind !== 'activity' && <Text style={styles.kindLabel}>{post.kind}</Text>}
+                    {!!post.visibility && (classFeed || post.visibility !== 'class') && <Text style={styles.kindLabel}>{visibilityLabels[post.visibility]}</Text>}
+                    {!!post.pinned && <Text style={[styles.kindLabel, { color: colors.primary }]}>Pinned</Text>}
                     {post.folderName && (
                       <View style={{ backgroundColor: `${post.folderColor || '#0d9488'}15`, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
                         <Feather name="folder" size={10} color={post.folderColor || '#0d9488'} style={{ marginRight: 3 }} />
@@ -410,19 +522,45 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
                 )}
               </View>
 
-              {!!post.caption && renderFormattedText(post.caption, styles.caption)}
+              {!!post.title && <Text style={[styles.creatorName, { fontSize: 17 }]}>{post.title}</Text>}
+              {!!post.caption && <PortfolioCaption caption={post.caption} style={styles.caption} />}
+              {!!post.reference && <TouchableOpacity accessibilityRole="button" onPress={() => void openReference(post.reference!.id)} style={styles.kindFilter}>
+                <Text style={styles.kindLabel} numberOfLines={2}>Referenced post · {post.reference.caption}</Text>
+              </TouchableOpacity>}
+              {classFeed && post.status === 'published' && <View style={styles.kindFilters}>
+                <TouchableOpacity style={styles.kindFilter} accessibilityRole="button" onPress={() => { setMediaIndex(0); setOpenPostId(post.id); }}><Text style={styles.kindLabel}>Open post</Text></TouchableOpacity>
+                {isHomeroomTeacher && post.createdBy === email && <>
+                  <TouchableOpacity style={styles.kindFilter} accessibilityRole="button" disabled={updating} onPress={() => void saveOptions(post, { pinned: !post.pinned })}><Text style={styles.kindLabel}>{post.pinned ? 'Unpin' : 'Pin post'}</Text></TouchableOpacity>
+                  {workspace && <TouchableOpacity style={styles.kindFilter} accessibilityRole="button" onPress={() => { setTagSearch(''); setEditTags({ post, ids: post.tags.map(tag => tag.studentId) }); }}><Text style={styles.kindLabel}>Edit tags</Text></TouchableOpacity>}
+                </>}
+              </View>}
+              {!!post.learningOutcomes?.length && (
+                <View style={styles.outcomes}>
+                  {post.learningOutcomes.map((outcome) => <Text key={outcome} style={[styles.kindFilter, styles.outcome]}>{outcome}</Text>)}
+                </View>
+              )}
 
-              {post.status === 'draft' && (
-                <TouchableOpacity style={styles.publishBtn} onPress={() => onPublish(post.id)} accessibilityRole="button">
-                  <Feather name="send" size={12} color="#241f16" />
-                  <Text style={styles.publishBtnText}>Publish Now</Text>
-                </TouchableOpacity>
+              {isHomeroomTeacher && post.status === 'draft' && post.createdBy === email && (
+                <View style={styles.actionsRow}>
+                  <TouchableOpacity style={styles.kindFilter} onPress={() => { setDraft(post); setShowComposer(true); }} accessibilityRole="button">
+                    <Text style={styles.actionText}>Edit draft</Text>
+                  </TouchableOpacity>
+                  {(!classFeed || (post.title?.trim() && post.caption.trim())) && <TouchableOpacity style={[styles.publishBtn, classFeed && styles.feedPrimary]} disabled={updating}
+                    onPress={() => onPublish(post.id)} accessibilityRole="button">
+                    <Feather name="send" size={12} color={classFeed ? '#fff' : colors.onPrimary} />
+                    <Text style={[styles.publishBtnText, classFeed && styles.feedPrimaryText]}>Publish Now</Text>
+                  </TouchableOpacity>}
+                </View>
               )}
 
               {post.attachments.length > 0 && (
-                <TouchableOpacity activeOpacity={0.85} onPress={() => setOpenPostId(post.id)}>
-                  <MediaPreview attachment={post.attachments[0]} moreCount={post.attachments.length - 1} colors={colors} />
-                </TouchableOpacity>
+                <View style={styles.gallery}>
+                  {post.attachments.slice(0, 3).map((attachment, index) => (
+                    <TouchableOpacity key={attachment.url} style={{ flex: 1, minWidth: 0 }} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={`Open ${attachment.name || 'media'}`} onPress={() => { setMediaIndex(index); setOpenPostId(post.id); }}>
+                      <MediaPreview attachment={attachment} moreCount={index === 2 ? post.attachments.length - 3 : 0} colors={colors} />
+                    </TouchableOpacity>
+                  ))}
+                </View>
               )}
 
               <View style={styles.actionsRow}>
@@ -436,9 +574,9 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
                   </View>
                   <Text style={styles.actionText}>Like</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.actionBtn} onPress={() => setOpenPostId(post.id)} accessibilityRole="button">
+                <TouchableOpacity style={styles.actionBtn} onPress={() => { setMediaIndex(0); setOpenPostId(post.id); }} accessibilityRole="button">
                   <Feather name="message-circle" size={16} color={colors.textMuted} />
-                  <Text style={styles.actionText}>Comment</Text>
+                  <Text style={styles.actionText}>Comment ({post.commentCount})</Text>
                 </TouchableOpacity>
               </View>
 
@@ -450,26 +588,65 @@ export default function PortfolioFeed({ grade, section, classTeacherEmail: class
             </View>
           ))
         )}
+        {classFeed && filteredPosts.length > limit && <TouchableOpacity style={styles.kindFilter} accessibilityRole="button" onPress={() => setLimit(value => value + 12)}>
+          <Text style={styles.kindLabel}>Load more posts</Text>
+        </TouchableOpacity>}
       </ScrollView>
+      </View>
 
       {/* Deep-linked post opens once the feed has it; a deleted post never crashes the lightbox. */}
       {openPost && (
+        <View style={split ? { flex: 1.25, minWidth: 0 } : { width: 0, height: 0 }}>
         <PostLightbox
-          key={openPost.id}
+          key={`${openPost.id}:${mediaIndex}`}
           post={openPost}
+          initialIndex={mediaIndex}
           onClose={() => setOpenPostId(null)}
           onLikeChanged={load}
+          onReference={reference => void openReference(reference.id)}
+          inline={split}
+          classFeed={classFeed}
+          referencePosts={posts}
         />
+        </View>
       )}
+      </View>
 
       {showComposer && (
         <PortfolioComposerModal
           grade={grade}
           section={section}
-          onClose={() => setShowComposer(false)}
-          onSaved={() => { setShowComposer(false); load(); }}
+          workspace={workspace}
+          draft={draft}
+          classFeed={classFeed}
+          posts={posts}
+          initialKind={variant === 'evidence' ? 'project' : undefined}
+          onClose={() => { setShowComposer(false); setDraft(undefined); }}
+          onSaved={status => {
+            setShowComposer(false); setDraft(undefined); setFeedError('');
+            if (classFeed) setFeedNotice(status === 'draft' ? 'Draft saved.' : 'Post published.');
+            load();
+          }}
         />
       )}
+      {editTags && <Modal transparent animationType="fade" visible onRequestClose={() => { if (!updating) setEditTags(null); }}>
+        <View style={styles.modalOverlay}><View style={styles.confirmModalCard}>
+          <Text style={styles.creatorName}>Edit student tags</Text>
+          <TextInput accessibilityLabel="Search students" placeholder="Search students" placeholderTextColor={colors.textDim} style={[styles.searchInput, { flex: 0 }]} value={tagSearch} onChangeText={setTagSearch} />
+          <ScrollView style={{ maxHeight: 270 }} keyboardShouldPersistTaps="handled">
+            {workspace?.students.filter(student => student.name.toLowerCase().includes(tagSearch.trim().toLowerCase())).map(student =>
+              <TouchableOpacity key={student.id} style={styles.folderOption} accessibilityRole="checkbox" accessibilityState={{ checked: editTags.ids.includes(student.id) }}
+                onPress={() => setEditTags(previous => previous && ({ ...previous, ids: previous.ids.includes(student.id) ? previous.ids.filter(id => id !== student.id) : [...previous.ids, student.id] }))}>
+                <Feather name={editTags.ids.includes(student.id) ? 'check-square' : 'square'} color={colors.primary} size={16} /><Text style={styles.folderLabel}>{student.name}</Text>
+              </TouchableOpacity>)}
+          </ScrollView>
+          {!!feedError && <Text accessibilityRole="alert" style={{ color: colors.accentRed }}>{feedError}</Text>}
+          <View style={styles.kindFilters}>
+            <TouchableOpacity accessibilityRole="button" style={styles.kindFilter} disabled={updating} onPress={() => setEditTags(null)}><Text style={styles.kindLabel}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={[styles.newBtn, styles.feedPrimary]} disabled={updating} onPress={() => void saveOptions(editTags.post, { studentIds: editTags.ids })}><Text style={[styles.newBtnText, styles.feedPrimaryText]}>{updating ? 'Saving…' : 'Save tags'}</Text></TouchableOpacity>
+          </View>
+        </View></View>
+      </Modal>}
 
       {/* Custom Aivorah Confirmation Modal */}
       {deleteTargetId !== null && (
@@ -631,13 +808,16 @@ function MediaPreview({ attachment, moreCount, colors }: { attachment: Portfolio
             <Feather name="video" size={28} color={colors.textDim} />
           </View>
         )
-      ) : (
+      ) : attachment.type === 'image' ? (
         Platform.OS === 'web' ? (
           <img src={attachment.url} style={{ width: '100%', height: 'auto', maxHeight: 360, borderRadius: 10, objectFit: 'contain', background: colors.bgDark, display: 'block' }} />
         ) : (
           <Image source={{ uri: attachment.url }} style={[previewStyles.image, { backgroundColor: colors.bgDark }]} resizeMode="contain" />
         )
-      )}
+      ) : <View style={[previewStyles.fallback, { height: 84, backgroundColor: colors.cardDark }]}>
+        <Feather name={attachment.type === 'audio' ? 'headphones' : 'file-text'} size={22} color={colors.primary} />
+        <Text numberOfLines={1} style={{ color: colors.textMain }}>{attachment.name || 'Attachment'}</Text>
+      </View>}
       {attachment.type === 'video' && (
         <View style={previewStyles.playBadge}>
           <Feather name="play" size={14} color="#fff" />
@@ -668,13 +848,22 @@ const previewStyles = StyleSheet.create({
 
 function makeStyles(colors: AppColors) {
   return StyleSheet.create({
-    newBtnRow: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, maxWidth: 640, width: '100%', alignSelf: 'center' },
+    newBtnRow: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, maxWidth: 980, width: '100%', alignSelf: 'center', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    sectionHeading: { fontFamily: fonts.serif, fontSize: 20, fontWeight: '800', color: colors.textHeading },
     newBtn: {
       flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.accentYellow,
       paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.sm, alignSelf: 'flex-start',
     },
-    newBtnText: { fontFamily: fonts.serif, fontSize: 13, fontWeight: '700', color: '#241f16' },
-    content: { padding: spacing.xl, paddingBottom: 60, maxWidth: 640, width: '100%', alignSelf: 'center', gap: 14 },
+    newBtnText: { fontFamily: fonts.serif, fontSize: 13, fontWeight: '700', color: colors.onPrimary },
+    feedPrimary: { backgroundColor: '#B84312' },
+    feedPrimaryText: { color: '#fff' },
+    content: { padding: spacing.lg, paddingBottom: 40, maxWidth: 980, width: '100%', alignSelf: 'center', gap: 14 },
+    kindFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: spacing.lg, paddingTop: 10, width: '100%', maxWidth: 980, alignSelf: 'center' },
+    kindFilter: { borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 4 },
+    kindLabel: { color: colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'capitalize' },
+    outcomes: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+    outcome: { color: colors.textMain, fontSize: 11 },
+    gallery: { flexDirection: 'row', gap: 5 },
     emptyBox: { alignItems: 'center', paddingTop: 56, gap: 10 },
     emptyText: { fontFamily: fonts.serif, fontSize: 13, color: colors.textMuted, textAlign: 'center' },
     card: {
@@ -685,7 +874,7 @@ function makeStyles(colors: AppColors) {
     draftBadge: { backgroundColor: colors.borderColor, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
     draftBadgeText: { fontFamily: fonts.serif, fontSize: 10, fontWeight: '700', color: colors.textMuted },
     publishBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.accentYellow, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.sm, alignSelf: 'flex-start', marginTop: 4 },
-    publishBtnText: { fontFamily: fonts.serif, fontSize: 11.5, fontWeight: '700', color: '#241f16' },
+    publishBtnText: { fontFamily: fonts.serif, fontSize: 11.5, fontWeight: '700', color: colors.onPrimary },
     avatarContainer: { position: 'relative', width: 44, height: 44 },
     avatar: {
       width: 36, height: 36, borderRadius: 8, backgroundColor: `${colors.accentYellow}33`,
@@ -708,7 +897,7 @@ function makeStyles(colors: AppColors) {
     actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     actionText: { fontFamily: fonts.serif, fontSize: 12.5, fontWeight: '600', color: colors.textMuted },
     likeCountLine: { fontFamily: fonts.serif, fontSize: 13, color: colors.textMuted, marginTop: 4, paddingLeft: 4 },
-    filterBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: spacing.xl, paddingTop: spacing.md, maxWidth: 640, width: '100%', alignSelf: 'center', zIndex: 10 },
+    filterBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: spacing.lg, paddingTop: spacing.md, maxWidth: 980, width: '100%', alignSelf: 'center', zIndex: 10 },
     searchContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, height: 38 },
     searchInput: { flex: 1, fontFamily: fonts.serif, fontSize: 13, color: colors.textMain, paddingVertical: 6, paddingRight: 10 },
     filterBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, width: 38, height: 38 },
@@ -762,23 +951,7 @@ function formatDateDisplay(dateStr: string) {
   return `${parts[2]}-${parts[1]}-${parts[0]}`; // DD-MM-YYYY
 }
 
-function renderFormattedText(text: string, baseStyle: any) {
-  if (!text) return null;
-  const parts = text.split('**');
-  return (
-    <Text style={baseStyle}>
-      {parts.map((part, index) => {
-        // Odd indices are bold
-        if (index % 2 === 1) {
-          return <Text key={index} style={{ fontWeight: 'bold' }}>{part}</Text>;
-        }
-        return part;
-      })}
-    </Text>
-  );
-}
-
-function formatToddleDate(dateString: string) {
+function formatPostDate(dateString: string) {
   const d = new Date(dateString);
   const day = d.getDate();
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

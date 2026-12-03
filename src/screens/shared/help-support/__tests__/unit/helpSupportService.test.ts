@@ -10,7 +10,7 @@ describe('helpSupportService', () => {
 
   describe('sendChatMessage', () => {
     it('POSTs to the help-center chat endpoint and returns the reply', async () => {
-      (fetch as jest.Mock).mockResolvedValueOnce({ json: jest.fn().mockResolvedValue({ reply: 'Hi there!' }) });
+      (fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: jest.fn().mockResolvedValue({ reply: 'Hi there!' }) });
       const reply = await helpSupportService.sendChatMessage('How do I add a teacher?', 'Priya');
       expect(fetch).toHaveBeenCalledWith(`${HELP_SERVICE_URL}/help/chat`, expect.objectContaining({
         method: 'POST',
@@ -19,10 +19,9 @@ describe('helpSupportService', () => {
       expect(reply).toBe('Hi there!');
     });
 
-    it('falls back to a generic message when the reply is missing', async () => {
-      (fetch as jest.Mock).mockResolvedValueOnce({ json: jest.fn().mockResolvedValue({}) });
-      const reply = await helpSupportService.sendChatMessage('hello', 'Priya');
-      expect(reply).toBe('Something went wrong.');
+    it.each([true, false])('rejects unusable replies and HTTP failures (ok=%s)', async (ok) => {
+      (fetch as jest.Mock).mockResolvedValueOnce({ ok, json: jest.fn().mockResolvedValue(ok ? {} : { reply: 'Unexpected reply' }) });
+      await expect(helpSupportService.sendChatMessage('hello', 'Priya')).rejects.toThrow('Could not reach support.');
     });
   });
 

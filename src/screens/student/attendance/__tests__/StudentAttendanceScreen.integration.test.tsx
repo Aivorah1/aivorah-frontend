@@ -8,7 +8,7 @@ jest.mock('../../../../config/firebase', () => ({
   auth: { authStateReady: jest.fn().mockResolvedValue(undefined), currentUser: { getIdToken: jest.fn().mockResolvedValue('tok') } },
 }));
 jest.mock('../../../../context/ThemeContext', () => ({
-  useTheme: () => ({ colors: { accentGreen: '#9a9', accentYellowGlow: 'rgba(0,0,0,0.1)', accentYellow: '#c90', accentRed: '#e33', textDim: '#999', textMain: '#111', textMuted: '#666', textHeading: '#000', borderColor: '#ddd', cardDark: '#fff', bgDark: '#fafafa' } }),
+  useTheme: () => ({ colors: { accentGreen: '#9a9', accentYellowGlow: 'rgba(0,0,0,0.1)', accentYellow: '#c90', accentRed: '#e33', accentBlue: '#258', textDim: '#999', textMain: '#111', textMuted: '#666', textHeading: '#000', borderColor: '#ddd', cardDark: '#fff', bgDark: '#fafafa' } }),
 }));
 let mockStudentId = 's1';
 jest.mock('../../../../context/StudentDataContext', () => ({
@@ -57,6 +57,17 @@ describe('StudentAttendanceScreen', () => {
     await waitFor(() => expect(screen.getByText('No attendance recorded yet')).toBeTruthy());
     expect(screen.queryByText('100%')).toBeNull();
     expect(screen.getByTestId('attendance-count-present').props.children).toBe(0);
+  });
+
+  test('a submitted excused day is visible without reporting a percentage', async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: async () => ({
+      summary: { present: 0, absent: 0, late: 0, excused: 1, total: 1, ratePct: null },
+      history: [{ date: '2026-09-03', status: 'excused' }],
+    }) });
+    await render(<StudentAttendanceScreen navigation={nav} />);
+    expect(await screen.findByText('Excused attendance only')).toBeTruthy();
+    expect(screen.getByTestId('attendance-history-row-2026-09-03')).toBeTruthy();
+    expect(screen.getByTestId('attendance-count-excused').props.children).toBe(1);
   });
 
   test('cards, log badges and calendar dots use Aivorah status tokens; today has a gold underline', async () => {

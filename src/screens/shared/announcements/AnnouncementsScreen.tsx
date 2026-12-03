@@ -26,6 +26,7 @@ import { SEVERITY_LABEL, SEVERITY_ORDER, severityColor } from './utils/severity'
 import { MarkdownBody, plainPreview } from './utils/markdown';
 import { audienceLabel } from './utils/audience';
 import { Announcement } from './types';
+import TeacherAnnouncementsWorkspace from './TeacherAnnouncementsWorkspace';
 
 type Filter = 'all' | 'unread' | Announcement['severity'];
 
@@ -70,7 +71,12 @@ function formatFullDate(iso: string): string {
   } catch { return ''; }
 }
 
-export default function AnnouncementsScreen({ navigation, route }: any) {
+export default function AnnouncementsScreen(props: any) {
+  const { user } = useAuth();
+  return Platform.OS === 'web' && user?.role === 'teacher' ? <TeacherAnnouncementsWorkspace {...props} /> : <AnnouncementInbox {...props} />;
+}
+
+function AnnouncementInbox({ navigation, route }: any) {
   const { colors } = useTheme();
   const { isMobile } = useResponsive();
   const styles = useMemo(() => makeStyles(colors), [colors]);

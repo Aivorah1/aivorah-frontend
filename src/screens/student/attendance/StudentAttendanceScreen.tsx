@@ -16,6 +16,7 @@ const STATUS_META: Record<string, { icon: any; note: string }> = {
   present: { icon: 'check-circle', note: 'Arrived on time for homeroom check-in' },
   absent: { icon: 'x-circle', note: 'No check-in recorded for the school day.' },
   late: { icon: 'clock', note: 'Late arrival recorded. Checked-in after homeroom.' },
+  excused: { icon: 'calendar', note: 'The school has excused this day.' },
 };
 
 export function formatDateLabel(dateStr: string) {
@@ -45,7 +46,7 @@ export default function StudentAttendanceScreen({ navigation }: any) {
   };
 
   const counts = summary?.summary;
-  const hasRecords = !!counts && counts.total > 0 && counts.ratePct !== null;
+  const hasRecords = !!counts?.total;
   const history = useMemo(() => [...(summary?.history || [])].sort((a, b) => b.date.localeCompare(a.date)), [summary]);
   const statusByDate = useMemo(() => Object.fromEntries(history.map((h) => [h.date, h.status])), [history]);
 
@@ -62,6 +63,7 @@ export default function StudentAttendanceScreen({ navigation }: any) {
         <Header
           title="My Attendance"
           subtitle="See how often you've checked in on time"
+          compactMobileTitle
           onMenuPress={() => navigation.openDrawer()}
           onNotificationPress={() => navigation.navigate('Announcements')}
         />
@@ -84,14 +86,14 @@ export default function StudentAttendanceScreen({ navigation }: any) {
                   <View style={[styles.statIconBadge, { backgroundColor: colors.accentYellowGlow, width: 40, height: 40, borderRadius: 20 }]}>
                     <Feather name="award" size={18} color={colors.accentYellow} />
                   </View>
-                  <View testID="attendance-rate">
-                    <Text style={styles.overallRateText}>{hasRecords ? `${counts!.ratePct}%` : 'No attendance recorded yet'}</Text>
-                    {hasRecords && <Text style={styles.overallRateLabel}>Overall Attendance</Text>}
+                  <View testID="attendance-rate" style={styles.overallRateCopy}>
+                    <Text style={styles.overallRateText}>{counts?.ratePct != null ? `${counts.ratePct}%` : hasRecords ? 'Excused attendance only' : 'No attendance recorded yet'}</Text>
+                    {counts?.ratePct != null && <Text style={styles.overallRateLabel}>Overall Attendance</Text>}
                   </View>
                 </View>
 
                 <View style={styles.statsCardsGrid}>
-                  {(['present', 'absent', 'late'] as const).map((k) => {
+                  {(['present', 'absent', 'late', 'excused'] as const).filter((k) => k !== 'excused' || !!counts?.excused).map((k) => {
                     const t = tone(k);
                     return (
                       <View key={k} testID={`attendance-card-${k}`} style={[styles.statCard, { borderLeftColor: t.fg, backgroundColor: t.bg, borderColor: t.border }]}>

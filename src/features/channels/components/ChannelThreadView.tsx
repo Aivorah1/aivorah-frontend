@@ -18,13 +18,15 @@ import {
 import { initials, pastelBg, pastelText } from '../utils/avatar';
 import { isGroupIcon } from '../utils/icons';
 
-export default function ChannelThreadView({ channel, onBack }: {
+export default function ChannelThreadView({ channel, onBack, compact }: {
   channel: { id: string; name: string; iconLabel?: string; memberCount?: number };
   onBack: () => void;
+  compact?: boolean;
 }) {
   const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
+  const teacherWeb = Platform.OS === 'web' && user?.role === 'teacher';
+  const styles = useMemo(() => makeStyles(colors, teacherWeb), [colors, teacherWeb]);
   const email = user?.email || '';
 
   const [messages, setMessages] = useState<ChannelMessage[]>([]);
@@ -111,7 +113,10 @@ export default function ChannelThreadView({ channel, onBack }: {
   return (
     <View style={styles.wrap}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={{ marginRight: 4 }}><Feather name="chevron-left" size={22} color={colors.textMuted} /></TouchableOpacity>
+        <TouchableOpacity onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to conversations"
+          style={[{ marginRight: 4 }, compact && { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }]}>
+          <Feather name="chevron-left" size={22} color={colors.textMuted} />
+        </TouchableOpacity>
         <View style={[styles.groupBadge, { backgroundColor: pastelBg(channel.name) }]}><Feather name={isGroupIcon(channel.iconLabel) ? channel.iconLabel : 'users'} size={16} color={pastelText(channel.name)} /></View>
         <Text style={styles.title} numberOfLines={1}>{channel.name}</Text>
         <TouchableOpacity style={styles.membersBtn} onPress={openMembers}><Feather name="users" size={15} color={colors.textMuted} /><Text style={styles.membersBtnText}>{channel.memberCount ?? ''}</Text></TouchableOpacity>
@@ -122,20 +127,28 @@ export default function ChannelThreadView({ channel, onBack }: {
           <ActivityIndicator color={colors.accentYellow} style={{ marginTop: 30 }} />
         ) : messages.length === 0 ? (
           <View style={styles.welcome}><Text style={styles.welcomeText}>This is the beginning of</Text><Text style={styles.welcomeName}>{channel.name}</Text></View>
-        ) : messages.map((m) => (
-          <View key={m.id} style={[styles.msgRow, m.mine && { alignSelf: 'flex-end', alignItems: 'flex-end' }]}>
+        ) : messages.map((m, index) => {
+          const date = new Date(m.at).toLocaleDateString();
+          const prior = index ? new Date(messages[index - 1].at).toLocaleDateString() : null;
+          return <React.Fragment key={m.id}>
+          {teacherWeb && date !== prior && <Text style={[styles.msgTime, { alignSelf: 'center', marginVertical: 8 }]}>{date}</Text>}
+          <View style={[styles.msgRow, m.mine && { alignSelf: 'flex-end', alignItems: 'flex-end' }]}>
             {!m.mine && <Text style={styles.msgSender}>{m.senderName}</Text>}
             <View style={[styles.bubble, m.mine ? styles.bubbleMine : styles.bubbleOther]}>
-              <Text style={[styles.bubbleText, m.mine && { color: '#fff' }]}>{m.body}</Text>
+              <Text style={[styles.bubbleText, m.mine && !teacherWeb && { color: '#fff' }]}>{m.body}</Text>
             </View>
             <Text style={styles.msgTime}>{fmtChannelTime(m.at)}</Text>
           </View>
-        ))}
+          </React.Fragment>;
+        })}
       </ScrollView>
 
       {canPost ? (
         <View style={styles.composer}>
-          <TextInput testID="messages-channel-input" style={styles.composerInput} value={draft} onChangeText={setDraft} placeholder="Write a message…" placeholderTextColor={colors.textDim} multiline />
+          <TextInput testID="messages-channel-input" accessibilityLabel="Message"
+            style={[styles.composerInput, compact && { minWidth: 0, minHeight: 44, fontSize: 16, lineHeight: 22 }]}
+            value={draft} onChangeText={setDraft} placeholder="Write a message…" placeholderTextColor={colors.textDim}
+            multiline {...(compact && Platform.OS === 'web' ? { rows: 1 } : {})} />
           <TouchableOpacity testID="messages-channel-send-button" style={[styles.sendBtn, (!draft.trim() || sending) && { opacity: 0.5 }]} disabled={!draft.trim() || sending} onPress={send}>
             {sending ? <ActivityIndicator size="small" color="#fff" /> : <Feather name="send" size={16} color="#fff" />}
           </TouchableOpacity>
@@ -220,7 +233,7 @@ export default function ChannelThreadView({ channel, onBack }: {
   );
 }
 
-function makeStyles(c: AppColors) {
+function makeStyles(c: AppColors, teacherWeb = false) {
   return StyleSheet.create({
     wrap: { flex: 1, backgroundColor: c.bgDark },
     header: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: spacing.md, borderBottomWidth: 1, borderBottomColor: c.borderColor },
@@ -238,12 +251,12 @@ function makeStyles(c: AppColors) {
     msgSender: { fontFamily: fonts.serif, fontSize: 11, fontWeight: '700', color: c.textMuted, marginLeft: 4 },
     bubble: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
     bubbleOther: { backgroundColor: c.cardDark, borderTopLeftRadius: 4 },
-    bubbleMine: { backgroundColor: c.accentYellow, borderTopRightRadius: 4 },
+    bubbleMine: { backgroundColor: teacherWeb ? c.tintPeach : c.accentYellow, borderTopRightRadius: 4 },
     bubbleText: { fontFamily: fonts.serif, fontSize: 13.5, color: c.textHeading, lineHeight: 19 },
     msgTime: { fontFamily: fonts.serif, fontSize: 9.5, color: c.textDim, marginHorizontal: 4 },
     composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: spacing.md, borderTopWidth: 1, borderTopColor: c.borderColor },
     composerInput: { flex: 1, maxHeight: 100, backgroundColor: c.cardDark, borderWidth: 1, borderColor: c.borderColor, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 9, fontFamily: fonts.serif, fontSize: 13.5, color: c.textHeading, ...(Platform.OS === 'web' ? { outlineStyle: 'none' as any } : {}) },
-    sendBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.accentYellow, alignItems: 'center', justifyContent: 'center' },
+    sendBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: teacherWeb ? '#B84312' : c.accentYellow, alignItems: 'center', justifyContent: 'center' },
     readonlyBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderTopWidth: 1, borderTopColor: c.borderColor, backgroundColor: c.cardDark },
     readonlyText: { fontFamily: fonts.serif, fontSize: 12.5, color: c.textMuted },
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 },

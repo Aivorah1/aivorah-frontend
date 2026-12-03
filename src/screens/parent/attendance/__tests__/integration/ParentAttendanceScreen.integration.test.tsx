@@ -74,6 +74,19 @@ describe('ParentAttendanceScreen', () => {
     await waitFor(() => expect(screen.getByText('No attendance recorded yet')).toBeTruthy());
   });
 
+  test('a child’s submitted excused day is visible in the counts and history', async () => {
+    (global.fetch as jest.Mock).mockImplementation((url: string) => Promise.resolve({
+      ok: true, json: async () => url.includes('/children') ? KIDS : {
+        summary: { present: 0, absent: 0, late: 0, excused: 1, total: 1, ratePct: null },
+        history: [{ date: '2026-09-03', status: 'excused' }],
+      },
+    }));
+    await render(<ParentAttendanceScreen navigation={nav} route={{ params: {} }} />);
+    expect(await screen.findByText('Excused attendance only')).toBeTruthy();
+    expect(screen.getByTestId('attendance-count-excused').props.children).toBe(1);
+    expect(screen.getByTestId('attendance-history-row-2026-09-03')).toBeTruthy();
+  });
+
   test('a parent with no school link sees the connect-school bridge and nothing is fetched', async () => {
     mockUser = { email: 'p@a.com' };
     await render(<ParentAttendanceScreen navigation={nav} route={{ params: {} }} />);

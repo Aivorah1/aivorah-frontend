@@ -1,35 +1,47 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, RefreshControl } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, RefreshControl, Modal, Pressable } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
-import { spacing } from '../../../theme';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
+import { useResponsive } from '../../../hooks/useResponsive';
+import { normalizeCurriculum } from '../../../utils/curriculum';
 import ScreenLayout from '../../../components/common/ScreenLayout';
 import Header from '../../../components/common/Header';
 
 import { makeStyles } from './styles';
 import type { AddTab } from './types';
-import { buildGradeTabs, computeStats, filterStudents } from './utils/studentFilters';
+import { studentClassLabel } from './utils/studentDisplay';
+import { computeStats, filterStudents } from './utils/studentFilters';
+import { STUDENT_FILTERS } from './constants';
 import { useStudentsList } from './hooks/useStudentsList';
 import { useCreateStudent } from './hooks/useCreateStudent';
 import { useLinkStudents } from './hooks/useLinkStudents';
 import { useBulkImport } from './hooks/useBulkImport';
-import { usePromoteStudents } from './hooks/usePromoteStudents';
 import StudentCard from './components/StudentCard';
 import StudentStatsRow from './components/StudentStatsRow';
 import StudentFilterTabs from './components/StudentFilterTabs';
 import AddStudentModal from './components/AddStudentModal';
 import CredentialsModal from './components/CredentialsModal';
-import TeacherPromoteDialog from './components/TeacherPromoteDialog';
+
+const PAGE_SIZE = 9;
+const GRID_GAP = 14;
 
 export default function TeacherStudentsScreen({ navigation, route }: any) {
   const { colors, isDark } = useTheme();
   const gold = colors.accentYellow;
   const { user } = useAuth();
+  const { isMobile } = useResponsive();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [search, setSearch] = useState('');
+  const [selectedClass, setSelectedClass] = useState('');
+  const [curriculum, setCurriculum] = useState('');
+  const [picker, setPicker] = useState<'class' | 'curriculum' | null>(null);
+  const [page, setPage] = useState(0);
+  const [gridWidth, setGridWidth] = useState(0);
+  const scrollRef = useRef<ScrollView>(null);
+  const gridTop = useRef(0);
   const initialTab = route?.params?.initialTab || 'All';
   const [activeTab, setActiveTab] = useState(initialTab);
 
@@ -45,7 +57,10 @@ export default function TeacherStudentsScreen({ navigation, route }: any) {
   const [prevInitialTab, setPrevInitialTab] = useState(route?.params?.initialTab);
   if (prevInitialTab !== route?.params?.initialTab) {
     setPrevInitialTab(route?.params?.initialTab);
-    if (route?.params?.initialTab) setActiveTab(route.params.initialTab);
+    if (route?.params?.initialTab) {
+      setActiveTab(route.params.initialTab);
+      setPage(0);
+    }
   }
 
   const {
@@ -57,17 +72,16 @@ export default function TeacherStudentsScreen({ navigation, route }: any) {
   const create  = useCreateStudent(user, load);
   const link    = useLinkStudents(user, load);
   const bulk    = useBulkImport(user, load);
-  const promote = usePromoteStudents(user, load);
 
   const closeAddModal = () => setAddModal(false);
   const reloadLinkable = () => link.loadLinkableStudents(allowedGrades, teacherGrades);
 
-  function openAddModal() {
+  function openAddModal(tab: AddTab = 'create') {
     // Default to the teacher's first taught grade/curriculum so the preselected
     // values are always valid (allowed) options.
     const firstGrade = fetchedGrades[0] || user?.teaches?.[0]?.grade || user?.grade || 'Grade 3';
     const firstCurr  = fetchedCurricula[0] || user?.teaches?.[0]?.curriculum || user?.curriculum || 'IB PYP';
-    setAddTab('create');
+    setAddTab(tab);
     create.resetCreateForm(firstGrade, firstCurr);
     link.setLinkEmail(''); link.setLinkError('');
     link.setLinkSearch(''); link.setSelectedStudents([]);
@@ -79,89 +93,99 @@ export default function TeacherStudentsScreen({ navigation, route }: any) {
   }
 
   const todayISO = new Date().toISOString().split('T')[0];
-  const filtered = filterStudents(students, search, activeTab, todayISO);
-  const gradeTabs = buildGradeTabs(students);
-  const stats = computeStats(students, todayISO);
+  const classes = [...new Set(students.map(studentClassLabel))].filter(label => label !== 'Class unavailable')
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const classStudents = selectedClass && classes.includes(selectedClass)
+    ? students.filter(student => studentClassLabel(student) === selectedClass) : students;
+  const curricula = [...new Set(students.map(student => normalizeCurriculum(student.curriculum)).filter(Boolean))] as string[];
+  const filtered = filterStudents(classStudents, search, activeTab, todayISO)
+    .filter(student => !curriculum || normalizeCurriculum(student.curriculum) === curriculum);
+  const stats = computeStats(classStudents, todayISO);
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pages - 1);
+  if (page !== currentPage) setPage(currentPage);
+  const start = currentPage * PAGE_SIZE;
+  const visible = filtered.slice(start, start + PAGE_SIZE);
+  const columns = gridWidth >= 1080 ? 3 : gridWidth >= 690 ? 2 : 1;
+  const cardWidth = columns === 1 ? '100%' : (gridWidth - GRID_GAP * (columns - 1)) / columns;
+
+  function setQuery(value: string) { setSearch(value); setPage(0); }
+
+  function changePage(next: number) {
+    setPage(next);
+    scrollRef.current?.scrollTo({ y: gridTop.current, animated: false });
+  }
+
+  function renderPicker(type: 'class' | 'curriculum', label: string, icon: 'layers' | 'book-open') {
+    return (
+      <TouchableOpacity style={styles.pickerButton} onPress={() => setPicker(type)} accessibilityRole="button"
+        accessibilityLabel={`Choose ${type}, ${label}`} accessibilityState={{ expanded: picker === type }}>
+        <Feather name={icon} size={16} color={colors.textMuted} />
+        <Text style={styles.pickerText}>{label}</Text>
+        <Feather name="chevron-down" size={15} color={colors.textMuted} />
+      </TouchableOpacity>
+    );
+  }
 
   return (
     <ScreenLayout>
       <View style={styles.screen}>
         <Header
           title="Students"
-          subtitle={`${stats.total} enrolled`}
+          subtitle="Manage your class roster and follow each student's learning progress."
           onMenuPress={() => navigation.openDrawer()}
         />
-        {/* Add Student / Promote Students buttons */}
-        <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'flex-end', marginHorizontal: spacing.xl, marginBottom: 4 }}>
-          <TouchableOpacity testID="teacher-students-add-button" style={[styles.addBtn, { marginHorizontal: 0, marginBottom: 0, alignSelf: 'auto' }]} onPress={openAddModal} activeOpacity={0.8}>
-            <Feather name="user-plus" size={14} color="#0B0B0B" />
-            <Text style={styles.addBtnText}>Add Student</Text>
-          </TouchableOpacity>
-          {students.length > 0 && (
-            promote.promoteMode ? (
-              <TouchableOpacity testID="teacher-students-promote-cancel" style={styles.promoteBtnActive} onPress={promote.exitPromoteMode} activeOpacity={0.8}>
-                <Feather name="x" size={14} color={colors.textMuted} />
-                <Text style={styles.promoteBtnActiveText}>Cancel</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity testID="teacher-students-promote-mode-button" style={styles.promoteBtn} onPress={() => promote.setPromoteMode(true)} activeOpacity={0.8}>
-                <Feather name="arrow-up-circle" size={14} color="#0B0B0B" />
-                <Text style={styles.promoteBtnText}>Promote Students</Text>
-              </TouchableOpacity>
-            )
-          )}
-        </View>
-
-        {promote.promoteMode && (
-          <View testID="teacher-students-promote-bar" style={styles.promoteBar}>
-            <Text style={styles.promoteBarText}>
-              {promote.selectedForPromote.size === 0 ? 'Tap students to select them' : `${promote.selectedForPromote.size} selected`}
-            </Text>
-            <TouchableOpacity
-              testID="teacher-students-promote-confirm-button"
-              style={[styles.promoteConfirmBtn, promote.selectedForPromote.size === 0 && { opacity: 0.5 }]}
-              onPress={() => promote.setPromoteDialogOpen(true)}
-              disabled={promote.selectedForPromote.size === 0}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.promoteConfirmBtnText}>Promote</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
         <ScrollView
           testID="teacher-students-scroll"
+          ref={scrollRef}
           style={styles.scroll}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, isMobile && styles.compactContent]}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={colors.accentYellow} />}
         >
-          {/* Stats Row */}
+          <View style={styles.toolbar}>
+            {renderPicker('class', selectedClass && classes.includes(selectedClass) ? selectedClass : 'All classes', 'layers')}
+            <View style={styles.toolbarActions}>
+              <TouchableOpacity style={styles.pickerButton} onPress={() => openAddModal('bulk')} accessibilityRole="button">
+                <Feather name="upload" size={15} color={colors.textMuted} />
+                <Text style={styles.pickerText}>Import Students</Text>
+              </TouchableOpacity>
+              <TouchableOpacity testID="teacher-students-add-button" style={styles.addBtn} onPress={() => openAddModal()}
+                accessibilityRole="button" activeOpacity={0.8}>
+                <Feather name="plus" size={18} color="#fff" />
+                <Text style={styles.addBtnText}>Add Student</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
           <StudentStatsRow stats={stats} colors={colors} gold={gold} styles={styles} />
 
-          {/* Search */}
-          <View style={styles.searchWrap}>
-            <Feather name="search" size={15} color={colors.textDim} />
-            <TextInput
-              testID="teacher-students-search-input"
-              style={styles.searchInput}
-              placeholder="Search students..."
-              placeholderTextColor={colors.textDim}
-              value={search}
-              onChangeText={setSearch}
-            />
-            {search ? (
-              <TouchableOpacity onPress={() => setSearch('')}>
-                <Feather name="x" size={15} color={colors.textDim} />
-              </TouchableOpacity>
-            ) : null}
+          <View style={styles.searchRow}>
+            <View style={styles.searchWrap}>
+              <Feather name="search" size={15} color={colors.textDim} />
+              <TextInput
+                testID="teacher-students-search-input"
+                style={styles.searchInput}
+                placeholder="Search students by name or email"
+                accessibilityLabel="Search students"
+                placeholderTextColor={colors.textDim}
+                value={search}
+                onChangeText={setQuery}
+              />
+              {search ? (
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear student search" onPress={() => setQuery('')}>
+                  <Feather name="x" size={15} color={colors.textDim} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            {renderPicker('curriculum', curriculum || 'All curricula', 'book-open')}
           </View>
 
           {/* Filter Tabs */}
           <StudentFilterTabs
-            gradeTabs={gradeTabs}
+            gradeTabs={STUDENT_FILTERS}
             activeTab={activeTab}
-            setActiveTab={setActiveTab}
+            setActiveTab={tab => { setActiveTab(tab); setPage(0); }}
             stats={stats}
             styles={styles}
           />
@@ -176,34 +200,82 @@ export default function TeacherStudentsScreen({ navigation, route }: any) {
                 {students.length === 0 ? 'No students yet' : 'No students match'}
               </Text>
               {students.length === 0 && (
-                <TouchableOpacity testID="teacher-students-empty-add-button" style={styles.emptyAddBtn} onPress={openAddModal} activeOpacity={0.8}>
+                <TouchableOpacity testID="teacher-students-empty-add-button" style={styles.emptyAddBtn} onPress={() => openAddModal()} activeOpacity={0.8}>
                   <Feather name="user-plus" size={14} color={colors.onPrimary} />
                   <Text style={styles.emptyAddBtnText}>Add your first student</Text>
                 </TouchableOpacity>
               )}
             </View>
           ) : (
-            <View style={styles.studentGrid}>
-              {filtered.map((s) => (
-                <StudentCard
-                  key={s.id}
-                  student={s}
-                  colors={colors}
-                  gold={gold}
-                  styles={styles}
-                  promoteMode={promote.promoteMode}
-                  isSelectedForPromote={promote.selectedForPromote.has(s.id)}
-                  removingId={removingId}
-                  onPress={() => promote.promoteMode
-                    ? promote.togglePromoteSelect(s.id)
-                    : navigation.navigate('TeacherProgress' as any, { studentId: s.id })}
-                  onRemove={() => handleRemoveStudent(s.id, reloadLinkable)}
-                />
-              ))}
-            </View>
+            <>
+              <View style={[styles.studentGrid, { gap: GRID_GAP }]} onLayout={({ nativeEvent: { layout } }) => {
+                gridTop.current = layout.y;
+                setGridWidth(layout.width);
+              }}>
+                {visible.map((s) => (
+                  <StudentCard
+                    key={s.id}
+                    student={s}
+                    colors={colors}
+                    styles={styles}
+                    width={cardWidth}
+                    removingId={removingId}
+                    onPress={() => navigation.navigate('TeacherProgress', { studentId: s.id })}
+                    onMessage={() => navigation.navigate('TeacherMessages', { familyStudentId: s.id })}
+                    onAssign={() => navigation.navigate('TeacherAssignments', { assignStudentId: s.id })}
+                    onRemove={() => handleRemoveStudent(s.id, reloadLinkable)}
+                  />
+                ))}
+              </View>
+              <View style={styles.pagination}>
+                <Text style={styles.studentMeta}>Showing {start + 1}–{start + visible.length} of {filtered.length} students</Text>
+                {pages > 1 && <View style={styles.pageControls}>
+                  <Pressable style={[styles.pageButton, currentPage === 0 && styles.pageDisabled]} accessibilityRole="button"
+                    accessibilityLabel="Previous page" disabled={currentPage === 0} onPress={() => changePage(currentPage - 1)}>
+                    <Feather name="chevron-left" size={18} color={colors.textMain} />
+                  </Pressable>
+                  <Text style={styles.pickerText}>Page {currentPage + 1} of {pages}</Text>
+                  <Pressable style={[styles.pageButton, currentPage === pages - 1 && styles.pageDisabled]} accessibilityRole="button"
+                    accessibilityLabel="Next page" disabled={currentPage === pages - 1} onPress={() => changePage(currentPage + 1)}>
+                    <Feather name="chevron-right" size={18} color={colors.textMain} />
+                  </Pressable>
+                </View>}
+              </View>
+            </>
           )}
         </ScrollView>
       </View>
+
+      {picker && <Modal transparent animationType="fade" onRequestClose={() => setPicker(null)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.pickerModal} accessibilityViewIsModal>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{picker === 'class' ? 'Choose class' : 'Choose curriculum'}</Text>
+              <Pressable style={styles.modalClose} accessibilityRole="button" accessibilityLabel="Close filter picker" onPress={() => setPicker(null)}>
+                <Feather name="x" size={19} color={colors.textMain} />
+              </Pressable>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              {['', ...(picker === 'class' ? classes : curricula)].map(value => {
+                const selected = (picker === 'class' ? selectedClass : curriculum) === value;
+                return <Pressable key={value} style={[styles.optionRow, selected && styles.tabActive]} accessibilityRole="button"
+                  accessibilityState={{ selected }} onPress={() => {
+                    if (picker === 'class') {
+                      setSelectedClass(value);
+                      if (!STUDENT_FILTERS.includes(activeTab)) setActiveTab('All');
+                    }
+                    else setCurriculum(value);
+                    setPage(0);
+                    setPicker(null);
+                  }}>
+                  <Text style={styles.pickerText}>{value || (picker === 'class' ? 'All classes' : 'All curricula')}</Text>
+                  {selected && <Feather name="check" size={16} color={colors.primary} />}
+                </Pressable>;
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>}
 
       {/* ── Add Student Modal ── */}
       <AddStudentModal
@@ -277,13 +349,6 @@ export default function TeacherStudentsScreen({ navigation, route }: any) {
         inviteWarning={create.inviteWarning}
       />
 
-      <TeacherPromoteDialog
-        visible={promote.promoteDialogOpen}
-        selectedStudents={students.filter((s) => promote.selectedForPromote.has(s.id))}
-        colors={colors}
-        onClose={() => promote.setPromoteDialogOpen(false)}
-        onConfirm={promote.applyPromote}
-      />
     </ScreenLayout>
   );
 }

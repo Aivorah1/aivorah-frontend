@@ -21,6 +21,7 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   chapterNumText: { fontFamily: fonts.serif, fontSize: 13, fontWeight: '700' },
   chapterTitle: { fontFamily: fonts.serif, fontSize: 15.5, fontWeight: '700' },
   chapterSub: { fontSize: 11.5, marginTop: 2 },
+  practiceItem: { marginTop: 4 },
   comingSoonBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, borderWidth: 1 },
   comingSoonText: { fontSize: 10, fontWeight: '600' },
   chapterProgress: { alignItems: 'flex-end', gap: 4, width: 60 },

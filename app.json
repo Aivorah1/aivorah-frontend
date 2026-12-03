@@ -7,7 +7,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./public/brand/aivorah-tree-logo.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },

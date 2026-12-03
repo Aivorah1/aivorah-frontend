@@ -95,7 +95,7 @@ export default function WeeklySnapshotStats({
                 <Text style={[s.sectionTitle, { fontSize: 15 }]}>Attendance Record</Text>
                 {attendanceSummary.summary.ratePct === null || attendanceSummary.summary.ratePct === undefined ? (
                   <Text testID="dashboard-attendance-empty" style={{ fontFamily: fonts.serif, fontSize: 12, color: colors.textDim }}>
-                    No attendance recorded yet
+                    {attendanceSummary.summary.excused ? 'Excused attendance only' : 'No attendance recorded yet'}
                   </Text>
                 ) : (
                   <Text style={{ fontFamily: fonts.serif, fontSize: 12, color: colors.textDim }}>
@@ -127,6 +127,10 @@ export default function WeeklySnapshotStats({
               <Text style={[s.miniStatVal, { color: '#f59e0b' }]}>{attendanceSummary.summary.late}</Text>
               <Text style={s.miniStatLbl}>Late</Text>
             </View>
+            {!!attendanceSummary.summary.excused && <View style={s.miniStatItem}>
+              <Text style={[s.miniStatVal, { color: colors.accentBlue }]}>{attendanceSummary.summary.excused}</Text>
+              <Text style={s.miniStatLbl}>Excused</Text>
+            </View>}
             <View style={s.miniStatItem}>
               <Text style={s.miniStatVal}>{attendanceSummary.summary.total}</Text>
               <Text style={s.miniStatLbl}>Total Days</Text>

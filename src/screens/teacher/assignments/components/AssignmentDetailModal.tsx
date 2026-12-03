@@ -31,7 +31,7 @@ export function AssignmentDetailModal({
   expandedStudent, setExpandedStudent, teacherFeedback, setTeacherFeedback, sendingFeedback, sendFeedback,
   editingFeedbackFor = null, setEditingFeedbackFor = () => {},
   markComplete, deleteAssignment, onClose, onImagePress, onPreviewHtml,
-  colors, gold, styles,
+  colors, gold, styles, onSaveTemplate,
 }: {
   assignment: Assignment;
   detailTab: 'overview' | 'students' | 'questions';
@@ -55,6 +55,7 @@ export function AssignmentDetailModal({
   colors: AppColors;
   gold: string;
   styles: any;
+  onSaveTemplate?: () => Promise<void>;
 }) {
   // Per-question teacher comments being typed for the expanded student
   // (question number -> text). Until the teacher types, the inputs show the
@@ -67,6 +68,7 @@ export function AssignmentDetailModal({
   const setPerQuestionComments = (next: Record<number, string>) =>
     setCommentsDraft({ studentId: expandedStudent, byNumber: next });
   const a = assignment;
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const sc = SUBJECT_COLORS[a.subject] || gold;
   const due = daysUntil(a.dueDate);
   const completedCount = detailSubmissions.filter(s => s.status === 'completed').length;
@@ -106,6 +108,12 @@ export function AssignmentDetailModal({
                 </View>
                 <Text style={{ fontSize: 17, fontWeight: '800', color: colors.textMain }}>{a.title}</Text>
                 {a.chapter ? <Text style={{ fontSize: 12, color: colors.textMuted }}>{a.chapter}</Text> : null}
+                {onSaveTemplate && <TouchableOpacity accessibilityRole="button" disabled={savingTemplate} style={{ alignSelf: 'flex-start', paddingVertical: 8 }} onPress={async () => {
+                  setSavingTemplate(true);
+                  try { await onSaveTemplate(); } finally { setSavingTemplate(false); }
+                }}>
+                  <Text style={{ color: colors.primary, fontWeight: '700' }}>{savingTemplate ? 'Saving…' : 'Save a copy to My Library'}</Text>
+                </TouchableOpacity>}
               </View>
               <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
                 <Feather name="x" size={20} color={colors.textMuted} />

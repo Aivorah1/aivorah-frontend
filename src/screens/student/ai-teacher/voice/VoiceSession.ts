@@ -7,6 +7,9 @@
  *    last one — the student never presses Start again during a session.
  *  - The microphone is never on while the teacher speaks (recognition is only
  *    created after playback ends), so it can't hear itself.
+ *  - A typed question (ask) works with or without voice: whatever is
+ *    happening gives way to it, the reply is spoken, and the microphone only
+ *    listens again afterwards if voice was on.
  *  - Stop (or leaving the screen) ends the session immediately: microphone off,
  *    speech cancelled, the in-flight request aborted. Every callback carries
  *    the session id it was started with; anything from an older session —
@@ -56,7 +59,7 @@ export interface VoiceCallbacks {
 export const END_OF_TURN_MS = 1100;
 
 const MESSAGES = {
-  unsupported: 'Voice needs Chrome or Edge on a computer or Android phone. Please open Aivorah there to use AI Teacher.',
+  unsupported: 'Asking by voice needs Chrome or Edge on a computer or Android phone. You can still type your question.',
   denied: 'Microphone access is blocked. Allow the microphone for this site in your browser, then press Start again.',
   noMic: "I can't find a microphone. Connect one, then press Start again.",
   failed: "I couldn't answer just now. Please ask again.",
@@ -65,6 +68,7 @@ const MESSAGES = {
 export class VoiceSession {
   private sid = 0;
   private active = false;
+  private voice = false;
   private greeted = false;
   private rec: Recognizer | null = null;
   private timer: any = null;
@@ -75,19 +79,24 @@ export class VoiceSession {
   constructor(private d: VoiceDrivers, private cb: VoiceCallbacks) {}
 
   get isActive() { return this.active; }
+  /** The microphone is part of this session (Start was pressed and not stopped). */
+  get isVoiceOn() { return this.voice; }
   private alive(sid: number) { return this.active && sid === this.sid; }
   private status(s: VoiceStatus) { this.cb.onStatus(s); }
 
   async start() {
-    if (this.active) return;
+    if (this.voice) return;
     if (!this.d.supported()) { this.cb.onError(MESSAGES.unsupported); return; }
+    if (this.active) this.stop(); // a typed answer still being read gives way to the microphone
     const sid = ++this.sid;
     this.active = true;
+    this.voice = true;
     this.status('thinking');
     const mic = await this.d.requestMic().catch(() => ({ granted: false, reason: 'denied' as const }));
     if (sid !== this.sid) return; // stopped while asking
     if (!mic.granted) {
       this.active = false;
+      this.voice = false;
       this.status('idle');
       this.cb.onError(mic.reason === 'no-microphone' ? MESSAGES.noMic : mic.reason === 'unsupported' ? MESSAGES.unsupported : MESSAGES.denied);
       return;
@@ -101,16 +110,35 @@ export class VoiceSession {
   }
 
   stop() {
-    this.sid += 1;
+    this.interrupt();
     this.active = false;
+    this.voice = false;
+    this.cb.onCaption('');
+    this.status('idle');
+  }
+
+  /**
+   * A typed question. Listening, thinking or speaking stop at once; the reply
+   * is spoken; listening resumes afterwards only when voice is on.
+   */
+  ask(text: string) {
+    const q = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!q) return;
+    this.interrupt();
+    this.active = true;
+    this.greeted = true; // the student has started; Start later goes straight to listening
+    this.handleTurn(this.sid, q);
+  }
+
+  /** Ends whatever is in progress (a newer session id makes every late callback a no-op). */
+  private interrupt() {
+    this.sid += 1;
     if (this.timer) { this.d.clearTimer(this.timer); this.timer = null; }
     try { this.rec?.abort(); } catch { /* already stopped */ }
     this.rec = null;
     try { this.abort?.abort(); } catch { /* nothing in flight */ }
     this.abort = null;
     try { this.d.cancelSpeech(); } catch { /* nothing playing */ }
-    this.cb.onCaption('');
-    this.status('idle');
   }
 
   /** Caption shown while waiting for the student (e.g. after a practice question). */
@@ -182,7 +210,11 @@ export class VoiceSession {
     await this.speakAll(sid, segments, r);
     if (!this.alive(sid)) return;
     this.cb.onNarrationDone(r);
-    this.listen(sid);
+    if (this.voice) { this.listen(sid); return; }
+    // A typed question without voice: done until the next question.
+    this.active = false;
+    this.status('idle');
+    if (this.listenHint) this.cb.onCaption(this.listenHint);
   }
 
   private speakAll(sid: number, segments: Segment[], r: TurnResponse | null): Promise<void> {

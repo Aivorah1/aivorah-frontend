@@ -53,7 +53,7 @@ const navigation = { openDrawer: jest.fn(), navigate: jest.fn() };
 
 const STUDENT_A = {
   id: 's1', name: 'Aarav Kapoor', email: 'aarav@aivorah.test', grade: 'Grade 4', curriculum: 'IB PYP',
-  xpPoints: 100, level: 2, currentStreak: 1, studyTime: 30, completedTopics: ['Fractions'],
+  xpPoints: 100, level: 2, currentStreak: 1, studyTime: 30, completedTopics: ['Fractions'], totalTopics: 2,
   progressPct: 60, assignmentsDone: 3, lastActive: new Date().toISOString(), needsAttention: false,
 };
 const STUDENT_B = {
@@ -67,7 +67,6 @@ function jsonRes(url: string, opts?: any) {
   if (url.includes('/student/by-teacher/')) return Promise.resolve({ ok: true, json: async () => [STUDENT_A, STUDENT_B] });
   if (url.includes('/user/preferences')) return Promise.resolve({ ok: true, json: async () => ({ data: { teaches: [{ grade: 'Grade 4', curriculum: 'IB PYP' }] } }) });
   if (url.includes('/student/available-to-link')) return Promise.resolve({ ok: true, json: async () => [] });
-  if (url.includes('/students/promote')) return Promise.resolve({ ok: true, json: async () => ({ promoted: 1, skipped: [] }) });
   if (url.includes('/students/') && method === 'DELETE') return Promise.resolve({ ok: true, json: async () => ({ success: true }) });
   return Promise.resolve({ ok: true, json: async () => ({}) });
 }
@@ -77,6 +76,40 @@ beforeEach(() => {
 });
 
 describe('TeacherStudentsScreen integration', () => {
+  test('shows real card metrics and routes card actions independently', async () => {
+    const user = userEvent.setup();
+    const nav = { openDrawer: jest.fn(), navigate: jest.fn() };
+    await render(<TeacherStudentsScreen navigation={nav} route={{}} />);
+    expect(await screen.findByText('1 / 2')).toBeTruthy();
+    expect(screen.getByText('0 / —')).toBeTruthy();
+    expect(screen.getByText('100')).toBeTruthy();
+    expect(screen.getByText('1 day')).toBeTruthy();
+    expect(screen.getByText('60%')).toBeTruthy();
+
+    await user.press(screen.getByTestId('teacher-students-message-s2'));
+    await user.press(screen.getByTestId('teacher-students-assign-s1'));
+    await user.press(screen.getByTestId('teacher-students-progress-s2'));
+    expect(nav.navigate.mock.calls).toEqual([
+      ['TeacherMessages', { familyStudentId: 's2' }],
+      ['TeacherAssignments', { assignStudentId: 's1' }],
+      ['TeacherProgress', { studentId: 's2' }],
+    ]);
+  });
+
+  test('paginates the fetched roster and resets the page when searched', async () => {
+    const user = userEvent.setup();
+    const roster = Array.from({ length: 10 }, (_, i) => ({ ...STUDENT_A, id: `student-${i}`, name: `Learner ${i + 1}` }));
+    global.fetch = jest.fn((url: string) => url.includes('/student/by-teacher/')
+      ? Promise.resolve({ ok: true, json: async () => roster }) : jsonRes(url)) as any;
+    await render(<TeacherStudentsScreen navigation={navigation} route={{}} />);
+    expect(await screen.findByText('Showing 1–9 of 10 students')).toBeTruthy();
+    expect(screen.queryByText('Learner 10')).toBeNull();
+    await user.press(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Learner 10')).toBeTruthy();
+    await user.type(screen.getByTestId('teacher-students-search-input'), 'Learner 1');
+    expect(screen.getByText('Showing 1–2 of 2 students')).toBeTruthy();
+  });
+
   test('loads the real roster and shows accurate stats (total/on-track/needs-attention/avg progress)', async () => {
     await render(<TeacherStudentsScreen navigation={navigation} route={{}} />);
     await waitFor(() => expect(screen.getByText('Aarav Kapoor')).toBeTruthy());
@@ -226,45 +259,14 @@ describe('TeacherStudentsScreen integration', () => {
     );
   });
 
-  test('entering promote mode and selecting a student enables the Promote button, and Cancel exits cleanly', async () => {
-    const user = userEvent.setup();
+  test('promotion entry has moved to Student Report', async () => {
     await render(<TeacherStudentsScreen navigation={navigation} route={{}} />);
     await waitFor(() => expect(screen.getByText('Aarav Kapoor')).toBeTruthy());
-
-    await user.press(screen.getByTestId('teacher-students-promote-mode-button'));
-    await waitFor(() => expect(screen.getByTestId('teacher-students-promote-bar')).toBeTruthy());
-
-    await user.press(screen.getByTestId('teacher-students-card-s1'));
-    await waitFor(() => expect(screen.getByText('1 selected')).toBeTruthy());
-
-    await user.press(screen.getByTestId('teacher-students-promote-cancel'));
-    await waitFor(() => expect(screen.queryByTestId('teacher-students-promote-bar')).toBeNull());
+    expect(screen.queryByText('Promote Students')).toBeNull();
+    expect(screen.getByTestId('teacher-students-add-button')).toBeTruthy();
   });
 
-  test('promoting a selected student calls the promote endpoint and exits promote mode on success', async () => {
-    const user = userEvent.setup();
-    await render(<TeacherStudentsScreen navigation={navigation} route={{}} />);
-    await waitFor(() => expect(screen.getByText('Aarav Kapoor')).toBeTruthy());
-
-    await user.press(screen.getByTestId('teacher-students-promote-mode-button'));
-    await user.press(screen.getByTestId('teacher-students-card-s1'));
-    await user.press(screen.getByTestId('teacher-students-promote-confirm-button'));
-    await waitFor(() => expect(screen.getByTestId('teacher-students-promote-dialog')).toBeTruthy());
-
-    // For IB-curriculum students the dialog requires picking a target programme
-    // chip before any grade chips render at all (gates the forward-only grade list).
-    await user.press(screen.getByTestId('teacher-students-promote-program-ib-pyp'));
-    await waitFor(() => expect(screen.getByTestId('teacher-students-promote-grade-grade-5')).toBeTruthy());
-    await user.press(screen.getByTestId('teacher-students-promote-grade-grade-5'));
-    await user.press(screen.getByTestId('teacher-students-promote-dialog-confirm'));
-
-    await waitFor(() =>
-      expect((global.fetch as jest.Mock).mock.calls.some(c => String(c[0]).includes('/students/promote'))).toBe(true)
-    );
-    await waitFor(() => expect(screen.queryByTestId('teacher-students-promote-bar')).toBeNull());
-  });
-
-  test('tapping a student card outside promote mode navigates to Teacher Progress', async () => {
+  test('tapping a student card navigates to Teacher Progress', async () => {
     const user = userEvent.setup();
     const nav = { openDrawer: jest.fn(), navigate: jest.fn() };
     await render(<TeacherStudentsScreen navigation={nav} route={{}} />);

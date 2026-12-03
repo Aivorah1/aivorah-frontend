@@ -13,7 +13,6 @@ import ActivityIndicator from '../../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import Icon from '../../../../components/common/Icon';
 import { useTheme } from '../../../../context/ThemeContext';
-import { useAuth } from '../../../../context/AuthContext';
 import Header from '../../../../components/common/Header';
 import ScreenLayout from '../../../../components/common/ScreenLayout';
 import ImageZoomModal from '../../../../components/common/ImageZoomModal';
@@ -23,7 +22,6 @@ import { makeStyles } from './styles';
 import type { Mode, ListenStep } from './types';
 import { useDbTopic } from './hooks/useDbTopic';
 import { useNarration } from './hooks/useNarration';
-import { useTopicUnlock } from './hooks/useTopicUnlock';
 import { usePracticeRedirect } from './hooks/usePracticeRedirect';
 import { adaptTeacherContentToTopic, type TeacherTopicContent } from './utils/adaptTeacherContent';
 import { buildReasoningListen } from './utils/listenFromBlocks';
@@ -34,6 +32,7 @@ import ListenTab from './components/ListenTab';
 import PracticeTab from './components/PracticeTab';
 import FullBookOverlay from './components/FullBookOverlay';
 import ComingSoonPane from './components/ComingSoonPane';
+import PaperViewer from './components/PaperViewer';
 import { useStudentSubjectEdits } from '../subject-syllabus/hooks/useStudentSubjectEdits';
 import { useRefreshOnFocus } from '../subject-syllabus/hooks/useRefreshOnFocus';
 import { useStudentData } from '../../../../context/StudentDataContext';
@@ -95,7 +94,7 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
   const lessonEdits = directEdits || (editKey ? subjectEdits?.topics?.[editKey] : lessonForTopicName(subjectEdits, byName?.topic));
   const waitingForEdits = wantsEdits && !editsLoaded;
 
-  const { dbTopic: fetchedDbTopic, rawPayload: fetchedRawPayload, loadingDbTopic: loadingFetchedTopic, contentReady: fetchedContentReady } =
+  const { dbTopic: fetchedDbTopic, rawPayload: fetchedRawPayload, paperPdfUrl, loadingDbTopic: loadingFetchedTopic, contentReady: fetchedContentReady } =
     useDbTopic(topicId, route?.params?.topicName ?? byNameTopic, byName, { enabled: !isTeacherContentBacked && !waitingForEdits, override: lessonEdits });
   const loadingDbTopic = loadingFetchedTopic || waitingForEdits;
   const teacherDbTopic = useMemo(
@@ -147,6 +146,10 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
   const [exampleOpen, setExampleOpen] = useState(false);
   const isMath = /math/i.test(subject);
 
+  // Previous Year Paper topics have a paperPdfUrl and no lesson content —
+  // render the PDF viewer instead of the normal lesson tabs.
+  const isPaperTopic = !!paperPdfUrl;
+
   const isDbBacked = !!topicId || !!byName || isTeacherContentBacked;
   const chapter = isDbBacked
     ? { title: chapterTitleParam || byNameTopic || teacherTopicName || '', topics: dbTopic ? [dbTopic] : [] }
@@ -197,11 +200,9 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
   const narration = useNarration(listenSteps, isPoem, (rawPayload as any)?.lang, navigation);
 
   // Practice unlocks once the topic is learned: Learn read to the end, or every Listen part heard.
-  const { user } = useAuth() || ({} as any);
-  const { unlocked, markLearned } = useTopicUnlock(user?.email, `${curriculum}|${grade}|${subject}`, topic?.name);
-  const practiceLocked = !embedded && !unlocked;
-  const listenDone = listenSteps.length > 0 && listenSteps.every((_s, i) => narration.completedSteps?.has(i));
-  useEffect(() => { if (listenDone) markLearned(); }, [listenDone, markLearned]);
+  // NOTE: Practice is now always available — the lock has been removed so students
+  // can see and attempt practice questions immediately without finishing Learn/Listen first.
+  const practiceLocked = false;
   const { startTopicActivity, recordStudySeconds } = useStudentData();
   useLessonActivityTracking(
     { topicName: topic?.name, subject, mode, contentReady, enabled: !embedded },
@@ -260,6 +261,26 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
     );
   }
 
+  // Previous Year Paper topics render the PDF viewer directly — no tabs.
+  if (isPaperTopic && paperPdfUrl) {
+    return (
+      <LessonShell embedded={embedded}>
+        <View style={styles.screen}>
+          {!embedded && (
+            <Header
+              title={topic.name}
+              subtitle={`Unit ${chapterIndex + 1} · ${chapter.title}`}
+              compactMobileTitle
+              showBack
+              onMenuPress={() => navigation.openDrawer()}
+            />
+          )}
+          <PaperViewer paperTitle={topic.name} pdfUrl={paperPdfUrl} colors={colors} />
+        </View>
+      </LessonShell>
+    );
+  }
+
   const tabs: { key: Mode; label: string; icon: any }[] = [
     { key: 'read', label: 'Learn', icon: 'book-open' },
     { key: 'listen', label: isMath ? 'AI Tutor' : 'Listen', icon: isMath ? 'sparkles' : 'headphones' },
@@ -274,13 +295,13 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
           <Header
             title={topic.name}
             subtitle={`Unit ${chapterIndex + 1} · ${chapter.title}`}
+            compactMobileTitle
             showBack
             onMenuPress={() => navigation.openDrawer()}
           />
         )}
 
-        <View style={styles.tabBarRow}>
-          <View style={styles.tabBar} accessibilityRole="tablist">
+        <View style={styles.tabBar} accessibilityRole="tablist">
             {tabs.map(t => {
               const active = mode === t.key;
               return (
@@ -301,15 +322,15 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
                 </TouchableOpacity>
               );
             })}
-          </View>
           {!!topic.pdfFile && (
             <TouchableOpacity
-              style={[styles.viewInBookBtn, { borderColor: colors.primary, backgroundColor: colors.cardDark }]}
+              style={[styles.tab, { borderColor: colors.primary, backgroundColor: colors.cardDark }]}
               onPress={() => setFullBookView(true)}
+              accessibilityRole="button"
               activeOpacity={0.8}
             >
               <Icon name="book-open-text" size={17} color={colors.primary} />
-              <Text style={[styles.viewInBookText, { color: colors.primary }]}>View in Book</Text>
+              <Text style={[styles.tabText, { color: colors.primary }]}>View in Book</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -331,7 +352,6 @@ export default function LessonScreen({ navigation, route, embedded = false, prac
                 styles={styles}
                 onZoomImage={setZoomImage}
                 onReadFullBook={() => setFullBookView(true)}
-                onReachedEnd={markLearned}
               />
             )}
 

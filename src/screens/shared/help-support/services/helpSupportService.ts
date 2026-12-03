@@ -11,7 +11,10 @@ export async function sendChatMessage(message: string, userName: string): Promis
     body: JSON.stringify({ message, userName }),
   });
   const data = await res.json();
-  return data.reply || 'Something went wrong.';
+  if (!res.ok || typeof data.reply !== 'string' || !data.reply.trim()) {
+    throw new Error('Could not reach support. Please try again.');
+  }
+  return data.reply;
 }
 
 export async function submitTicket(email: string, subject: string, message: string): Promise<void> {

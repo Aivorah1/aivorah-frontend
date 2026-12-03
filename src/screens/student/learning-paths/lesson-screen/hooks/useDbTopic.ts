@@ -27,6 +27,8 @@ export function useDbTopic(topicId: string | undefined, topicNameParam: string |
   // Learn view is composed from canonical components (poem/story/math layouts),
   // not a hardcoded flat template.
   const [rawPayload, setRawPayload] = useState<any>(null);
+  // Paper PDF URL for Previous Year Paper topics (BOOK_REFERENCE resource).
+  const [paperPdfUrl, setPaperPdfUrl] = useState<string | null>(null);
   // enabled:false skips the fetch entirely — used when the caller already has
   // teacher-published content (route params) and would otherwise fire a
   // pointless/failing lookup for a topic with no syllabus_topics row.
@@ -68,6 +70,10 @@ export function useDbTopic(topicId: string | undefined, topicNameParam: string |
         for (const r of data.resources || []) byType[r.resourceType] = r;
         const explanation = byType.AI_EXPLANATION;
         const images = byType.IMAGES;
+        // Previous Year Paper topics return a BOOK_REFERENCE resource with the PDF URL.
+        const bookRef = byType.BOOK_REFERENCE;
+        const paperUrl = (bookRef?.status === 'READY' && bookRef?.payload?.pdfUrl) ? bookRef.payload.pdfUrl : null;
+        setPaperPdfUrl(paperUrl);
         // The RAG-grounded G1 pipeline stores a rich payload on AI_EXPLANATION
         // (intro, keyLearnings, body, activity, vocab, listenParts, mathHelper).
         // Older imported topics only carry { text } — handle both. We never
@@ -76,7 +82,7 @@ export function useDbTopic(topicId: string | undefined, topicNameParam: string |
         const edited = !!override && Object.keys(override).length > 0;
         const p = { ...(explanation?.status === 'READY' ? (explanation.payload || {}) : {}), ...(edited ? override : {}) };
         setRawPayload(p);
-        setContentReady(explanation?.status === 'READY' || edited);
+        setContentReady(explanation?.status === 'READY' || edited || !!paperUrl);
         const hasRich = Array.isArray(p.body) && p.body.length > 0;
         const realImg = images?.status === 'READY' ? images.payload?.items?.[0]?.description : undefined;
         setDbTopic({
@@ -122,5 +128,5 @@ export function useDbTopic(topicId: string | undefined, topicNameParam: string |
     return () => { cancelled = true; };
   }, [topicId, byNameKey, enabled, overrideKey]);
 
-  return { dbTopic, rawPayload, loadingDbTopic, contentReady };
+  return { dbTopic, rawPayload, paperPdfUrl, loadingDbTopic, contentReady };
 }

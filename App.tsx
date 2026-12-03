@@ -106,6 +106,7 @@ const LINKING_SCREENS = {
   SchoolAdminBulkImport: 'school-admin/bulk-import',
   SchoolAdminGradesSections: 'school-admin/grades-sections',
   SchoolAdminClasses: 'school-admin/classes',
+  SchoolAdminAttendance: 'school-admin/attendance',
   SchoolAdminPromotions: 'school-admin/promotions',
   SchoolAdminImportHistory: 'school-admin/import-history',
   AnnouncementManager: 'school-admin/announcements',
@@ -136,6 +137,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StyleSheet, View, Platform, Text, TextInput, TouchableOpacity, Modal } from 'react-native';
 import ActivityIndicator from './src/components/common/AivorahLoader';
+import { BrandLockup, BrandWordmark } from './src/components/common/BrandLogo';
 import { useFonts } from 'expo-font';
 import { Feather } from '@expo/vector-icons';
 import { applyActionCode, onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -224,7 +226,7 @@ import OnboardingParentBoxes from './src/screens/parent/onboarding/OnboardingPar
 import SetPasswordScreen from './src/screens/onboarding/SetPasswordScreen';
 import { AuthProvider, useAuth, getPendingReturnRole } from './src/context/AuthContext';
 import { StudentDataProvider } from './src/context/StudentDataContext';
-import { ThemeProvider, useTheme } from './src/context/ThemeContext';
+import { ParentThemeProvider, ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import NotificationBanner from './src/components/common/NotificationBanner';
 import { AnnouncementProvider } from './src/screens/shared/announcements/context/AnnouncementProvider';
@@ -324,6 +326,9 @@ function VerifySuccessPage({ onComplete }: { onComplete: () => void }) {
   return (
     <View style={[styles.verifySuccessScreen, { backgroundColor: c.bgDark }]}>
       <View style={[styles.verifySuccessCard, { backgroundColor: c.cardDark, borderColor: c.borderColor }]}>
+        <BrandLockup height={28} style={styles.verifySuccessBrand}>
+          <BrandWordmark style={[styles.verifySuccessBrandText, { color: c.textHeading }]}>Aivorah</BrandWordmark>
+        </BrandLockup>
         <View style={[styles.verifySuccessIcon, { backgroundColor: (isError ? c.accentRed : c.accentGreen) + '20' }]}>
           <Feather name={isError ? 'alert-circle' : status === 'checking' ? 'loader' : 'check'} size={28} color={isError ? c.accentRed : c.accentGreen} />
         </View>
@@ -735,7 +740,7 @@ export function isPathAllowedForRole(path: string, role?: string): boolean {
 
 function RootNavigator() {
   const { isAuthenticated, loading, user, logout } = useAuth();
-  const { colors: c } = useTheme();
+  const { colors: c, isDark } = useTheme();
   const [verifyDone, setVerifyDone] = useState(false);
 
   // ── Stale half-registered session guard (founder-reported routing bug) ──
@@ -915,13 +920,13 @@ function RootNavigator() {
     return <OnboardingTeacherBoxes />;
   }
   if (Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === 'onboarding-parent') {
-    return <OnboardingParentBoxes />;
+    return <ParentThemeProvider><OnboardingParentBoxes /></ParentThemeProvider>;
   }
 
   if (loading) {
     return (
       <View style={[styles.loadingScreen, { backgroundColor: c.bgDark }]}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.primary} startupBrand={isDark ? 'dark' : 'light'} />
       </View>
     );
   }
@@ -1068,7 +1073,7 @@ export default function App() {
   if (!fontsLoaded && !fontError) {
     return (
       <View style={[styles.loadingScreen, { backgroundColor: colors.bgDark }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primary} startupBrand="dark" />
       </View>
     );
   }
@@ -1106,6 +1111,8 @@ const styles = StyleSheet.create({
     padding: 28,
     alignItems: 'center',
   },
+  verifySuccessBrand: { marginBottom: 12 },
+  verifySuccessBrandText: { fontSize: 20, fontWeight: '600' },
   verifySuccessIcon: {
     width: 64,
     height: 64,

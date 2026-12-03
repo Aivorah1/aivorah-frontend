@@ -5,15 +5,19 @@ import type { RosterStudent } from '../types';
 export function useStudentRoster(teacherEmail: string | undefined) {
   const [students, setStudents] = useState<RosterStudent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     if (!teacherEmail) { setLoading(false); return; }
     setLoading(true);
+    setError('');
     try {
       const result = await fetchStudentRoster(teacherEmail);
-      setStudents(Array.isArray(result) ? result : []);
+      if (!Array.isArray(result)) throw new Error('Invalid student roster.');
+      setStudents(result);
     } catch {
       setStudents([]);
+      setError('Could not load the class roster.');
     } finally {
       setLoading(false);
     }
@@ -24,5 +28,5 @@ export function useStudentRoster(teacherEmail: string | undefined) {
     load();
   }, [load]);
 
-  return { students, loading };
+  return { students, loading, error, refresh: load };
 }

@@ -28,6 +28,7 @@ import {
 import { computeStudentCompletion } from './utils/studentCompletion';
 import { checkDobGradeConsistency } from './utils/dobGradeValidation';
 import { resolveOnboardingSaveResult } from './utils/resolveOnboardingSaveResult';
+import BrandLogo, { BrandLockup, BrandWordmark } from '../../components/common/BrandLogo';
 import {
   HomeThemeProvider, useHomeTheme, ThemeSwitch, SelectChip, HomeTokens, SERIF, SANS, Decorative,
   FoldedPaperArt, PlaneArt, CornerShape, colorTransition,
@@ -42,6 +43,7 @@ const GRADE_GROUPS = [
 const GROUP_ICONS: Record<string, string> = {
   'Early Years': 'sun', Primary: 'book-open', 'Middle School': 'layers', 'Senior School': 'award',
 };
+const PROFILE_SAVE_UNAVAILABLE = 'Aivorah could not reach the profile service. Your setup details are still here. Please try again shortly.';
 
 function getAge(dobStr: string): number | null {
   const parts = dobStr.split('/');
@@ -83,7 +85,7 @@ export default function OnboardingStudentBoxes() {
 
 function StudentOnboarding() {
   const { user, updateUser, logout } = useAuth();
-  const { t } = useHomeTheme();
+  const { t, mode } = useHomeTheme();
   const { width } = useWindowDimensions();
   const layout: Layout = width >= 1024 ? 'wide' : width >= 640 ? 'tablet' : 'mobile';
   // The shared onboarding fields read these app-theme keys; feed them the tokens.
@@ -226,8 +228,11 @@ function StudentOnboarding() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
+      }).catch(() => {
+        throw new Error(PROFILE_SAVE_UNAVAILABLE);
       });
       if (!profileRes.ok) {
+        if ([502, 503, 504].includes(profileRes.status)) throw new Error(PROFILE_SAVE_UNAVAILABLE);
         const errText = await profileRes.text().catch(() => '');
         throw new Error(`Profile save failed (${profileRes.status}): ${errText.slice(0, 200)}`);
       }
@@ -287,7 +292,10 @@ function StudentOnboarding() {
 
   const brand = (
     <View style={styles.brand} pointerEvents="none">
-      <Text style={styles.logoTxt}>Aivorah</Text>
+      <View style={styles.brandRow}>
+        <BrandLogo height={30} />
+        <BrandWordmark dark={mode === 'dark'} style={styles.logoTxt} />
+      </View>
       <View style={styles.roleBadge}>
         <Text style={styles.roleBadgeText}>Student</Text>
       </View>
@@ -579,7 +587,9 @@ function StudentOnboarding() {
             </TouchableOpacity>
           </View>
         </View>
-        <Text style={styles.footBrand} aria-hidden>Aivorah</Text>
+        <BrandLockup height={28} style={styles.footBrandRow}>
+          <BrandWordmark dark={mode === 'dark'} style={styles.footBrand} aria-hidden />
+        </BrandLockup>
       </ScrollView>
 
       {/* ── Leave-to-home confirmation ── */}
@@ -636,6 +646,7 @@ function makeStyles(t: HomeTokens, layout: Layout) {
     topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: mobile ? 12 : 20, minHeight: 56 },
     brandCenter: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
     brand: { alignItems: 'center', gap: 4 },
+    brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     logoTxt: { fontFamily: SERIF, fontSize: 24, fontWeight: '600', color: t.heading, letterSpacing: -0.4 },
     roleBadge: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, borderWidth: 1.5, borderColor: t.heading },
     roleBadgeText: { fontFamily: SANS, fontSize: 10, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: t.heading },
@@ -764,7 +775,8 @@ function makeStyles(t: HomeTokens, layout: Layout) {
       gap: 14, marginTop: 4, paddingVertical: 14,
     },
     footerDivider: { width: 1, alignSelf: 'stretch', backgroundColor: t.line },
-    footBrand: { fontFamily: SERIF, fontSize: 24, fontWeight: '500', color: t.heading, textAlign: 'center', marginTop: 18 },
+    footBrandRow: { alignSelf: 'center', marginTop: 18 },
+    footBrand: { fontFamily: SERIF, fontSize: 24, fontWeight: '500', color: t.heading, textAlign: 'center' },
     secureRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     secureTxt: { fontFamily: SANS, fontSize: 14, color: t.muted },
     footerBtns: { flexDirection: mobile ? 'column' : 'row', alignItems: mobile ? 'stretch' : 'center', gap: mobile ? 10 : 16 },

@@ -69,13 +69,22 @@ export default function HeatmapGrid({ colors, students, topics, onCellPress }: P
         </View>
       )}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <View style={{ flexDirection: 'row' }}>
+      <View style={{ width: NAME_COL_WIDTH, flexShrink: 0 }}>
+        <View style={{ height: ROW_HEIGHT, justifyContent: 'flex-end', paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.borderColor }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textDim }}>STUDENT</Text>
+        </View>
+        {pageStudents.map(student => <View key={student.id} style={{ height: ROW_HEIGHT, justifyContent: 'center', paddingRight: 8, borderBottomWidth: 1, borderBottomColor: colors.borderColor + '80' }}>
+          <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: colors.textMain }}>{student.name}</Text>
+          <Text style={{ fontSize: 10.5, color: colors.textDim }}>
+            {Object.keys(student.topicStatus).length ? `${summarizeStudentMastery(student.topicStatus).masteredPct}% mastered` : 'Mastery unavailable'}
+          </Text>
+        </View>)}
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator style={{ flex: 1, minWidth: 0 }}>
         <View>
           {/* Header row: topic names */}
-          <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.borderColor }}>
-            <View style={{ width: NAME_COL_WIDTH, justifyContent: 'flex-end', paddingBottom: 6 }}>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textDim }}>STUDENT</Text>
-            </View>
+          <View style={{ flexDirection: 'row', height: ROW_HEIGHT, borderBottomWidth: 1, borderBottomColor: colors.borderColor }}>
             {pageTopics.map((t) => (
               <View key={t.topic} style={{ width: TOPIC_COL_WIDTH, paddingHorizontal: 4, justifyContent: 'flex-end', paddingBottom: 6 }}>
                 <Text numberOfLines={2} style={{ fontSize: 10.5, fontWeight: '600', color: colors.textMuted, textAlign: 'center' }}>{t.topic}</Text>
@@ -85,13 +94,8 @@ export default function HeatmapGrid({ colors, students, topics, onCellPress }: P
 
           {/* Student rows */}
           {pageStudents.map((s) => {
-            const { masteredPct } = summarizeStudentMastery(s.topicStatus);
             return (
               <View key={s.id} testID={`heatmap-row-${s.id}`} style={{ flexDirection: 'row', height: ROW_HEIGHT, alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.borderColor + '80' }}>
-                <View style={{ width: NAME_COL_WIDTH, paddingRight: 8 }}>
-                  <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: colors.textMain }}>{s.name}</Text>
-                  <Text style={{ fontSize: 10.5, color: colors.textDim }}>{masteredPct}% mastered</Text>
-                </View>
                 {pageTopics.map((t) => {
                   const cell = s.topicStatus[t.topic];
                   const meta = masteryMeta(cell?.status);
@@ -101,6 +105,7 @@ export default function HeatmapGrid({ colors, students, topics, onCellPress }: P
                       <TouchableOpacity
                         testID={`heatmap-cell-${s.id}-${t.topic}`}
                         accessibilityLabel={`${s.name}: ${t.topic} — ${meta.label}`}
+                        accessibilityHint={meta.description}
                         disabled={!hasSignal || !onCellPress}
                         onPress={() => onCellPress?.(s, t.topic)}
                         style={{ width: 22, height: 22, borderRadius: 6, backgroundColor: meta.color }}
@@ -113,6 +118,7 @@ export default function HeatmapGrid({ colors, students, topics, onCellPress }: P
           })}
         </View>
       </ScrollView>
+      </View>
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.borderColor }}>
         <Text style={{ fontSize: 11, color: colors.textDim }}>

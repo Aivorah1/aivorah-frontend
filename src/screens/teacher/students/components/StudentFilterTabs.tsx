@@ -21,6 +21,8 @@ export default function StudentFilterTabs({ gradeTabs, activeTab, setActiveTab, 
           testID={`teacher-students-tab-${tab.toLowerCase().replace(/\s+/g, '-')}`}
           style={[styles.tab, activeTab === tab && styles.tabActive]}
           onPress={() => setActiveTab(tab)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: activeTab === tab }}
           activeOpacity={0.75}
         >
           <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{tab}</Text>

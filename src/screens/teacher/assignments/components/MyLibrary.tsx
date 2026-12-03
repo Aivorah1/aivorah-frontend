@@ -5,21 +5,16 @@
  * Remove takes it out of the library (the assignments already given stay).
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, TextInput, Platform, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, ScrollView, TextInput, Platform, Alert, Linking } from 'react-native';
 import ActivityIndicator from '../../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
-import type { AppColors } from '../../../../theme';
+import { fonts, type AppColors } from '../../../../theme';
 import DatePicker from '../../../../components/common/DatePicker';
 import { SUBJECT_COLORS } from '../constants';
 import type { StudentItem } from '../types';
-import { fetchMyLibrary, removeLibraryItem, assignFromLibrary, LibraryItem } from '../services/libraryService';
+import { fetchMyLibrary, fetchLibraryItem, editLibraryTemplate, removeLibraryItem, assignFromLibrary, LibraryItem } from '../services/libraryService';
 import { sameGrade, normalizeSubject, TeacherScope } from '../utils/teacherScope';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const shortDate = (iso?: string) => {
-  const d = new Date(iso || '');
-  return Number.isNaN(d.getTime()) ? '' : `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-};
 const todayKey = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -42,21 +37,55 @@ export function MyLibrary({ active, teacherEmail, students, scope, subject, grad
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [assigning, setAssigning] = useState<LibraryItem | null>(null);
+  const [search, setSearch] = useState('');
+  const [subjectSelection, setSubject] = useState('');
+  const [gradeSelection, setGrade] = useState('');
+  const [gridWidth, setGridWidth] = useState(0);
+  const [detail, setDetail] = useState<{ id: string; mode: 'preview' | 'edit'; item?: LibraryItem; error?: string } | null>(null);
+  const [title, setTitle] = useState('');
+  const [note, setNote] = useState('');
+  const [working, setWorking] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try { setItems(await fetchMyLibrary()); }
     catch (e: any) { setError(e?.message || 'Could not load your library'); }
     finally { setLoading(false); setLoaded(true); }
-  }, []);
+  }, [teacherEmail]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- (re)load whenever the tab is shown
   useEffect(() => { if (active) load(); }, [active, load]);
 
+  const chosenGrade = Platform.OS === 'web' ? gradeSelection : grade;
+  const chosenSubject = Platform.OS === 'web' ? subjectSelection : subject;
   const shown = useMemo(() => items.filter((it) =>
-    (!grade || sameGrade(it.grade, grade))
-    && (!subject || normalizeSubject(it.subject || '') === normalizeSubject(subject))
-  ), [items, grade, subject]);
+    (!chosenGrade || sameGrade(it.grade, chosenGrade))
+    && (!chosenSubject || normalizeSubject(it.subject || '') === normalizeSubject(chosenSubject))
+    && [it.title, it.subject, it.grade, it.description, it.chapter].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))
+  ), [items, chosenGrade, chosenSubject, search]);
+
+  async function openDetail(item: LibraryItem, mode: 'preview' | 'edit') {
+    setDetail({ id: item.id, mode });
+    try {
+      const full = await fetchLibraryItem(item.id);
+      setTitle(full.title); setNote(full.content?.note ?? '');
+      setDetail(current => current?.id === item.id ? { id: item.id, mode, item: full } : current);
+    } catch (err) {
+      setDetail(current => current?.id === item.id ? { ...current, error: err instanceof Error ? err.message : 'Could not open this template.' } : current);
+    }
+  }
+
+  async function saveEdit() {
+    if (!detail?.item || !title.trim() || working) return;
+    setWorking(true);
+    try {
+      const row = await editLibraryTemplate(detail.id, title, note);
+      setItems(prev => prev.map(item => item.id === row.id ? row : item));
+      setDetail(null);
+    } catch (err) {
+      setDetail(current => current && { ...current, error: err instanceof Error ? err.message : 'Could not update the template.' });
+    } finally { setWorking(false); }
+  }
 
   const confirmRemove = (it: LibraryItem) => {
     const go = async () => {
@@ -80,60 +109,110 @@ export function MyLibrary({ active, teacherEmail, students, scope, subject, grad
       </View>
     );
   }
-  if (loaded && !shown.length) {
-    return (
-      <View style={styles.empty}>
-        <Feather name="archive" size={36} color={colors.textDim} />
-        <Text style={styles.emptyTitle}>{items.length ? 'Nothing for these filters' : 'Your library is empty'}</Text>
-        <Text style={styles.emptyText}>Every assignment you create is saved here, only for you, so you can assign it again later.</Text>
-      </View>
-    );
-  }
-
+  const columns = gridWidth >= 1440 ? 4 : gridWidth >= 890 ? 3 : gridWidth >= 580 ? 2 : 1;
+  const cardWidth = columns === 1 ? '100%' : Math.floor((gridWidth - 14 * (columns - 1)) / columns);
+  const action = (label: string, icon: React.ComponentProps<typeof Feather>['name'], onPress: () => void, primary = false, testID?: string) =>
+    <TouchableOpacity testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{
+      minHeight: 40, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: primary ? '#B84312' : colors.borderColor,
+      backgroundColor: primary ? '#B84312' : colors.cardDark, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center',
+    }}>
+      <Feather name={icon} size={15} color={primary ? '#fff' : colors.textMain} />
+      <Text style={{ fontSize: 13, color: primary ? '#fff' : colors.textMain, fontWeight: '700' }}>{label}</Text>
+    </TouchableOpacity>;
+  const content = detail?.item?.content;
+  const previewQuestions = [
+    ...(Array.isArray(content?.questions) ? content.questions : []),
+    ...(Array.isArray(content?.quizQuestions) ? content.quizQuestions : []),
+    ...(Array.isArray(content?.taskSteps) ? content.taskSteps : []),
+    ...(Array.isArray(content?.interactiveQuiz?.tiers)
+      ? content.interactiveQuiz.tiers.flatMap((tier: { questions?: unknown[] }) => Array.isArray(tier.questions) ? tier.questions : []) : []),
+  ].flatMap(question => {
+    const value = typeof question === 'string' ? question : question?.question || question?.text || question?.prompt || question?.title;
+    return typeof value === 'string' && value.trim() ? [value] : [];
+  });
+  const select = (label: string, value: string, setValue: (v: string) => void, options: (string | null)[]) => <select
+    aria-label={label} value={value} onChange={e => setValue(e.currentTarget.value)}
+    style={{ minHeight: 42, minWidth: 150, maxWidth: '100%', borderRadius: 10, border: `1px solid ${colors.borderColor}`, color: colors.textMain, backgroundColor: colors.cardDark, padding: '6px 9px', fontSize: 14 }}>
+    <option value="">All {label.toLowerCase()}s</option>
+    {Array.from(new Set(options.filter((value): value is string => !!value))).sort().map(option => <option key={option}>{option}</option>)}
+  </select>;
   return (
     <>
       {!!error && <Text style={[styles.errorText, { marginBottom: 8 }]}>{error}</Text>}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.borderColor, backgroundColor: colors.cardDark }}>
+        <View style={{ flexGrow: 1, flexBasis: 245, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Feather name="search" color={colors.textMuted} size={17} />
+        <TextInput accessibilityLabel="Search assignments in My Library" placeholder="Search assignments in My Library" placeholderTextColor={colors.textMuted}
+          value={search} onChangeText={setSearch} style={{ flex: 1, minHeight: 30, color: colors.textMain, fontSize: 14 }} />
+        </View>
+        {Platform.OS === 'web' && select('Subject', subjectSelection, setSubject, items.map(item => item.subject))}
+        {Platform.OS === 'web' && select('Grade', gradeSelection, setGrade, items.map(item => item.grade))}
+      </View>
+      <Text accessibilityRole="header" style={{ color: colors.textHeading, fontFamily: fonts.serif, fontSize: 22, fontWeight: '800', marginVertical: 14 }}>
+        Saved Assignment Templates ({shown.length})
+      </Text>
+      {loaded && !shown.length && <View style={styles.empty}><Feather name="archive" size={30} color={colors.textMuted} />
+        <Text style={styles.emptyTitle}>{items.length ? 'Nothing matches these filters' : 'Your library is empty'}</Text>
+        {!items.length && <Text style={styles.emptyText}>Publish an assignment or save a template from the assignment form.</Text>}
+      </View>}
+      <View testID="my-library-grid" onLayout={event => setGridWidth(event.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
         {shown.map((it) => {
           const c = SUBJECT_COLORS[it.subject || ''] || gold;
           return (
-            <View key={it.id} testID="my-library-card" style={[styles.card, { width: '47.5%', minWidth: 280 }]}>
-              <View style={[styles.cardAccent, { backgroundColor: c }]} />
-              <View style={styles.cardBody}>
-                <View style={styles.cardTop}>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.cardMeta}>
-                      <View style={[styles.typePill, { backgroundColor: c + '20', borderColor: c + '50' }]}>
-                        <Text style={[styles.typeText, { color: c }]}>{it.type || 'assignment'}</Text>
-                      </View>
-                      {it.subject ? <Text style={styles.subjectLabel}>{it.subject}</Text> : null}
-                      {it.grade ? <Text style={styles.subjectLabel}>{it.grade}</Text> : null}
-                    </View>
-                    <Text style={styles.cardTitle}>{it.title}</Text>
-                    <Text style={[styles.cardChapter, { marginTop: 2 }]}>
-                      {`Assigned ${it.times_assigned}× · last on ${shortDate(it.last_assigned_at)}`}
-                    </Text>
-                  </View>
-                  <View style={{ alignItems: 'flex-end', gap: 8 }}>
-                    <TouchableOpacity
-                      testID="my-library-assign"
-                      style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: c }}
-                      onPress={() => setAssigning(it)}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                    >
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: colors.onPrimary }}>Assign</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity testID="my-library-remove" onPress={() => confirmRemove(it)} accessibilityRole="button" accessibilityLabel={`Remove ${it.title} from your library`} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-                      <Feather name="trash-2" size={15} color={colors.textDim} />
-                    </TouchableOpacity>
-                  </View>
+            <View key={it.id} testID="my-library-card" style={[styles.card, { width: cardWidth, minWidth: 0, borderRadius: 15, padding: 14, gap: 12 }]}>
+              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                <View style={{ width: 45, height: 45, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '20' }}>
+                  <Feather name={it.type === 'quiz' ? 'check-square' : 'file-text'} color={c} size={22} />
                 </View>
+                <Text style={[styles.cardTitle, { flex: 1, fontFamily: fonts.serif, fontSize: 18 }]}>{it.title}</Text>
+                <TouchableOpacity testID="my-library-remove" onPress={() => confirmRemove(it)} accessibilityRole="button" accessibilityLabel={`Remove ${it.title} from your library`} style={{ padding: 6 }}>
+                  <Feather name="trash-2" size={16} color={colors.textMuted} />
+                </TouchableOpacity>
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {[it.subject, it.grade, it.times_assigned === 0 ? 'Saved draft' : null].filter(Boolean).map((label, index) =>
+                  <Text key={index} style={{ color: colors.textMain, backgroundColor: index ? colors.bgDark : c + '20', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, fontSize: 13 }}>{label}</Text>)}
+              </View>
+              {!!(it.description || it.chapter) && <Text numberOfLines={3} style={{ color: colors.textMuted, lineHeight: 19 }}>{it.description || it.chapter}</Text>}
+              <View style={{ marginTop: 'auto', borderTopWidth: 1, borderColor: colors.borderColor, paddingTop: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {action('Preview', 'eye', () => void openDetail(it, 'preview'))}
+                {action('Edit', 'edit-2', () => void openDetail(it, 'edit'))}
+                {action('Assign Again', 'repeat', () => setAssigning(it), true, 'my-library-assign')}
               </View>
             </View>
           );
         })}
       </View>
+      {!!detail && <Modal visible transparent animationType="fade" onRequestClose={() => { if (!working) setDetail(null); }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 14, backgroundColor: 'rgba(0,0,0,0.55)' }}>
+          <View style={{ width: '100%', maxWidth: 640, maxHeight: '90%', backgroundColor: colors.cardDark, borderRadius: 16, padding: 16, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text style={[styles.cardTitle, { flex: 1 }]}>{detail.mode === 'edit' ? 'Edit template' : detail.item?.title || 'Template preview'}</Text>
+              {action('Close', 'x', () => { if (!working) setDetail(null); })}
+            </View>
+            {!!detail.error && <Text accessibilityRole="alert" style={{ color: colors.accentRed }}>{detail.error}</Text>}
+            {!detail.item && !detail.error && <ActivityIndicator color={gold} />}
+            {!!detail.item && <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>
+              {detail.mode === 'edit' ? <>
+                <Text style={{ color: colors.textMain, fontWeight: '700' }}>Title</Text>
+                <TextInput accessibilityLabel="Template title" value={title} onChangeText={setTitle} maxLength={200} style={{ color: colors.textMain, borderWidth: 1, borderColor: colors.borderColor, padding: 9, borderRadius: 8 }} />
+                <Text style={{ color: colors.textMain, fontWeight: '700' }}>Instructions</Text>
+                <TextInput accessibilityLabel="Template instructions" value={note} onChangeText={setNote} multiline maxLength={8000} style={{ color: colors.textMain, borderWidth: 1, borderColor: colors.borderColor, padding: 9, minHeight: 90, borderRadius: 8 }} />
+              </> : <>
+                <Text style={{ color: colors.textMuted }}>{[detail.item.subject, detail.item.grade, detail.item.type].filter(Boolean).join(' · ')}</Text>
+                {!!content?.note && <Text style={{ color: colors.textMain }}>{content.note}</Text>}
+                {[...new Set(previewQuestions)].map((body, index) => <Text key={body} style={{ color: colors.textMain }}>{index + 1}. {body}</Text>)}
+                {[...new Set([...(Array.isArray(content?.documentUrls) ? content.documentUrls : []), content?.documentUrl])]
+                  .filter((url): url is string => typeof url === 'string' && /^https?:\/\//.test(url)).map((url, index) =>
+                    <TouchableOpacity key={url} accessibilityRole="link" onPress={() => Linking.openURL(url).catch(() => setDetail(current => current && { ...current, error: 'Could not open attachment.' }))}>
+                      <Text style={{ color: colors.primary, paddingVertical: 6 }}>Open attachment {index + 1}</Text>
+                    </TouchableOpacity>)}
+              </>}
+            </ScrollView>}
+            {detail.mode === 'edit' && !!detail.item && action(working ? 'Saving…' : 'Save changes', 'save', () => void saveEdit(), true)}
+          </View>
+        </View>
+      </Modal>}
 
       <AssignFromLibraryModal
         item={assigning}

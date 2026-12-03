@@ -8,6 +8,10 @@ type ClassDetailParams = {
   classTeacherEmail?: string | null;
   studentId?: string;
   studentName?: string;
+  tab?: 'overview' | 'feed' | 'reports' | 'progress';
+  postId?: string;
+  skillId?: string;
+  skillNonce?: number;
 } | undefined;
 
 export type DrawerParamList = {
@@ -30,7 +34,8 @@ export type DrawerParamList = {
   VideoPlayer: { topic: string; grade: string } | undefined;
   NCERTChapters: undefined;
   SubjectTopics: { subject: string; curriculum: string; grade: string };
-  SubjectSyllabus: { subject: string; curriculum: string; grade: string };
+  SubjectSyllabus: { subject: string; curriculum: string; grade: string; chapterTitle?: string };
+  ChapterExercises: { pdfFile: string; subject: string; curriculum: string; grade: string; chapterNo?: number; chapterTitle?: string };
   TeacherPublishedLearningPath: { curriculumId: string; title: string };
   LessonScreen: { subject: string; curriculum: string; grade: string; chapterTitle: string; chapterIndex: number; topicIndex: number };
   Learn5E: { topic: string; chapterId: number } | undefined;
@@ -61,7 +66,7 @@ export type ParentDrawerParamList = {
   ParentDashboard: { childId?: string } | undefined;
   ParentStudentView: { childData: any } | undefined;
   ParentProfile: undefined;
-  ParentMyKids: undefined;
+  ParentMyKids: { openAddChild?: boolean } | undefined;
   ParentSchedule: { childId?: string } | undefined;
   ParentLearning: { childId?: string } | undefined;
   ParentAssignments: undefined;
@@ -88,11 +93,11 @@ export type TeacherDrawerParamList = {
   TeacherDashboard: undefined;
   TeacherStudents: undefined;
   // assignWorksheet: Prepare Worksheet > Assign opens the Upload Worksheet flow with that document.
-  TeacherAssignments: { assignWorksheet?: { id: string; title: string; nonce: number } } | undefined;
+  TeacherAssignments: { assignWorksheet?: { id: string; title: string; nonce: number }; openNew?: number; assignStudentId?: string; assignmentId?: string; grade?: string } | undefined;
   TeacherPrepareWorksheet: { openId?: string; nonce?: number } | undefined;
   TeacherChallenges: undefined;
-  TeacherSchedule: undefined;
-  TeacherProgress: undefined;
+  TeacherSchedule: { tab?: 'week' | 'calendar' | 'timetable'; classKey?: string; highlightId?: string; date?: string; openedAt?: number } | undefined;
+  TeacherProgress: { studentId?: string; skillId?: string; skillNonce?: number } | undefined;
   TeacherLearningPaths: undefined;
   TeacherCurriculumLearningPath: undefined;
   TeacherClassLearningPaths: { curriculumId?: string } | undefined;
@@ -101,7 +106,7 @@ export type TeacherDrawerParamList = {
   TeacherVideoLibrary: undefined;
   TeacherHelp: undefined;
   TeacherSettings: undefined;
-  TeacherMessages: undefined;
+  TeacherMessages: { familyStudentId?: string; openWith?: string } | undefined;
   ProjectDetails: undefined;
   TeacherAnnouncements: { openId?: string } | undefined;
   AnnouncementManager: { openComposer?: boolean; statusTab?: 'all' | 'published' | 'scheduled' | 'draft' | 'archived' } | undefined;
@@ -110,7 +115,7 @@ export type TeacherDrawerParamList = {
   TeacherAttendance: { grade?: string; section?: string; date?: string } | undefined;
   Timetable: undefined;
   Resources: undefined;
-  TeacherStudentReport: undefined;
+  TeacherStudentReport: { grade?: string; section?: string; studentId?: string } | undefined;
   TeacherPortfolio: undefined;
   Channels: undefined;
 };

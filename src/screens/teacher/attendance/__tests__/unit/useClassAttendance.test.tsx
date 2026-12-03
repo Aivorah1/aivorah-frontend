@@ -6,8 +6,8 @@ import { useClassAttendance } from '../../hooks/useClassAttendance';
 const mockFetchClass = jest.fn();
 const mockSave = jest.fn();
 jest.mock('../../../../../services/attendanceClient', () => ({
-  fetchClassAttendance: (...a: any[]) => mockFetchClass(...a),
-  saveClassAttendance: (...a: any[]) => mockSave(...a),
+  fetchAttendanceDay: (...a: any[]) => mockFetchClass(...a),
+  writeAttendanceDay: (...a: any[]) => mockSave(...a),
 }));
 
 const cls = { grade: 'Grade 5', section: 'A' };
@@ -20,15 +20,16 @@ function Harness({ date = '2026-09-15' }: { date?: string }) {
       <Text testID="error">{String(h.loadError)}</Text>
       <Text testID="message">{h.message ? `${h.message.kind}|${h.message.text}` : 'none'}</Text>
       <TouchableOpacity testID="absent-a" onPress={() => h.mark('a', 'absent')}><Text>x</Text></TouchableOpacity>
-      <TouchableOpacity testID="all" onPress={h.markAllPresent}><Text>x</Text></TouchableOpacity>
-      <TouchableOpacity testID="save" onPress={h.save}><Text>x</Text></TouchableOpacity>
+      <TouchableOpacity testID="all" onPress={() => h.bulkMark('present')}><Text>x</Text></TouchableOpacity>
+      <TouchableOpacity testID="undo" onPress={h.undoBulk}><Text>x</Text></TouchableOpacity>
+      <TouchableOpacity testID="save" onPress={() => h.save('draft')}><Text>x</Text></TouchableOpacity>
     </>
   );
 }
 
 beforeEach(() => {
-  mockFetchClass.mockReset().mockResolvedValue([{ id: 'a', name: 'A', status: 'present' }, { id: 'b', name: 'B', status: null }]);
-  mockSave.mockReset().mockResolvedValue({ success: true });
+  mockFetchClass.mockReset().mockResolvedValue({ version: 2, state: 'recorded', students: [{ id: 'a', name: 'A', status: 'present' }, { id: 'b', name: 'B', status: null }] });
+  mockSave.mockReset().mockResolvedValue({ success: true, version: 3, finalized: false });
 });
 
 describe('useClassAttendance', () => {
@@ -38,14 +39,16 @@ describe('useClassAttendance', () => {
     expect(mockFetchClass).toHaveBeenCalledWith('Grade 5', 'A', '2026-09-15');
   });
 
-  test('saving sends the marks and shows an inline "Saved" message, not an Alert', async () => {
+  test('saving sends a versioned draft and shows an inline success message', async () => {
     const user = userEvent.setup();
     await render(<Harness />);
     await waitFor(() => expect(screen.getByTestId('statuses').props.children).toBe('a:present,b:null'));
     await user.press(screen.getByTestId('absent-a'));
     await user.press(screen.getByTestId('save'));
-    await waitFor(() => expect(screen.getByTestId('message').props.children).toBe('success|Saved attendance for 2026-09-15'));
-    expect(mockSave).toHaveBeenCalledWith({ grade: 'Grade 5', section: 'A', date: '2026-09-15', records: { a: 'absent' } });
+    await waitFor(() => expect(screen.getByTestId('message').props.children).toBe('success|Draft saved.'));
+    expect(mockSave).toHaveBeenCalledWith({ grade: 'Grade 5', section: 'A', date: '2026-09-15', mode: 'draft', version: 2, entries: [
+      { studentId: 'a', status: 'absent', note: '' }, { studentId: 'b', status: null, note: '' },
+    ] });
   });
 
   test('a failed save shows the error inline', async () => {
@@ -64,14 +67,15 @@ describe('useClassAttendance', () => {
     expect(screen.getByTestId('statuses').props.children).toBe('');
   });
 
-  test('Mark All Present, pressed twice, puts the earlier marks back', async () => {
+  test('bulk present preserves an existing absence and can be undone', async () => {
     const user = userEvent.setup();
     await render(<Harness />);
     await waitFor(() => expect(screen.getByTestId('statuses').props.children).toBe('a:present,b:null'));
+    await user.press(screen.getByTestId('absent-a'));
     await user.press(screen.getByTestId('all'));
-    expect(screen.getByTestId('statuses').props.children).toBe('a:present,b:present');
-    await user.press(screen.getByTestId('all'));
-    expect(screen.getByTestId('statuses').props.children).toBe('a:present,b:null');
+    expect(screen.getByTestId('statuses').props.children).toBe('a:absent,b:present');
+    await user.press(screen.getByTestId('undo'));
+    expect(screen.getByTestId('statuses').props.children).toBe('a:absent,b:null');
   });
 
   test('an incomplete date does not reload', async () => {

@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import Icon from '../../../../components/common/Icon';
-import { spacing } from '../../../../theme';
 import { useTheme } from '../../../../context/ThemeContext';
 
 export default function AISuggestedActionCard({
@@ -16,7 +15,7 @@ export default function AISuggestedActionCard({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.aiCard, { marginBottom: spacing.xl }]}>
+    <View style={styles.aiCard}>
       <View style={styles.aiTop}>
         <View style={styles.aiIconWrap}>
           <Icon name="sparkles" size={22} color={colors.primary} />

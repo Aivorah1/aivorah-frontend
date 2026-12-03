@@ -30,7 +30,7 @@ const TeacherLearningPathsManageScreen = screens.lazyScreen(() => import('../scr
 const TeacherSubjectEditorScreen = screens.lazyScreen(() => import('../screens/teacher/subject-paths/TeacherSubjectEditorScreen'));
 const TeacherSettingsScreen = screens.lazyScreen(() => import('../screens/teacher/settings/TeacherSettingsScreen'));
 const TeacherMessagesScreen = screens.lazyScreen(() => import('@legacy/teacher-legacy/TeacherMessagesScreen'));
-const AnnouncementManagerScreen = screens.lazyScreen(() => import('../screens/shared/announcements/AnnouncementManagerScreen'));
+const AnnouncementManagerScreen = screens.lazyScreen(() => import('../screens/shared/announcements/TeacherAnnouncementEntry'));
 const MyClassesScreen = screens.lazyScreen(() => import('../features/classes/components/MyClassesScreen'));
 const ClassDetailScreen = screens.lazyScreen(() => import('../features/classes/components/ClassDetailScreen'));
 const TimetableScreen = screens.lazyScreen(() => import('../screens/shared/timetable/TimetableScreen'));
@@ -64,10 +64,10 @@ function TeacherPortalNavigator() {
       drawerContent={(props) => <DrawerContent {...props} />}
       screenOptions={{
         headerShown: false,
-        drawerType: isLargeScreen ? 'permanent' : 'slide',
+        drawerType: isLargeScreen ? 'permanent' : 'front',
         drawerStyle: isLargeScreen
           ? { width: 0, opacity: 0, pointerEvents: 'none' as const }
-          : { width: 260, backgroundColor: colors.sidebarDark },
+          : { width: Math.min(260, width * 0.84), backgroundColor: colors.sidebarDark },
         overlayColor: 'rgba(0,0,0,0.5)',
         swipeEnabled: !isLargeScreen,
         sceneContainerStyle: { backgroundColor: colors.bgDark },

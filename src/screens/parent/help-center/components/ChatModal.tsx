@@ -1,3 +1,4 @@
+import { BrandLockup, BrandWordmark } from '../../../../components/common/BrandLogo';
 import React from 'react';
 import { View, Text, TouchableOpacity, TextInput, Modal, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import ActivityIndicator from '../../../../components/common/AivorahLoader';
@@ -24,7 +25,7 @@ export function ChatModal({
                 <Feather name="zap" size={16} color={colors.accentYellow} />
               </View>
               <View>
-                <Text style={[styles.chatTitle, { color: colors.textMain }]}>Aivorah 24/7</Text>
+                <BrandLockup height={20}><BrandWordmark style={[styles.chatTitle, { color: colors.textMain }]}>Aivorah 24/7</BrandWordmark></BrandLockup>
                 <Text style={[styles.chatSubtitle, { color: colors.accentYellow }]}>Support Assistant · Online</Text>
               </View>
             </View>

@@ -2,6 +2,7 @@
 // again (whole class or one student) and removed. The library API is mocked.
 import React from 'react';
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { MyLibrary } from '../../components/MyLibrary';
 import * as lib from '../../services/libraryService';
 import { buildTeacherScope } from '../../utils/teacherScope';
@@ -11,6 +12,8 @@ jest.mock('../../services/libraryService', () => ({
   fetchMyLibrary: jest.fn(),
   removeLibraryItem: jest.fn(),
   assignFromLibrary: jest.fn(),
+  fetchLibraryItem: jest.fn(),
+  editLibraryTemplate: jest.fn(),
 }));
 // A plain field: type the date straight in
 jest.mock('../../../../../components/common/DatePicker', () => {
@@ -45,17 +48,44 @@ beforeEach(() => {
   mocked.fetchMyLibrary.mockResolvedValue(ITEMS);
 });
 
-test('lists the teacher\'s saved assignments with how often they were assigned', async () => {
+test('lists reusable templates without assignment-tracking dates', async () => {
   await renderLib();
   expect(await screen.findByText('Fractions quiz')).toBeTruthy();
   expect(screen.getByText('My family essay')).toBeTruthy();
-  expect(screen.getByText('Assigned 2× · last on 6 Nov 2026')).toBeTruthy();
+  expect(screen.queryByText(/last on/)).toBeNull();
+  expect(screen.getAllByRole('button', { name: 'Assign Again' })).toHaveLength(2);
+});
+
+test('search, preview and edit work on just the selected template', async () => {
+  mocked.fetchLibraryItem.mockResolvedValue({ ...ITEMS[0], content: { note: 'Read carefully', questions: ['What is one half?'] } });
+  mocked.editLibraryTemplate.mockResolvedValue({ ...ITEMS[0], title: 'Revised fractions' });
+  await renderLib();
+  await screen.findByText('Fractions quiz');
+  await fireEvent.changeText(screen.getByLabelText('Search assignments in My Library'), 'fractions');
+  expect(screen.queryByText('My family essay')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Preview' }));
+  expect(await screen.findByText(/What is one half/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Edit' }));
+  await fireEvent.changeText(await screen.findByLabelText('Template title'), 'Revised fractions');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Revised fractions')).toBeTruthy();
+  expect(mocked.editLibraryTemplate).toHaveBeenCalledWith('i1', 'Revised fractions', 'Read carefully');
 });
 
 test('the grade / subject chips filter it', async () => {
   await renderLib({ grade: 'Grade 6' });
   expect(await screen.findByText('My family essay')).toBeTruthy();
   expect(screen.queryByText('Fractions quiz')).toBeNull();
+});
+
+test('the library sizes cards for mobile, tablet, desktop and TV containers', async () => {
+  await renderLib();
+  await screen.findByText('Fractions quiz');
+  for (const [width, expected] of [[390, '100%'], [768, 377], [1150, 374], [1900, 464]] as const) {
+    await fireEvent(screen.getByTestId('my-library-grid'), 'layout', { nativeEvent: { layout: { width } } });
+    expect(StyleSheet.flatten(screen.getAllByTestId('my-library-card')[0].props.style).width).toBe(expected);
+  }
 });
 
 test('empty library explains what it is for', async () => {

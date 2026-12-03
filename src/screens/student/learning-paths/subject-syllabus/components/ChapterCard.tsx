@@ -16,6 +16,7 @@ export default function ChapterCard({
   styles,
   onToggle,
   onOpenTopic,
+  onOpenExercises,
 }: {
   chapter: SyllabusChapter;
   ci: number;
@@ -27,6 +28,8 @@ export default function ChapterCard({
   styles: ReturnType<typeof makeStyles>;
   onToggle: () => void;
   onOpenTopic: (topicIndex: number) => void;
+  // Opens the questions printed at the end of this chapter in the textbook (only for chapters that have them).
+  onOpenExercises?: () => void;
 }) {
   const doneCount = chapter.topics.filter(t => completedSet.has(t.name)).length;
   const pct = chapter.topics.length ? Math.round((doneCount / chapter.topics.length) * 100) : 0;
@@ -53,6 +56,11 @@ export default function ChapterCard({
   const subtopicNames: string[] = (chapter as any).subtopics || [];
   // A teacher's own units read "Unit N" like the teacher's document; their topics stay "Topic N".
   const chapterWord = isUnitShaped || (chapter as any).teacherUnit ? 'Unit' : 'Chapter';
+  // The questions printed at the end of the chapter in the textbook: the last item after the topics of every book
+  // chapter. Opens once every topic is done; "being prepared" until the server has them (hasExercises).
+  const showPractice = !!(chapter as any).pdfFile && !(chapter as any).teacherUnit && !!onOpenExercises;
+  const exercisesReady = !!(chapter as any).hasExercises;
+  const topicsLeft = chapter.topics.length - doneCount;
 
   return (
     <View style={[styles.chapterCard, { borderColor: colors.borderColor, backgroundColor: colors.cardDark }]}>
@@ -168,6 +176,34 @@ export default function ChapterCard({
               </TouchableOpacity>
             );
           })}
+          {showPractice && (
+            <TouchableOpacity
+              testID={`chapter-exercises-${ci}`}
+              style={[styles.topicItem, styles.practiceItem, {
+                backgroundColor: exercisesReady && complete ? colors.primary + '14' : colors.bgDark,
+                borderColor: exercisesReady && complete ? colors.primary : colors.borderColor,
+                opacity: exercisesReady && complete ? 1 : 0.7,
+              }]}
+              activeOpacity={0.7}
+              disabled={!(exercisesReady && complete)}
+              onPress={onOpenExercises}
+            >
+              <Feather name={exercisesReady && complete ? 'edit-3' : 'lock'} size={14} color={exercisesReady && complete ? colors.primary : colors.textMuted} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.topicLabel, { color: colors.textMain }]} numberOfLines={1}>
+                  Practice questions from the textbook
+                </Text>
+                <Text testID={`chapter-exercises-note-${ci}`} style={[styles.topicKind, { color: colors.textMuted }]}>
+                  {!exercisesReady
+                    ? 'Being prepared'
+                    : complete
+                      ? 'The questions at the end of this chapter'
+                      : `Finish ${topicsLeft === 1 ? 'the last topic' : `all ${chapter.topics.length} topics`} to unlock`}
+                </Text>
+              </View>
+              {exercisesReady && complete && <Feather name="chevron-right" size={14} color={colors.primary} />}
+            </TouchableOpacity>
+          )}
         </View>
       )}
     </View>

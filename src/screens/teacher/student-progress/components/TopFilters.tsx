@@ -19,7 +19,7 @@ interface DropdownProps {
 
 // One labelled pill dropdown. Opens an inline menu anchored directly below
 // and left-aligned to its own button — no centred Modal, no page overlay.
-function FilterDropdown({ colors, gold, testKey, label, allLabel, options, selected, onSelect, format }: DropdownProps) {
+export function FilterDropdown({ colors, gold, testKey, label, allLabel, options, selected, onSelect, format }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const display = selected ? (format ? format(selected) : selected) : allLabel;
 
@@ -115,7 +115,7 @@ interface Props {
   subjectOptions: string[];
   selectedSubject: string | undefined;
   onSelectSubject: (v: string | undefined) => void;
-  onExportPdf: () => void;
+  onExportPdf?: () => void;
 }
 
 // Raw DB values are bare ("3", "A") — never show those to a teacher.
@@ -166,7 +166,7 @@ export default function TopFilters({
         options={subjectOptions} selected={selectedSubject} onSelect={onSelectSubject}
       />
 
-      <TouchableOpacity
+      {onExportPdf && <TouchableOpacity
         testID="student-progress-export-pdf"
         onPress={onExportPdf}
         activeOpacity={0.85}
@@ -178,7 +178,7 @@ export default function TopFilters({
       >
         <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#0B0B0B' }}>Export report</Text>
         <Feather name="download" size={13} color="#0B0B0B" />
-      </TouchableOpacity>
+      </TouchableOpacity>}
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, RefreshControl, ScrollView, Modal, Platform, Pressable } from 'react-native';
+import { View, StyleSheet, RefreshControl, ScrollView, Modal, Platform } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { spacing, radius, fonts } from '../../../theme';
 import type { AppColors } from '../../../theme';
@@ -12,13 +12,13 @@ import { useResponsive } from '../../../hooks/useResponsive';
 import { useTeacherDashboardData } from './hooks/useTeacherDashboardData';
 import { buildDashboardStats } from './utils/buildDashboardStats';
 import { useTeacherTopicHelp } from './hooks/useTeacherTopicHelp';
-import Icon from '../../../components/common/Icon';
 import { WelcomeShapes } from '../../../components/common/WelcomeShapes';
 import AISuggestedActionCard from './components/AISuggestedActionCard';
 import StudentOverviewCard from './components/StudentOverviewCard';
 import ClassProgressCard from './components/ClassProgressCard';
 import InsightsColumns from './components/InsightsColumns';
 import TeachingInsightsSummaryCard from './components/TeachingInsightsSummaryCard';
+import WeekAtAGlanceCard from '../../../features/week-at-a-glance/components/WeekAtAGlanceCard';
 import { renderLearningPathModal } from './components/modals/LearningPathModals';
 import { renderAssignmentModal } from './components/modals/AssignmentModals';
 import { renderChallengeModal } from './components/modals/ChallengeModals';
@@ -103,26 +103,13 @@ export default function TeacherDashboardScreen({ navigation }: any) {
           searchPlaceholder="Search students, assignments..."
           onMenuPress={() => navigation.openDrawer()}
           notificationCount={allNeedsAttention.length || undefined}
-          actions={
-            <Pressable
-              testID="dashboard-new-assignment"
-              onPress={() => navigation.navigate('TeacherAssignments' as any, { openNew: Date.now() })}
-              accessibilityRole="button"
-              accessibilityLabel="New Assignment"
-              style={(state: any) => [styles.newAssignBtn, isMobile && styles.newAssignCompact, (state.hovered || state.focused) && { borderColor: colors.textHeading }]}
-            >
-              <Icon name="plus" size={isMobile ? 18 : 17} color={colors.textHeading} />
-              {/* On phones the header row is full, so the button shows its icon only. */}
-              {!isMobile && <Text style={styles.newAssignText}>New Assignment</Text>}
-            </Pressable>
-          }
         />
 
         <ScrollView
           testID="dashboard-scroll"
           ref={scrollRef}
           style={styles.scroll}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, isMobile && styles.compactContent]}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchStudents(); }} tintColor={colors.accentYellow} />}
         >
@@ -178,6 +165,9 @@ export default function TeacherDashboardScreen({ navigation }: any) {
             </View>
           </View>
 
+          {/* Week at a Glance — below the top three cards. */}
+          <WeekAtAGlanceCard role="teacher" navigation={navigation} />
+
           {/* AI Suggested Action — web-only on Android/iOS. Contains the
               "Create First Assignment" call-to-action; native teacher flow
               starts from the Assignments screen instead. */}
@@ -226,19 +216,20 @@ export default function TeacherDashboardScreen({ navigation }: any) {
 export const makeStyles = (c: AppColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.bgDark },
   scroll: { flex: 1 },
-  content: { padding: spacing.xl, paddingBottom: 48 },
+  content: { width: '100%', maxWidth: 1660, alignSelf: 'center', padding: 18, paddingBottom: 36, gap: 16 },
+  compactContent: { paddingHorizontal: 12, paddingTop: 12, gap: 12 },
 
   // Website Redesign, Phase 4: the suggested action is a calm card with the
   // homepage shapes in its corner and a burnt-orange / pale-blue primary pill.
   aiCard: {
     backgroundColor: c.cardDark,
-    borderRadius: 22,
+    borderRadius: 17,
     borderWidth: 1,
     borderColor: c.borderColor,
-    padding: spacing.xl,
+    padding: 18,
     overflow: 'hidden',
     position: 'relative',
-    gap: spacing.lg,
+    gap: 12,
     shadowColor: '#302117', shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 8 },
   },
   aiTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, zIndex: 1 },
@@ -247,7 +238,7 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
     backgroundColor: c.tintPeach,
     alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   },
-  aiTag: { fontSize: 12, fontWeight: '700', color: c.textMuted, letterSpacing: 1, marginBottom: 4 },
+  aiTag: { fontSize: 12, fontWeight: '700', color: c.primary, letterSpacing: 0.6, marginBottom: 4 },
   aiTitle: { fontSize: 22, fontWeight: '600', color: c.textHeading, marginBottom: 6, letterSpacing: -0.3, fontFamily: fonts.serif },
   aiSub: { fontSize: 14.5, color: c.textMuted, lineHeight: 21 },
   aiBtnRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
@@ -264,30 +255,29 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md },
   // Website Redesign, Phase 4 — the board's top row of three cards; they wrap
   // to two / one per row as the screen narrows.
-  topRowWrap: { position: 'relative', paddingTop: 30, marginBottom: spacing.xl },
+  topRowWrap: { position: 'relative', paddingTop: 14 },
   topShapes: { position: 'absolute', top: -4, right: 0, width: 250, height: 110 },
-  topRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, alignItems: 'stretch' },
-  topCard: { flexGrow: 1, flexBasis: 300, minWidth: 0, overflow: 'hidden', position: 'relative' },
-  bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, minHeight: 24 },
+  topRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'stretch' },
+  topCard: { flexGrow: 1, flexBasis: 295, minWidth: 0, overflow: 'hidden', position: 'relative' },
+  bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 7, paddingHorizontal: 9, borderRadius: 9 },
   bulletDot: { width: 7, height: 7, borderRadius: 4, marginTop: 7 },
   bulletText: { flex: 1, fontSize: 14, lineHeight: 21, color: c.textMain },
-  newAssignBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 16,
-    borderRadius: 999, borderWidth: 1.5, borderColor: c.borderColor, backgroundColor: c.cardDark,
-  },
-  newAssignText: { fontSize: 14.5, fontWeight: '700', color: c.textHeading },
-  newAssignCompact: { width: 36, minHeight: 36, paddingHorizontal: 0, justifyContent: 'center' },
   flex1: { flex: 1 },
   card: {
     backgroundColor: c.cardDark, borderWidth: 1,
-    borderColor: c.borderColor, borderRadius: 22, padding: 20,
-    shadowColor: '#302117', shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 8 },
+    borderColor: c.borderColor, borderRadius: 17, padding: 15,
+    shadowColor: '#302117', shadowOpacity: 0.08, shadowRadius: 9, shadowOffset: { width: 0, height: 3 },
   },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: spacing.lg, zIndex: 1 },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 12, zIndex: 1 },
   cardTitle: { fontSize: 20, fontWeight: '600', color: c.textHeading, flex: 1, fontFamily: fonts.serif, letterSpacing: -0.2 },
   cardSub: { fontSize: 11, color: c.textDim, marginBottom: spacing.md, fontWeight: '500' },
 
-  bigNumber: { fontSize: 40, fontWeight: '700', color: c.textHeading, letterSpacing: -1 },
+  bigNumber: { fontSize: 26, fontWeight: '800', color: c.textHeading, letterSpacing: -0.5 },
+  overviewTiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  overviewTile: { flexGrow: 1, flexBasis: 112, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 9, borderRadius: 12 },
+  overviewTileInfo: { flex: 1, minWidth: 0 },
+  recentHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 9, backgroundColor: c.tintPeach },
+  recentHeadingText: { fontSize: 14, color: c.textHeading, fontWeight: '700', flex: 1 },
   changeText: { fontSize: 13.5, fontWeight: '600', marginTop: 2, marginBottom: 2 },
   overviewLabel: { fontSize: 13, color: c.textMuted, marginBottom: spacing.md },
   overviewDivider: { height: 1, backgroundColor: c.borderColor, marginBottom: spacing.md },
@@ -313,6 +303,10 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   progressTrack: { height: 5, borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 3 },
   progressTimeLabel: { fontSize: 9, fontWeight: '600', color: c.textDim },
+  progressSummary: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14, padding: 8, borderRadius: 11, backgroundColor: c.tintPeach },
+  progressSummaryItem: { flexGrow: 1, flexBasis: 50, alignItems: 'center' },
+  progressSummaryValue: { fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  progressSummaryLabel: { color: c.textMuted, fontSize: 12 },
 
   insightRow: { flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.md, alignItems: 'flex-start' },
   insightBorder: { borderBottomWidth: 1, borderBottomColor: c.borderColor },
@@ -373,30 +367,26 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   summaryDivider: { width: 1, height: 22, backgroundColor: c.borderColor },
 
   // 3-column insight layout
-  insightCols: {
-    flexDirection: 'row',
-    paddingHorizontal: spacing.sm,
-    paddingBottom: spacing.sm,
-  },
-  insightCol: { flex: 1, paddingHorizontal: spacing.xs },
+  insightCols: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'stretch' },
+  insightCol: { flexGrow: 1, flexBasis: 295, minWidth: 0 },
   insightColBorder: { borderLeftWidth: 1, borderLeftColor: c.borderColor },
   colHeader: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingBottom: 6, marginBottom: 2,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingBottom: 10, marginBottom: 2,
     borderBottomWidth: 1, borderBottomColor: c.borderColor,
   },
-  colHeaderText: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 },
+  colHeaderText: { fontSize: 19, fontFamily: fonts.serif, fontWeight: '700', color: c.textHeading },
   colRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingVertical: 6,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    minHeight: 46, paddingVertical: 7,
   },
   colRowBorder: { borderBottomWidth: 1, borderBottomColor: c.borderColor + '50' },
   colRowIcon: {
     width: 24, height: 24, borderRadius: 7,
     alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   },
-  colRowTitle: { fontSize: 12, fontWeight: '700', color: c.textMain },
-  colRowSub: { fontSize: 10, color: c.textDim, marginTop: 1 },
+  colRowTitle: { fontSize: 13, fontWeight: '700', color: c.textMain },
+  colRowSub: { fontSize: 12, color: c.textMuted, marginTop: 2, lineHeight: 16 },
   colRowStat: { fontSize: 13, fontWeight: '900', letterSpacing: -0.3, flexShrink: 0 },
 
   // Keep tileGrid for modal use (legacy)

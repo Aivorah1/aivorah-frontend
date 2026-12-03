@@ -85,7 +85,7 @@ export function removeStudent(teacherEmail: string, studentId: string): Promise<
   );
 }
 
-export function promoteStudents(teacherEmail: string, body: Record<string, any>): Promise<Response> {
+export function promoteStudents(teacherEmail: string, body: { studentIds: string[]; grade: string }): Promise<Response> {
   return fetch(`${STUDENTS_SERVER_URL}/teacher/${encodeURIComponent(teacherEmail)}/students/promote`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
