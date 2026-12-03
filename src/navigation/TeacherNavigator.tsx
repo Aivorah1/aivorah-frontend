@@ -30,7 +30,7 @@ const TeacherLearningPathsManageScreen = screens.lazyScreen(() => import('../scr
 const TeacherSubjectEditorScreen = screens.lazyScreen(() => import('../screens/teacher/subject-paths/TeacherSubjectEditorScreen'));
 const TeacherSettingsScreen = screens.lazyScreen(() => import('../screens/teacher/settings/TeacherSettingsScreen'));
 const TeacherMessagesScreen = screens.lazyScreen(() => import('@legacy/teacher-legacy/TeacherMessagesScreen'));
-const AnnouncementManagerScreen = screens.lazyScreen(() => import('../screens/shared/announcements/AnnouncementManagerScreen'));
+const AnnouncementManagerScreen = screens.lazyScreen(() => import('../screens/shared/announcements/TeacherAnnouncementEntry'));
 const MyClassesScreen = screens.lazyScreen(() => import('../features/classes/components/MyClassesScreen'));
 const ClassDetailScreen = screens.lazyScreen(() => import('../features/classes/components/ClassDetailScreen'));
 const TimetableScreen = screens.lazyScreen(() => import('../screens/shared/timetable/TimetableScreen'));

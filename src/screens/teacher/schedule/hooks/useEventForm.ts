@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import type { ScheduleEvent, StudentItem, TargetStudents } from '../types';
 import { createEvent, updateEvent } from '../services/scheduleService';
@@ -8,11 +8,13 @@ interface UseEventFormArgs {
   todayISO: string;
   userEmail?: string;
   students: StudentItem[];
-  setEventsMap: React.Dispatch<React.SetStateAction<Record<string, ScheduleEvent[]>>>;
+  setEventsMap?: React.Dispatch<React.SetStateAction<Record<string, ScheduleEvent[]>>>;
   removeEvent: (id: string, dateStr: string) => Promise<void>;
+  onSaved?: () => void;
+  teacherWorkspace?: boolean;
 }
 
-export function useEventForm({ todayISO, userEmail, students, setEventsMap, removeEvent }: UseEventFormArgs) {
+export function useEventForm({ todayISO, userEmail, students, setEventsMap, removeEvent, onSaved, teacherWorkspace }: UseEventFormArgs) {
   const [modalVisible, setModalVisible] = useState(false);
   const [modalDate, setModalDate] = useState(todayISO);
   const [newTitle, setNewTitle] = useState('');
@@ -28,6 +30,8 @@ export function useEventForm({ todayISO, userEmail, students, setEventsMap, remo
   const [selectedEvent, setSelectedEvent] = useState<any | null>(null);
   const [saveError, setSaveError] = useState('');
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const pending = useRef(false);
 
   function resetModalForm() {
     setNewTitle(''); setNewNote(''); setNewTag('Live Class / Lesson');
@@ -93,7 +97,9 @@ export function useEventForm({ todayISO, userEmail, students, setEventsMap, remo
   }
 
   async function saveEvent() {
+    if (pending.current) return;
     if (!newTitle.trim()) { setSaveError('Please enter an event title.'); return; }
+    if (targetStudents === 'specific' && !selectedStudent) { setSaveError('Choose a student for this event.'); return; }
     const assignTo = targetStudents === 'all' ? 'all' : (selectedStudent?.id ?? 'all');
     const payload = {
       title:     newTitle,
@@ -105,14 +111,15 @@ export function useEventForm({ todayISO, userEmail, students, setEventsMap, remo
       note:      newNote,
       studentId: assignTo,
     };
+    pending.current = true;
     setSaving(true); setSaveError('');
     try {
       if (editingEventId) {
-        const res = await updateEvent(editingEventId, payload);
+        const res = await updateEvent(editingEventId, payload, teacherWorkspace);
         if (res.ok) {
           const updated = await res.json().catch(() => null);
           const merged = (updated && updated.id) ? updated : { ...payload, id: editingEventId, createdBy: 'teacher', creatorEmail: userEmail || '' };
-          setEventsMap(prev => {
+          setEventsMap?.(prev => {
             const next: Record<string, ScheduleEvent[]> = {};
             for (const key of Object.keys(prev)) next[key] = prev[key].filter(e => e.id !== editingEventId);
             next[modalDate] = [...(next[modalDate] ?? []), merged];
@@ -120,21 +127,23 @@ export function useEventForm({ todayISO, userEmail, students, setEventsMap, remo
           });
           resetModalForm();
           setSaving(false); setModalVisible(false);
+          onSaved?.();
         } else {
           const body = await res.json().catch(() => ({}));
           setSaveError(body.error ?? `Server error ${res.status}`);
           setSaving(false);
         }
       } else {
-        const res = await createEvent({ ...payload, createdBy: 'teacher', creatorEmail: userEmail || '' });
+        const res = await createEvent({ ...payload, createdBy: 'teacher', creatorEmail: userEmail || '' }, teacherWorkspace);
         if (res.ok) {
           const ev = await res.json();
-          setEventsMap(prev => ({
+          setEventsMap?.(prev => ({
             ...prev,
             [modalDate]: [...(prev[modalDate] ?? []), ev],
           }));
           resetModalForm();
           setSaving(false); setModalVisible(false);
+          onSaved?.();
         } else {
           const body = await res.json().catch(() => ({}));
           setSaveError(body.error ?? `Server error ${res.status}`);
@@ -144,6 +153,8 @@ export function useEventForm({ todayISO, userEmail, students, setEventsMap, remo
     } catch (err: any) {
       setSaveError(err?.message ?? 'Network error — is the server running?');
       setSaving(false);
+    } finally {
+      pending.current = false;
     }
   }
 
@@ -170,8 +181,17 @@ export function useEventForm({ todayISO, userEmail, students, setEventsMap, remo
       );
     });
     if (!ok) return;
-    await removeEvent(ev.id, ev.date);
-    setSelectedEvent(null);
+    if (pending.current) return;
+    pending.current = true;
+    setDeleteError('');
+    try {
+      await removeEvent(ev.id, ev.date);
+      setSelectedEvent(null);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete this event.');
+    } finally {
+      pending.current = false;
+    }
   }
 
   return {
@@ -179,7 +199,7 @@ export function useEventForm({ todayISO, userEmail, students, setEventsMap, remo
     newTitle, setNewTitle, newStartTime, setNewStartTime, newEndTime, setNewEndTime,
     isAllDay, setIsAllDay, newType, setNewType, newTag, setNewTag, newNote, setNewNote,
     targetStudents, setTargetStudents, selectedStudent, setSelectedStudent,
-    saving, selectedEvent, setSelectedEvent, saveError, setSaveError,
+    saving, selectedEvent, setSelectedEvent: (event: any) => { setDeleteError(''); setSelectedEvent(event); }, saveError, setSaveError, deleteError,
     editingEventId, studentSearch, setStudentSearch,
     resetModalForm, closeModal, openModal, openEditModal, saveEvent, confirmDeleteEvent,
   };

@@ -25,7 +25,7 @@ import SCHOOL_ADMIN_SERVER_URL from '../../config/schoolAdminServerUrl';
 import { isAdminEmail } from '../../constants/adminEmails';
 import { SwitchProfile } from './SwitchProfile';
 import Icon from './Icon';
-import BrandLogo from './BrandLogo';
+import BrandLogo, { BrandWordmark } from './BrandLogo';
 
 const STUDENT_NAV_ITEMS = [
   { label: 'Dashboard',        icon: 'layout-grid',         screen: 'Dashboard',          group: 'MENU',    premium: false },
@@ -76,8 +76,6 @@ const TEACHER_NAV_ITEMS = [
   { label: 'Timetable', icon: 'columns', screen: 'Timetable', group: 'CLASS' },
   // "School Policies" is the Resources page (Library), unchanged — only its menu label differs for teachers.
   { label: 'School Policies', icon: 'folder', screen: 'Resources', group: 'RESOURCES' },
-  { label: 'Student Report', icon: 'file-text', screen: 'TeacherStudentReport', group: 'RESOURCES' },
-  { label: 'Student Progress', icon: 'bar-chart-2', screen: 'TeacherProgress', group: 'RESOURCES' },
   // Its own page (blank until a Portfolio feature exists).
   { label: 'Portfolio', icon: 'image', screen: 'TeacherPortfolio', group: 'RESOURCES' },
   { label: 'Assignments', icon: 'check-square', screen: 'TeacherAssignments', group: 'MANAGE', childScreens: ['TeacherPrepareWorksheet'] },
@@ -87,7 +85,6 @@ const TEACHER_NAV_ITEMS = [
   { label: 'Messages', icon: 'message-square', screen: 'TeacherMessages', group: 'MANAGE' },
   { label: 'Professional Development', icon: 'briefcase', screen: 'TeacherLearningPaths', group: 'MANAGE' },
   { label: 'Announcements', icon: 'volume-2', screen: 'TeacherAnnouncements', group: 'MANAGE' },
-  { label: 'Send Announcement', icon: 'edit-3', screen: 'AnnouncementManager', group: 'MANAGE' },
   { label: 'Help Center', icon: 'help-circle', screen: 'TeacherHelp', group: 'SYSTEM' },
   { label: 'Settings', icon: 'settings', screen: 'TeacherSettings', group: 'SYSTEM' },
 ];
@@ -280,7 +277,7 @@ export default function Sidebar({ currentScreen, onNavigate }: SidebarProps) {
       <View style={[styles.logoRow, collapsed && styles.logoRowCollapsed]}>
         <TouchableOpacity style={[styles.logo, collapsed && { paddingLeft: 0 }]} activeOpacity={0.7} onPress={goToDashboard} accessibilityRole="button" accessibilityLabel="Go to your dashboard" testID="logo-home">
           <BrandLogo height={Platform.OS === 'web' ? undefined : isStudentRole ? 40 : 34} />
-          {!collapsed && <Text style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</Text>}
+          {!collapsed && <BrandWordmark style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</BrandWordmark>}
         </TouchableOpacity>
         {canCollapse && (
           <TouchableOpacity

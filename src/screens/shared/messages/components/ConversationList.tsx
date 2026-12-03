@@ -34,15 +34,19 @@ interface Props {
   onOpenChannel: (ch: Channel) => void;
   onOpenConversation: (c: Conversation) => void;
   onAivorahBannerPress: () => void;
+  teacherTabs?: { value: 'convo' | 'channel'; onChange: (value: 'convo' | 'channel') => void };
+  onNewChat?: () => void;
+  onNewGroup?: () => void;
+  activeChannelId?: string;
 }
 
 export default function ConversationList({
   colors, styles, userRole, compact, loadingConvos, unifiedInbox, activeConvoEmail,
   convoFilter, setConvoFilter, convoSearch, setConvoSearch, showChannels,
   channels, totalUnread, conversations, newBtnRef, onNewPress,
-  onOpenChannel, onOpenConversation, onAivorahBannerPress,
+  onOpenChannel, onOpenConversation, onAivorahBannerPress, teacherTabs, onNewChat, onNewGroup, activeChannelId,
 }: Props) {
-  const newButton = userRole !== 'student' && (
+  const newButton = !teacherTabs && userRole !== 'student' && (
     <TouchableOpacity testID="messages-new-button" ref={newBtnRef}
       style={[styles.newBtn, compact && styles.compactNewBtn]} onPress={onNewPress}
       activeOpacity={0.7} accessibilityRole="button">
@@ -54,7 +58,7 @@ export default function ConversationList({
   return (
     <View style={[styles.sidebar, compact && styles.sidebarCompact]}>
       {/* Big header */}
-      {!compact && <View style={styles.sidebarHeader}>
+      {!compact && !teacherTabs && <View style={styles.sidebarHeader}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Feather name="star" size={20} color={colors.accentYellow} />
           <View>
@@ -64,6 +68,27 @@ export default function ConversationList({
         </View>
         {newButton}
       </View>}
+      {teacherTabs && <>
+        <View accessibilityRole="tablist" style={styles.teacherTabRow}>
+          {([['convo', 'Individual Chats', 'user'], ['channel', 'Group Messages', 'users']] as const).map(([key, title, icon]) => {
+            const active = teacherTabs.value === key;
+            return <TouchableOpacity key={key} accessibilityRole="tab" accessibilityLabel={title}
+              accessibilityState={{ selected: active }} onPress={() => teacherTabs.onChange(key)}
+              style={[styles.teacherTab, active && styles.teacherPrimary]}>
+              <Feather name={icon} size={15} color={active ? '#fff' : colors.textMain} />
+              <Text style={[styles.teacherLabel, active && styles.teacherWhite]}>{title}</Text>
+            </TouchableOpacity>;
+          })}
+        </View>
+        <View style={styles.teacherTabRow}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="New Chat" style={[styles.teacherTab, styles.teacherPrimary]} onPress={onNewChat}>
+            <Feather name="plus" size={15} color="#fff" /><Text style={[styles.teacherLabel, styles.teacherWhite]}>New Chat</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="New Group" style={styles.teacherTab} onPress={onNewGroup}>
+            <Feather name="users" size={15} color={colors.textMain} /><Text style={styles.teacherLabel}>New Group</Text>
+          </TouchableOpacity>
+        </View>
+      </>}
 
       {/* Search — filters conversations & channels by name, WhatsApp-style. */}
       <View style={styles.convoSearchBar}>
@@ -90,7 +115,7 @@ export default function ConversationList({
       >
         {(showChannels ? (['all', 'unread', 'staff'] as const) : (['all', 'unread', 'starred'] as const)).map(tab => {
           const chUnread = channels.reduce((n, c) => n + c.unread, 0);
-          const count = tab === 'all' ? conversations.length + channels.length
+          const count = teacherTabs ? null : tab === 'all' ? conversations.length + channels.length
             : tab === 'unread' ? totalUnread + chUnread
             : tab === 'staff' ? channels.filter(c => c.category === 'staff').length + conversations.filter(c => ['teacher', 'school_admin'].includes(c.otherRole)).length
             : conversations.filter(c => isAivorah(c)).length; // 'starred' tab (student-only path)
@@ -100,7 +125,7 @@ export default function ConversationList({
             <TouchableOpacity key={tab} testID={`messages-filter-${tab}`} style={[styles.filterTab, active && styles.filterTabActive]} onPress={() => setConvoFilter(tab)} activeOpacity={0.7}>
               <Feather name={icon as any} size={11} color={active ? colors.accentYellow : colors.textDim} />
               <Text style={[styles.filterTabText, compact && styles.compactFilterText, active && styles.filterTabTextActive]}>{tab.charAt(0).toUpperCase() + tab.slice(1)}</Text>
-              {count > 0 && <View style={[styles.filterBadge, active && styles.filterBadgeActive]}><Text style={[styles.filterBadgeText, active && { color: '#0B0B0B' }]}>{count}</Text></View>}
+              {!!count && <View style={[styles.filterBadge, active && styles.filterBadgeActive]}><Text style={[styles.filterBadgeText, active && { color: '#0B0B0B' }]}>{count}</Text></View>}
             </TouchableOpacity>
           );
         })}
@@ -114,8 +139,8 @@ export default function ConversationList({
       ) : unifiedInbox.length === 0 ? (
         <View style={styles.emptyState}>
           <Feather name="message-square" size={32} color={colors.textDim} />
-          <Text style={styles.emptyText}>No messages yet</Text>
-          {userRole !== 'student' && (
+          <Text style={styles.emptyText}>{teacherTabs ? (convoSearch ? 'No conversations match your search' : teacherTabs.value === 'channel' ? 'No group conversations to show' : 'No individual chats to show') : 'No messages yet'}</Text>
+          {!teacherTabs && userRole !== 'student' && (
             <Text style={styles.emptySubText}>Tap <Text style={{ color: colors.accentYellow }}>New</Text> to start a conversation</Text>
           )}
           {userRole === 'student' && (
@@ -125,7 +150,7 @@ export default function ConversationList({
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ flex: 1, minHeight: 0 }}>
           {unifiedInbox.map((item) => item.kind === 'channel' ? (
-            <TouchableOpacity key={item.key} style={styles.chRow} onPress={() => onOpenChannel(item.data)} activeOpacity={0.75}>
+            <TouchableOpacity key={item.key} accessibilityRole="button" accessibilityState={{ selected: item.data.id === activeChannelId }} style={[styles.chRow, teacherTabs && item.data.id === activeChannelId && styles.teacherSelected]} onPress={() => onOpenChannel(item.data)} activeOpacity={0.75}>
               <View style={[styles.chBadge, { backgroundColor: pastelBg(item.data.name) }]}><Feather name={isGroupIcon(item.data.iconLabel) ? item.data.iconLabel : 'users'} size={18} color={pastelText(item.data.name)} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

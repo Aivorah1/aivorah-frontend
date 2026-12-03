@@ -2,7 +2,7 @@
  * NotificationBanner — slides in from the top when a new notification arrives.
  * Shows for 5 seconds then auto-dismisses. Tapping it navigates to the source.
  */
-import { BrandLockup } from './BrandLogo';
+import { BrandLockup, BrandWordmark } from './BrandLogo';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
@@ -165,7 +165,7 @@ export default function NotificationBanner({ onNavigate }: Props) {
         {/* Text */}
         <View style={styles.textWrap}>
           <View style={styles.titleRow}>
-            <BrandLockup height={18}><Text style={[styles.appName, { color: colors.accentYellow, fontWeight: '800' }]}>AIVORAH</Text></BrandLockup>
+            <BrandLockup height={18}><BrandWordmark style={[styles.appName, { color: colors.accentYellow, fontWeight: '800' }]}>AIVORAH</BrandWordmark></BrandLockup>
             <Text style={[styles.timeText, { color: colors.textDim }]}>now</Text>
           </View>
           <Text style={[styles.title, { color: colors.textMain }]} numberOfLines={1}>{title}</Text>

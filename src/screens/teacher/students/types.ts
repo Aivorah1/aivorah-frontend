@@ -5,13 +5,16 @@ export type Student = {
   name: string;
   email: string;
   grade: string;
+  section?: string | null;
+  class?: string | null;
   subject: string;
-  curriculum: string;
+  curriculum: string | null;
   xpPoints: number;
   level: number;
   currentStreak: number;
   studyTime: number;
   completedTopics: string[];
+  totalTopics?: number | null;
   progressPct: number;
   assignmentsDone: number;
   lastActive: string;
@@ -32,10 +35,6 @@ export interface StudentStats {
   inactive: number;
   streakRisk: number;
   topPerformers: number;
-  avgProgress: number;
-}
-
-export interface Teaches {
-  grade: string;
-  curriculum: string;
+  avgProgress: number | null;
+  bestStreak: number | null;
 }

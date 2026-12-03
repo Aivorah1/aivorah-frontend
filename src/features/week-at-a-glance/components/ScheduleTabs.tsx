@@ -22,10 +22,10 @@ const isTab = (v: unknown): v is ScheduleTab => v === 'week' || v === 'calendar'
  * Drawer screens stay mounted, so a later navigate(..., { tab, openedAt }) must
  * switch the tab too — openedAt makes every such navigation a new request.
  */
-export function useScheduleTab(route: any): [ScheduleTab, (t: ScheduleTab) => void] {
+export function useScheduleTab(route: any, teacherCalendar = false): [ScheduleTab, (t: ScheduleTab) => void] {
   const p = route?.params || {};
-  const requested: ScheduleTab | null = p.highlightId ? 'calendar' : isTab(p.tab) ? p.tab : null;
-  const [tab, setTab] = useState<ScheduleTab>(requested ?? 'calendar');
+  const requested: ScheduleTab | null = p.highlightId ? 'calendar' : teacherCalendar && p.tab === 'timetable' ? 'calendar' : isTab(p.tab) ? p.tab : null;
+  const [tab, setTab] = useState<ScheduleTab>(requested ?? (teacherCalendar ? 'week' : 'calendar'));
   // A new navigation request switches the tab (state adjusted during render,
   // as React recommends for "reset when a prop changes" — no effect needed).
   const requestKey = `${requested}|${p.openedAt ?? ''}|${p.highlightId ?? ''}`;
@@ -37,13 +37,15 @@ export function useScheduleTab(route: any): [ScheduleTab, (t: ScheduleTab) => vo
   return [tab, setTab];
 }
 
-export default function ScheduleTabs({ value, onChange }: { value: ScheduleTab; onChange: (t: ScheduleTab) => void }) {
+type TabsProps = { value: ScheduleTab; onChange: (t: ScheduleTab) => void; hideTimetable?: boolean };
+
+export default function ScheduleTabs({ value, onChange, hideTimetable }: TabsProps) {
   const { colors } = useTheme();
   const isPhone = useWindowDimensions().width < 600;
   const s = useMemo(() => makeStyles(colors, isPhone), [colors, isPhone]);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.scroller} contentContainerStyle={s.row} accessibilityRole="tablist">
-      {TABS.map((t) => {
+      {TABS.filter(t => !hideTimetable || t.key !== 'timetable').map((t) => {
         const active = value === t.key;
         return (
           <TouchableOpacity
@@ -51,6 +53,7 @@ export default function ScheduleTabs({ value, onChange }: { value: ScheduleTab; 
             style={[s.tab, active && s.tabActive]}
             onPress={() => onChange(t.key)}
             accessibilityRole="tab"
+            accessibilityLabel={t.label}
             accessibilityState={{ selected: active }}
             testID={`schedule-tab-${t.key}`}
           >
@@ -64,7 +67,7 @@ export default function ScheduleTabs({ value, onChange }: { value: ScheduleTab; 
 }
 
 // Kept as a plain View wrapper so screens can place it under their header.
-export function ScheduleTabsBar(props: { value: ScheduleTab; onChange: (t: ScheduleTab) => void }) {
+export function ScheduleTabsBar(props: TabsProps) {
   const { colors } = useTheme();
   const isPhone = useWindowDimensions().width < 600;
   return (

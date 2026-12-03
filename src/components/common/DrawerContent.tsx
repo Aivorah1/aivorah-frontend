@@ -22,7 +22,7 @@ import { getAvatarGradient, getAvatarIcon } from '../../constants/avatarStyles';
 import { roleLabel } from '../../constants/roleLabels';
 import { SwitchProfile } from './SwitchProfile';
 import Icon from './Icon';
-import BrandLogo from './BrandLogo';
+import BrandLogo, { BrandWordmark } from './BrandLogo';
 import { useFocusEffect } from '@react-navigation/native';
 import SCHOOL_ADMIN_SERVER_URL from '../../config/schoolAdminServerUrl';
 import { isAdminEmail } from '../../constants/adminEmails';
@@ -93,7 +93,6 @@ const TEACHER_NAV_ITEMS = [
   { label: 'Timetable', icon: 'columns', screen: 'Timetable', group: 'CLASS' },
   // Same as Sidebar.tsx: "School Policies" is the Resources page, unchanged.
   { label: 'School Policies', icon: 'folder', screen: 'Resources', group: 'RESOURCES' },
-  { label: 'Student Report', icon: 'file-text', screen: 'TeacherStudentReport', group: 'RESOURCES' },
   { label: 'Portfolio', icon: 'image', screen: 'TeacherPortfolio', group: 'RESOURCES' },
   { label: 'Assignments', icon: 'check-square', screen: 'TeacherAssignments', group: 'MANAGE' },
   { label: 'Challenges', icon: 'target', screen: 'TeacherChallenges', group: 'MANAGE' },
@@ -102,8 +101,6 @@ const TEACHER_NAV_ITEMS = [
   { label: 'Messages', icon: 'message-square', screen: 'TeacherMessages', group: 'MANAGE' },
   { label: 'Professional Development', icon: 'briefcase', screen: 'TeacherLearningPaths', group: 'MANAGE' },
   { label: 'Announcements', icon: 'volume-2', screen: 'TeacherAnnouncements', group: 'MANAGE' },
-  { label: 'Send Announcement', icon: 'edit-3', screen: 'AnnouncementManager', group: 'MANAGE' },
-  { label: 'Student Progress', icon: 'bar-chart-2', screen: 'TeacherProgress', group: 'MANAGE' },
   { label: 'Help Center', icon: 'help-circle', screen: 'TeacherHelp', group: 'SYSTEM' },
   { label: 'Settings', icon: 'settings', screen: 'TeacherSettings', group: 'SYSTEM' },
 ];
@@ -249,7 +246,7 @@ export default function DrawerContent(props: any) {
       <View style={isStudentRole ? styles.logoRow : null}>
       <TouchableOpacity style={styles.logo} activeOpacity={0.7} onPress={goToDashboard} accessibilityRole="button" accessibilityLabel="Go to your dashboard" testID="logo-home">
           <BrandLogo height={Platform.OS === 'web' ? 28 : isStudentRole ? 40 : 34} />
-        <Text style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</Text>
+        <BrandWordmark style={isStudentRole ? styles.wordmark : styles.logoText}>Aivorah</BrandWordmark>
       </TouchableOpacity>
       {isStudentRole && (
         <TouchableOpacity

@@ -1,6 +1,5 @@
-/** Teacher workspace and student/family portfolio for one grade and section. */
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../../../context/AuthContext';
 import Header from '../../../components/common/Header';
@@ -9,231 +8,238 @@ import { useTheme } from '../../../context/ThemeContext';
 import { fonts, type AppColors } from '../../../theme';
 import PortfolioFeed, { ClassPortfolioFeed } from '../../class-portfolio/components/PortfolioFeed';
 import { usePortfolioPosts } from '../../class-portfolio/hooks/usePortfolioPosts';
-import { fetchClassWorkspace, type ClassWorkspace } from '../../class-portfolio/api/classPortfolioApi';
+import { fetchClassWorkspace, type ClassWorkspace, type PortfolioPost } from '../../class-portfolio/api/classPortfolioApi';
+import WeekAtAGlanceCard from '../../week-at-a-glance/components/WeekAtAGlanceCard';
+import StudentReportScreen from '../../../screens/teacher/student-report/StudentReportScreen';
+import TeacherStudentProgressScreen from '../../../screens/teacher/student-progress/TeacherStudentProgressScreen';
+import { useStudentProgress } from '../../../screens/teacher/student-progress/hooks/useStudentProgress';
+import { useStudentRoster } from '../../../screens/teacher/student-progress/hooks/useStudentRoster';
+import { computeSubjectSummary } from '../../../screens/teacher/student-progress/utils/subjectSummary';
+import { resolveStudentStatus } from '../../../utils/studentStatus';
 import ClassResources from './ClassResources';
 
 const tabs = [
-  ['overview', 'Overview', 'home'], ['feed', 'Class Feed', 'message-square'], ['students', 'Students', 'users'],
-  ['evidence', 'Learning Evidence', 'layers'], ['resources', 'Resources', 'folder'], ['reports', 'Reports', 'bar-chart-2'],
+  ['overview', 'Overview', 'home'],
+  ['feed', 'Class Feed', 'message-square'],
+  ['reports', 'Student Reports', 'file-text'],
+  ['progress', 'Student Progress', 'bar-chart-2'],
 ] as const;
 type ClassTab = typeof tabs[number][0];
+type ClassScope = { grade: string; section: string };
 type Icon = React.ComponentProps<typeof Feather>['name'];
+type Styles = ReturnType<typeof makeStyles>;
 
 export default function ClassDetailScreen({ navigation, route }: any) {
   const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { grade, section, label, code, classTeacherEmail, postId } = route?.params || {};
   const { user } = useAuth();
-  const isTeacher = user?.role === 'teacher';
-
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const params = route?.params || {};
+  const { grade, section, label, code, classTeacherEmail, postId } = params;
+  const title = label || [grade, section].filter(Boolean).join(' ') || 'Class';
+  const teacher = user?.role === 'teacher';
   return (
     <ScreenLayout>
       <View style={styles.screen}>
-        <Header title={label || [grade, section].filter(Boolean).join(' ') || 'Class'} subtitle={isTeacher ? undefined : code || ''} onMenuPress={() => navigation?.openDrawer?.()} />
-        {isTeacher && grade ? (
-          <TeacherClassWorkspace key={JSON.stringify([grade, section, postId, user?.email])}
-            grade={grade} section={section || ''} label={label || [grade, section].filter(Boolean).join(' ')}
-            email={user?.email || ''} classTeacherEmail={classTeacherEmail} postId={postId}
-            navigation={navigation} colors={colors} styles={styles}
-          />
+        <Header title={title} subtitle={teacher ? 'Class activity, reports and learning progress' : code || ''}
+          onMenuPress={() => navigation?.openDrawer?.()} />
+        {teacher && grade ? (
+          <TeacherClassWorkspace key={JSON.stringify([grade, section, params.tab, postId, params.studentId, params.skillNonce, user?.email])}
+            params={params} scope={{ grade, section: section || '' }} email={user?.email || ''}
+            navigation={navigation} colors={colors} styles={styles} />
         ) : <PortfolioFeed grade={grade} section={section} classTeacherEmail={classTeacherEmail} initialOpenPostId={postId} />}
       </View>
     </ScreenLayout>
   );
 }
 
-function TeacherClassWorkspace({ grade, section, label, email, classTeacherEmail, postId, navigation, colors, styles }: {
-  grade: string; section: string; label: string; email: string; classTeacherEmail?: string; postId?: string;
-  navigation: any; colors: AppColors; styles: ReturnType<typeof makeStyles>;
+function TeacherClassWorkspace({ scope, params, email, navigation, colors, styles }: {
+  scope: ClassScope; params: any; email: string; navigation: any; colors: AppColors; styles: Styles;
 }) {
-  const { width } = useWindowDimensions();
-  const wide = width >= 1120;
-  const [tab, setTab] = useState<ClassTab>(postId ? 'feed' : 'overview');
+  const { grade, section } = scope;
+  const classScope = useMemo(() => ({ grade, section }), [grade, section]);
+  const startTab = tabs.find(([key]) => key === params.tab)?.[0];
+  const [tab, setTab] = useState<ClassTab>(params.postId ? 'feed' : startTab || 'overview');
+  const [postId, setPostId] = useState<string | undefined>(params.postId);
+  const [studentId, setStudentId] = useState<string | undefined>(params.studentId);
+  const [filterAttention, setFilterAttention] = useState(false);
   const [data, setData] = useState<ClassWorkspace>();
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [search, setSearch] = useState('');
-  const [portfolioStudent, setPortfolioStudent] = useState<ClassWorkspace['students'][number]>();
-  const [evidenceFilter, setEvidenceFilter] = useState<'all' | 'project' | 'achievement'>('all');
+  const [resources, setResources] = useState(false);
   const model = usePortfolioPosts(grade, section, email);
-
-  useEffect(() => navigation?.addListener?.('focus', () => setRevision((n) => n + 1)), [navigation]);
-
+  useEffect(() => navigation?.addListener?.('focus', () => setRevision(n => n + 1)), [navigation]);
   useEffect(() => {
     if (!email) return;
     let active = true;
     fetchClassWorkspace(grade, section)
-      .then((workspace) => { if (active) { setData(workspace); setError(''); } })
-      .catch((err) => { if (active) setError(err.message || 'Could not load the class.'); });
+      .then(value => { if (active) { setData(value); setError(''); } })
+      .catch(err => { if (active) setError(err.message || 'Could not load class activity.'); });
     return () => { active = false; };
   }, [email, grade, section, revision]);
 
-  function goTo(screen: string, params = {}) {
-    navigation?.navigate?.(screen, { grade, section, ...params });
+  const navigate = (screen: string, extras = {}) => navigation?.navigate?.(screen, { grade, section, ...extras });
+  const embeddedNavigation = {
+    ...navigation,
+    setParams: (next: { studentId?: string }) => setStudentId(next.studentId),
+    navigate: (screen: string, next: any) => {
+      if (screen === 'TeacherProgress') { setStudentId(next?.studentId); setTab('progress'); }
+      else if (screen === 'TeacherStudentReport') { setStudentId(next?.studentId); setTab('reports'); }
+      else navigation.navigate(screen, next);
+    },
+  };
+  function pickTab(next: ClassTab) {
+    setTab(next); setResources(false); setStudentId(undefined); setFilterAttention(false);
   }
-  const openReports = () => goTo('TeacherStudentReport');
-  const feedProps = { grade, section, classTeacherEmail, model, workspace: data };
-  const published = model.posts.filter((post) => post.status === 'published');
-  const query = search.trim().toLowerCase();
-  const roster = data?.students.filter((student) => student.name.toLowerCase().includes(query)) || [];
-  function openEvidence(kind: 'project' | 'achievement') {
-    setEvidenceFilter(kind);
-    setTab('evidence');
-  }
-  const metrics = [
-    { label: 'Students', icon: 'users', value: data?.students.length, tint: colors.accentYellow, onPress: () => setTab('students') },
-    { label: 'Assignments', icon: 'clipboard', value: data?.assignmentCount, tint: colors.accentBlue, onPress: () => goTo('TeacherAssignments') },
-    { label: 'Projects', icon: 'layers', value: model.loading || model.error ? undefined : published.filter((post) => post.kind === 'project').length, tint: colors.accentGreen, onPress: () => openEvidence('project') },
-    { label: 'Achievements', icon: 'award', value: model.loading || model.error ? undefined : published.filter((post) => post.kind === 'achievement').length, tint: colors.accentBlue, onPress: () => openEvidence('achievement') },
-  ] as const;
-
-  function action(title: string, icon: Icon, onPress: () => void, testID?: string) {
-    return <TouchableOpacity key={title} testID={testID} style={styles.reportsBtn} onPress={onPress} accessibilityRole="button">
-      <Feather name={icon} size={15} color={colors.accentYellow} />
-      <Text style={styles.reportsText}>{title}</Text>
-    </TouchableOpacity>;
-  }
-  const rosterStatus = error
-    ? <View style={styles.wrap}><Text style={styles.muted}>{error}</Text>{action('Retry', 'refresh-cw', () => setRevision((n) => n + 1))}</View>
-    : !data ? <Text style={styles.muted}>Loading class…</Text> : null;
 
   return <>
-    <View style={styles.navigation}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
-        {tabs.map(([key, title, icon]) => (
-          <TouchableOpacity key={key} style={[styles.tab, tab === key && styles.tabActive]} accessibilityRole="tab" accessibilityLabel={title} accessibilityState={{ selected: tab === key }}
-            onPress={() => { setTab(key); setPortfolioStudent(undefined); setEvidenceFilter('all'); }}>
-            <Feather name={icon} size={15} color={tab === key ? colors.onPrimary : colors.textMuted} />
-            <Text style={[styles.tabText, tab === key && { color: colors.onPrimary }]}>{title}</Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-      {action('Student Reports', 'file-text', openReports, 'class-student-reports')}
+    <View style={styles.tabs} accessibilityRole="tablist">
+      {tabs.map(([key, title, icon]) => (
+        <TouchableOpacity key={key} testID={key === 'reports' ? 'class-student-reports' : `class-tab-${key}`}
+          style={[styles.tab, tab === key && styles.tabActive]} accessibilityRole="tab" accessibilityLabel={title}
+          accessibilityState={{ selected: tab === key }} onPress={() => pickTab(key)}>
+          <Feather name={icon} size={16} color={tab === key ? '#fff' : colors.textMuted} />
+          <Text style={[styles.label, tab === key && styles.activeText]}>{title}</Text>
+        </TouchableOpacity>
+      ))}
     </View>
-    {tab === 'overview' && (
-      <ScrollView style={styles.screen} contentContainerStyle={styles.page}>
-        <View style={styles.hero}>
-          <View style={styles.heroIcon}><Feather name="book-open" size={28} color={colors.accentBlue} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.heroTitle}>{label}</Text>
-            <Text style={styles.muted}>{[data && `${data.students.length} students`, data?.academicYear && `Academic year ${data.academicYear}`].filter(Boolean).join('  ·  ') || 'Classroom'}</Text>
-          </View>
+    {tab === 'overview' && (resources ? (
+      <>
+        <View style={styles.resourceHeader}>
+          <Action title="Back to overview" icon="arrow-left" onPress={() => setResources(false)} styles={styles} colors={colors} />
+          <Text style={styles.heading}>Class resources</Text>
         </View>
-        {rosterStatus}
-        <View style={styles.wrap}>
-          {metrics.map(({ label: metric, value, tint, icon, onPress }) => (
-            <TouchableOpacity key={metric} style={[styles.metric, { backgroundColor: tint + '12', borderColor: tint + '45' }]} onPress={onPress} accessibilityRole="button">
-              <View style={[styles.metricIcon, { backgroundColor: tint + '20' }]}><Feather name={icon} size={19} color={tint} /></View>
-              <View><Text style={styles.metricValue}>{value ?? '—'}</Text><Text style={styles.muted}>{metric}</Text></View>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <View style={[styles.overviewColumns, wide && { flexDirection: 'row' }]}>
-          <View style={wide ? { flex: 2, minWidth: 0 } : undefined}>
-            <ClassPortfolioFeed key="overview" {...feedProps} variant="overview" />
-          </View>
-          <View style={wide ? { flex: 1, gap: 12, minWidth: 0 } : { gap: 12 }}>
-            <View style={styles.panel}>
-              <Text style={styles.heading}>Upcoming class actions</Text>
-              {data && data.upcoming.length === 0 && <Text style={styles.muted}>No upcoming class actions.</Text>}
-              {data?.upcoming.slice(0, 5).map((item) => (
-                <TouchableOpacity key={item.id} style={styles.line} accessibilityRole="button"
-                  onPress={() => item.type === 'assignment' ? goTo('TeacherAssignments') : goTo('TeacherSchedule')}>
-                  <Feather name={item.type === 'assignment' ? 'clipboard' : 'calendar'} size={17} color={colors.accentYellow} />
-                  <View style={{ flex: 1 }}><Text style={styles.itemTitle}>{item.title}</Text><Text style={styles.muted}>{new Date(`${item.date}T12:00:00`).toLocaleDateString()}{item.time ? ` · ${item.time}` : ''}</Text></View>
-                  <Feather name="chevron-right" size={15} color={colors.textMuted} />
-                </TouchableOpacity>
-              ))}
-              {action('Open schedule', 'calendar', () => goTo('TeacherSchedule'))}
-            </View>
-            <View style={styles.panel}>
-              <Text style={styles.heading}>Quick actions</Text>
-              <View style={styles.wrap}>
-                {action('Create Assignment', 'edit-3', () => goTo('TeacherAssignments', { openNew: true }))}
-                {action('Class Resources', 'folder', () => setTab('resources'))}
-                {action('Record Attendance', 'check-square', () => goTo('TeacherAttendance'))}
-                {action('View Reports', 'bar-chart-2', () => setTab('reports'))}
-              </View>
-            </View>
-            {data && <View style={styles.panel}>
-              <Text style={styles.heading}>Class insights</Text>
-              <Text style={styles.itemTitle}>{data.completedAssignments} of {data.assignmentCount} assignments completed</Text>
-              <Text style={styles.muted}>{new Set(published.flatMap((post) => post.tags.map((tag) => tag.studentId)).filter((id) => data.students.some((student) => student.id === id))).size} students tagged in published posts</Text>
-            </View>}
-          </View>
-        </View>
-      </ScrollView>
-    )}
-    {tab === 'feed' && <ClassPortfolioFeed key="feed" {...feedProps} initialOpenPostId={postId} />}
-    {tab === 'students' && (portfolioStudent ? (
-      <View style={styles.screen}>
-        <View style={styles.sectionBar}>
-          {action('Back to students', 'arrow-left', () => setPortfolioStudent(undefined))}
-          <Text style={styles.heading}>{portfolioStudent.name}’s portfolio</Text>
-        </View>
-        <ClassPortfolioFeed key={portfolioStudent.id} {...feedProps} studentId={portfolioStudent.id} />
-      </View>
+        <ClassResources {...classScope} curricula={data?.students.flatMap(student => student.curriculum ? [student.curriculum] : []) || []}
+          onManage={() => navigate('Resources')} />
+      </>
     ) : (
-      <ScrollView style={styles.screen} contentContainerStyle={styles.page}>
-        <View style={styles.sectionBar}><Text style={styles.heading}>Class roster</Text></View>
-        <TextInput style={styles.search} placeholder="Search students" placeholderTextColor={colors.textMuted} value={search} onChangeText={setSearch} />
-        {rosterStatus}
-        {data && roster.length === 0 && <Text style={styles.muted}>{query ? 'No students match your search.' : 'No students enrolled in this class.'}</Text>}
-        {roster.map((student) => (
-          <View key={student.id} style={[styles.panel, styles.rosterRow]}>
-            <View style={styles.metricIcon}><Text style={styles.itemTitle}>{student.name.charAt(0).toUpperCase()}</Text></View>
-            <View style={{ flex: 1, minWidth: 100 }}><Text style={styles.itemTitle}>{student.name}</Text>{!!student.curriculum && <Text style={styles.muted}>{student.curriculum}</Text>}</View>
-            {action('Student profile', 'user', () => goTo('TeacherProgress', { studentId: student.id }))}
-            {action('Portfolio', 'image', () => setPortfolioStudent(student))}
-          </View>
-        ))}
-      </ScrollView>
+      <ClassOverview scope={classScope} email={email} data={data} error={error} model={model} styles={styles} colors={colors}
+        navigation={navigation} onRetry={() => setRevision(n => n + 1)} onFeed={id => { setPostId(id); setTab('feed'); }}
+        onReports={() => pickTab('reports')} onProgress={attention => { pickTab('progress'); setFilterAttention(attention); }}
+        onResources={() => setResources(true)} />
     ))}
-    {tab === 'evidence' && <View style={styles.screen}>
-      {!!data?.skills.length && <View style={styles.sectionBar}><Text style={styles.heading}>Class skills</Text><Text style={styles.muted}>{data.skills.join(' · ')}</Text></View>}
-      <ClassPortfolioFeed key={evidenceFilter} {...feedProps} variant="evidence" initialKindFilter={evidenceFilter} />
-    </View>}
-    {tab === 'resources' && <ClassResources grade={grade} section={section} curricula={data?.students.map((student) => student.curriculum).filter((value): value is string => !!value) || []} onManage={() => goTo('Resources')} />}
-    {tab === 'reports' && <ScrollView style={styles.screen} contentContainerStyle={styles.page}>
-      <View style={styles.panel}>
-        <Text style={styles.heading}>Class reports</Text>
-        <Text style={styles.muted}>View marks, report cards and individual learning progress.</Text>
-        <View style={styles.wrap}>
-          {action('Student Reports', 'file-text', openReports)}
-          {action('Student Progress', 'trending-up', () => goTo('TeacherProgress'))}
-        </View>
-      </View>
-    </ScrollView>}
+    {tab === 'feed' && <ClassPortfolioFeed {...classScope} classTeacherEmail={params.classTeacherEmail} model={model}
+      workspace={data} initialOpenPostId={postId} classFeed />}
+    {tab === 'reports' && <StudentReportScreen navigation={embeddedNavigation} route={{ params: { ...classScope, studentId } }} embedded />}
+    {tab === 'progress' && <TeacherStudentProgressScreen navigation={embeddedNavigation}
+      route={{ params: { ...classScope, studentId, attention: filterAttention, skillId: params.studentId === studentId ? params.skillId : undefined, skillNonce: params.skillNonce } }}
+      embedded onBackToClass={() => pickTab('progress')} />}
   </>;
 }
 
-function makeStyles(colors: AppColors) {
+function Action({ title, icon, onPress, styles, colors }: { title: string; icon: Icon; onPress: () => void; styles: Styles; colors: AppColors }) {
+  return <TouchableOpacity style={styles.action} accessibilityRole="button" onPress={onPress}>
+    <Feather name={icon} size={16} color={colors.primary} /><Text style={styles.label}>{title}</Text>
+  </TouchableOpacity>;
+}
+
+function ClassOverview({ scope, email, data, error, model, styles, colors, navigation, onRetry, onFeed, onReports, onProgress, onResources }: {
+  scope: ClassScope; email: string; data?: ClassWorkspace; error: string; model: ReturnType<typeof usePortfolioPosts>; styles: Styles; colors: AppColors;
+  navigation: any; onRetry: () => void; onFeed: (id?: string) => void; onReports: () => void; onProgress: (attention: boolean) => void; onResources: () => void;
+}) {
+  const progress = useStudentProgress(email, undefined, scope);
+  const roster = useStudentRoster(email);
+  const rosterIds = new Set(data?.students.map(student => student.id));
+  const statuses = roster.students.filter(student => rosterIds.has(student.id));
+  const attention = data && !roster.loading && statuses.length === data.students.length
+    ? statuses.filter(student => resolveStudentStatus(student) === 'needs_attention').length : undefined;
+  const subjects = computeSubjectSummary(progress.summaryStudents, progress.summaryTopics);
+  const recent = model.posts.filter(post => post.status === 'published').slice(0, 3);
+  const go = (screen: string, extra = {}) => navigation.navigate(screen, { ...scope, ...extra });
+  const action = (title: string, icon: Icon, onPress: () => void) => <Action key={title} {...{ title, icon, onPress, colors, styles }} />;
+  const tiles = [
+    { label: 'Students', value: data?.students.length, tone: colors.primary, icon: 'users', press: () => onProgress(false) },
+    { label: 'Assignments', value: data?.assignmentCount, tone: colors.accentBlue, icon: 'clipboard', press: () => go('TeacherAssignments') },
+    { label: 'Needs Attention', value: attention, tone: colors.accentRed, icon: 'alert-triangle', press: () => onProgress(true) },
+  ] as const;
+  return <ScrollView style={styles.screen} contentContainerStyle={styles.page}>
+    {error ? <View style={styles.row}><Text accessibilityRole="alert" style={styles.muted}>{error}</Text>{action('Retry', 'refresh-cw', onRetry)}</View>
+      : !data && <Text style={styles.muted}>Loading class overview…</Text>}
+    <View style={styles.row}>
+      {tiles.map(tile => <TouchableOpacity key={tile.label} style={[styles.tile, { backgroundColor: tile.tone + '16' }]}
+        accessibilityRole="button" onPress={tile.press}>
+        <View style={[styles.metricIcon, { backgroundColor: tile.tone + '24' }]}><Feather name={tile.icon} size={23} color={tile.tone} /></View>
+        <View style={{ flex: 1 }}><Text style={styles.heading}>{tile.label}</Text><Text style={styles.metric}>{tile.value ?? '—'}</Text></View>
+      </TouchableOpacity>)}
+    </View>
+    <View style={styles.row}>
+      <View style={[styles.panel, styles.flexPanel]}>
+        <View style={styles.panelHead}><Text style={styles.heading}>Recent Class Activity</Text>{action('View feed', 'message-square', () => onFeed())}</View>
+        {!!model.error && <Text style={styles.muted}>{model.error}</Text>}
+        {!model.error && !recent.length && <Text style={styles.muted}>{model.loading ? 'Loading posts…' : 'No published posts yet.'}</Text>}
+        {recent.map(post => <RecentPost key={post.id} post={post} onPress={() => onFeed(post.id)} {...{ colors, styles }} />)}
+      </View>
+      <View style={styles.panel}>
+        <View style={styles.panelHead}><Text style={styles.heading}>Upcoming Class Actions</Text>
+          {action('View schedule', 'calendar', () => go('TeacherSchedule', { tab: 'week', classKey: `${scope.grade}|${scope.section}`, openedAt: Date.now() }))}</View>
+        {data && !data.upcoming.length && <Text style={styles.muted}>No upcoming class actions.</Text>}
+        {data?.upcoming.slice(0, 4).map(item => <TouchableOpacity key={item.id} style={styles.line} accessibilityRole="button"
+          onPress={() => item.type === 'assignment'
+            ? go('TeacherAssignments', { assignmentId: item.id })
+            : go('TeacherSchedule', { tab: 'calendar', highlightId: item.id, date: item.date })}>
+          <Text style={styles.dateBadge}>{new Date(`${item.date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</Text>
+          <View style={{ flex: 1 }}><Text style={styles.label}>{item.title}</Text>{!!item.time && <Text style={styles.muted}>{item.time}</Text>}</View>
+        </TouchableOpacity>)}
+      </View>
+      <View style={[styles.panel, styles.quickPanel]}>
+        <Text style={styles.heading}>Quick Actions</Text>
+        <View style={styles.row}>
+          {action('Create Assignment', 'edit-3', () => go('TeacherAssignments', { openNew: Date.now() }))}
+          {action('Record Attendance', 'check-square', () => go('TeacherAttendance'))}
+          {action('View Reports', 'file-text', onReports)}
+          {action('Class Resources', 'folder', onResources)}
+        </View>
+      </View>
+    </View>
+    <View style={styles.row}>
+      <View style={styles.panel}>
+        <View style={styles.panelHead}><Text style={styles.heading}>Class Insights</Text>{action('View progress', 'bar-chart-2', () => onProgress(false))}</View>
+        {!!data && <Text style={styles.muted}>{data.completedAssignments} of {data.assignmentCount} assignments completed</Text>}
+        {subjects.length ? subjects.map(subject => <View key={subject.subject} style={styles.line}>
+          <Text style={[styles.label, { flex: 1 }]}>{subject.subject}</Text>
+          <View style={styles.track}><View style={{ height: '100%', width: `${subject.avgMasteryPct ?? 0}%`, backgroundColor: colors.accentGreen }} /></View>
+          <Text style={styles.label}>{subject.avgMasteryPct == null ? '—' : `${subject.avgMasteryPct}%`}</Text>
+        </View>) : <Text style={styles.muted}>{progress.loading ? 'Loading mastery…' : progress.error ? 'Mastery could not be loaded.' : 'No mastery data for this class yet.'}</Text>}
+      </View>
+      <View style={styles.week}><WeekAtAGlanceCard role="teacher" navigation={navigation} classKey={`${scope.grade}|${scope.section}`} /></View>
+    </View>
+  </ScrollView>;
+}
+
+function RecentPost({ post, onPress, styles, colors }: { post: PortfolioPost; onPress: () => void; styles: Styles; colors: AppColors }) {
+  return <TouchableOpacity style={styles.line} accessibilityRole="button" onPress={onPress}>
+    <Feather name={post.kind === 'announcement' ? 'volume-2' : 'file-text'} size={17} color={colors.accentBlue} />
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text style={styles.label} numberOfLines={1}>{post.title || post.caption || 'Class post'}</Text>
+      <Text style={styles.muted}>{new Date(post.createdAt).toLocaleDateString()}{post.createdByName ? ` · ${post.createdByName}` : ''}</Text>
+    </View>
+    <Feather name="chevron-right" size={16} color={colors.textMuted} />
+  </TouchableOpacity>;
+}
+
+function makeStyles(c: AppColors) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: colors.bgDark },
-    navigation: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', padding: 12, gap: 8, borderBottomWidth: 1, borderColor: colors.borderColor },
-    tabsScroll: { flexGrow: 1, flexBasis: 630, flexShrink: 1 },
-    tabs: { flexDirection: 'row', gap: 5, alignItems: 'center' },
-    tab: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 9 },
-    tabActive: { backgroundColor: colors.accentYellow },
-    tabText: { fontSize: 13, fontWeight: '700', color: colors.textMain },
-    reportsBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.borderColor, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8 },
-    reportsText: { fontSize: 13, fontWeight: '700', color: colors.textMain },
-    page: { width: '100%', maxWidth: 1420, alignSelf: 'center', padding: 16, paddingBottom: 35, gap: 12 },
-    hero: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 14, backgroundColor: colors.accentBlue + '13', borderWidth: 1, borderColor: colors.accentBlue + '35' },
-    heroIcon: { width: 66, height: 60, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentBlue + '22' },
-    heroTitle: { fontFamily: fonts.serif, fontSize: 30, fontWeight: '800', color: colors.textHeading },
-    muted: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
-    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-    metric: { flexGrow: 1, flexBasis: 146, flexDirection: 'row', gap: 10, alignItems: 'center', borderWidth: 1, borderRadius: 12, padding: 10 },
-    metricIcon: { width: 39, height: 39, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.accentYellow + '20' },
-    metricValue: { fontFamily: fonts.serif, fontSize: 22, fontWeight: '800', color: colors.textHeading },
-    overviewColumns: { gap: 12, alignItems: 'stretch' },
-    panel: { padding: 14, gap: 10, backgroundColor: colors.cardDark, borderRadius: 12, borderWidth: 1, borderColor: colors.borderColor },
-    heading: { fontFamily: fonts.serif, fontSize: 19, fontWeight: '800', color: colors.textHeading },
-    itemTitle: { fontSize: 14, fontWeight: '700', color: colors.textMain },
-    line: { flexDirection: 'row', gap: 9, alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.borderColor, paddingTop: 8 },
-    rosterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
-    sectionBar: { paddingHorizontal: 16, paddingTop: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
-    search: { backgroundColor: colors.cardDark, color: colors.textMain, padding: 12, borderWidth: 1, borderColor: colors.borderColor, borderRadius: 9 },
+    screen: { flex: 1, backgroundColor: c.bgDark },
+    tabs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', padding: 10, gap: 6, borderBottomWidth: 1, borderColor: c.borderColor },
+    tab: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, minHeight: 42, borderRadius: 10 },
+    tabActive: { backgroundColor: '#B84312' },
+    activeText: { color: '#fff' },
+    page: { width: '100%', maxWidth: 1670, alignSelf: 'center', padding: 14, paddingBottom: 32, gap: 14 },
+    row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    tile: { flexGrow: 1, flexBasis: 210, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, borderColor: c.borderColor, padding: 16 },
+    metricIcon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+    metric: { fontFamily: fonts.serif, fontSize: 32, fontWeight: '800', color: c.textHeading },
+    panel: { flexGrow: 1, flexBasis: 310, minWidth: 0, padding: 14, gap: 8, borderWidth: 1, borderColor: c.borderColor, borderRadius: 15, backgroundColor: c.cardDark },
+    flexPanel: { flexBasis: 360 },
+    quickPanel: { flexBasis: 220 },
+    week: { flexGrow: 1, flexBasis: 430, minWidth: 0 },
+    panelHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    heading: { fontFamily: fonts.serif, fontWeight: '800', fontSize: 19, color: c.textHeading },
+    label: { fontSize: 14, fontWeight: '700', color: c.textMain },
+    muted: { fontSize: 13, lineHeight: 19, color: c.textMuted },
+    line: { flexDirection: 'row', alignItems: 'center', gap: 9, borderTopWidth: 1, borderColor: c.borderColor, paddingVertical: 9, minHeight: 42 },
+    action: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 10, borderWidth: 1, borderColor: c.borderColor, borderRadius: 9 },
+    dateBadge: { color: c.primary, backgroundColor: c.tintPeach, fontWeight: '700', padding: 8, borderRadius: 8, fontSize: 13 },
+    track: { width: '35%', height: 7, borderRadius: 5, backgroundColor: c.borderColor, overflow: 'hidden' },
+    resourceHeader: { padding: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   });
 }

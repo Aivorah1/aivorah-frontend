@@ -5,8 +5,13 @@ async function portfolioRequest(url: string, init?: RequestInit): Promise<Respon
   return fetch(url, { ...init, headers: { ...init?.headers, ...(await authHeader()) } });
 }
 
-export type PortfolioVisibility = 'class' | 'school' | 'private';
-export type PortfolioKind = 'activity' | 'announcement' | 'project' | 'skill' | 'achievement';
+export type PortfolioVisibility = 'class' | 'school' | 'private' | 'parents' | 'targeted';
+export type PortfolioKind = 'activity' | 'announcement' | 'project' | 'skill' | 'achievement' | 'general';
+export interface PortfolioReference { id: string; caption: string; createdAt: string }
+export const visibilityLabels: Record<PortfolioVisibility, string> = {
+  class: 'All students and parents', parents: 'Only parents', targeted: 'Selected students and parents',
+  school: 'School staff', private: 'Private',
+};
 export interface UploadedPortfolioMedia {
   url: string;
   type: string;
@@ -37,7 +42,7 @@ export async function fetchClassWorkspace(grade: string, section: string): Promi
 export interface PortfolioAttachment {
   id?: string;
   url: string;
-  type: 'image' | 'video';
+  type: 'image' | 'video' | 'audio' | 'file';
   name: string | null;
   size: number | null;
 }
@@ -52,6 +57,10 @@ export interface PortfolioPost {
   grade: string;
   section: string;
   caption: string;
+  title?: string;
+  pinned?: boolean;
+  audienceStudentIds?: string[];
+  reference?: PortfolioReference | null;
   status: 'draft' | 'published' | 'archived';
   createdBy: string;
   createdByName: string | null;
@@ -75,6 +84,8 @@ export interface PortfolioComment {
   createdAt: string;
   userId: string;
   userName: string | null;
+  replyTo?: string | null;
+  reference?: PortfolioReference | null;
 }
 
 export async function fetchPosts(grade: string, section: string, userEmail: string): Promise<PortfolioPost[]> {
@@ -91,6 +102,9 @@ export interface PostDraft {
   grade: string;
   section: string;
   caption: string;
+  title?: string;
+  audienceStudentIds?: string[];
+  referencedPostId?: string | null;
   status?: 'draft' | 'published';
   attachments?: (UploadedPortfolioMedia | PortfolioAttachment)[];
   studentIds?: string[];
@@ -150,25 +164,57 @@ export async function fetchComments(postId: string): Promise<PortfolioComment[]>
   return Array.isArray(data) ? data : [];
 }
 
-export async function addComment(postId: string, userEmail: string, body: string): Promise<PortfolioComment> {
+export async function addComment(postId: string, userEmail: string, body: string, options?: { replyTo?: string; referencedPostId?: string }): Promise<PortfolioComment> {
   const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${postId}/comments`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ userEmail, body }),
+    body: JSON.stringify({ userEmail, body, ...options }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
   return data;
 }
 
-export async function uploadAttachment(file: File | { uri: string; name: string; type: string }, grade: string, section: string): Promise<UploadedPortfolioMedia> {
+export async function uploadAttachment(file: File | { uri: string; name: string; type: string }, grade: string, section: string, onProgress?: (percent: number) => void): Promise<UploadedPortfolioMedia> {
   const form = new FormData();
   form.append('file', file as Blob);
   const query = new URLSearchParams({ grade, section });
-  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/upload?${query}`, { method: 'POST', body: form });
+  const url = `${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/upload?${query}`;
+  if (onProgress) {
+    const headers = await authHeader();
+    return new Promise((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open('POST', url);
+      request.responseType = 'json';
+      for (const [name, value] of Object.entries(headers)) if (value) request.setRequestHeader(name, value);
+      request.upload.onprogress = ({ loaded, total, lengthComputable }) => {
+        if (lengthComputable && total > 0) onProgress(Math.round(loaded / total * 100));
+      };
+      request.onerror = () => reject(new Error('Upload connection failed.'));
+      request.onload = () => request.status >= 200 && request.status < 300
+        ? resolve(request.response) : reject(new Error(request.response?.error || 'Upload failed.'));
+      request.send(form);
+    });
+  }
+  const res = await portfolioRequest(url, { method: 'POST', body: form });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error || 'Upload failed');
   return data;
+}
+
+export async function fetchPost(id: string): Promise<PortfolioPost> {
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${encodeURIComponent(id)}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Could not open the referenced post.');
+  return data;
+}
+
+export async function updatePostOptions(id: string, changes: { pinned?: boolean; studentIds?: string[] }): Promise<void> {
+  const res = await portfolioRequest(`${SCHOOL_ADMIN_SERVER_URL}/class-portfolio/posts/${encodeURIComponent(id)}/options`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Could not update the post.');
 }
 
 export interface PortfolioFolder {

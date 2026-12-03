@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
-import BrandLogo from '../../../components/common/BrandLogo';
+import BrandLogo, { BrandWordmark } from '../../../components/common/BrandLogo';
 import { Feather } from '@expo/vector-icons';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../../../config/firebase';
@@ -50,7 +50,7 @@ export default function AdminLoginScreen() {
       <View style={s.card} testID="admin-login-card">
         <View style={s.logoRow}>
           <BrandLogo />
-          <Text style={s.logoText}>Aivorah Admin</Text>
+          <BrandWordmark dark style={s.logoText}>Aivorah Admin</BrandWordmark>
         </View>
         <Text style={s.mutedText}>Sign in with your admin account.</Text>
 

@@ -12,6 +12,7 @@ jest.mock('../../../../context/ThemeContext', () => ({
   } }),
 }));
 jest.mock('../../api/classPortfolioApi', () => ({
+  ...jest.requireActual('../../api/classPortfolioApi'),
   createPost: jest.fn().mockResolvedValue({}),
   fetchFolders: jest.fn().mockResolvedValue([]),
 }));

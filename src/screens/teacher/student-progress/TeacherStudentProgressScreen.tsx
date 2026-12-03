@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
@@ -17,31 +17,42 @@ import SummaryCards from './components/SummaryCards';
 import ActivityTable from './components/ActivityTable';
 import AttemptDrawer from './components/AttemptDrawer';
 import SkillSupportPanel from './components/SkillSupportPanel';
-import { filterByClass } from './utils/rosterFilters';
+import { filterByClass, normalizeGrade } from './utils/rosterFilters';
 import { searchByName } from './utils/searchStudents';
 import { profileSubjectsFor, profileCurricula, profileGradesFor, mergeGrades } from './utils/profileSubjects';
 import { computeSubjectSummary } from './utils/subjectSummary';
 import { exportStudentProgressPdf } from './utils/exportPdf';
 import { updatedAgoLabel } from './utils/formatters';
-import type { HeatmapStudent } from './types';
+import type { HeatmapStudent, RosterStudent } from './types';
+import { useClassWorkspaceRedirect } from '../../../features/classes/hooks/useClassWorkspaceRedirect';
+import { ClassProgressAnalytics, StudentProgressDetail } from './components/ClassProgressAnalytics';
 
-export default function TeacherStudentProgressScreen({ navigation, route }: any) {
-  // Opened from Need Support → "Needs topic help": focus on that student's skill.
+export default function TeacherStudentProgressScreen({ navigation, route, embedded = false, onBackToClass }: any) {
+  return <StudentProgressView key={JSON.stringify([route?.params?.studentId, route?.params?.grade, route?.params?.section])}
+    navigation={navigation} route={route} embedded={embedded} onBackToClass={onBackToClass} />;
+}
+
+function StudentProgressView({ navigation, route, embedded, onBackToClass }: any) {
   const focusStudentId = route?.params?.studentId as string | undefined;
   const focusSkillId = route?.params?.skillId as string | undefined;
   const [hiddenFocus, setHiddenFocus] = useState<unknown>(null);
   const showFocus = !!focusStudentId && !!focusSkillId && hiddenFocus !== route?.params?.skillNonce;
   const { colors } = useTheme();
-  const gold = colors.accentYellow;
+  const gold = embedded ? colors.primary : colors.accentYellow;
   const { user } = useAuth();
+  const { grade, section } = route?.params ?? {};
+  const scope = useMemo(() => embedded && grade ? { grade, section: section ?? '' } : undefined, [embedded, grade, section]);
+  useClassWorkspaceRedirect({ navigation, params: route?.params, email: user?.email, enabled: !embedded && user?.role === 'teacher', tab: 'progress' });
   const {
     students, topics, summaryStudents, summaryTopics,
     loading, refreshing, error, lastRefreshedAt,
     filters, setFilters,
     availableSubjects, availableGrades, availableCurricula, availableSections,
     refresh,
-  } = useStudentProgress(user?.email);
-  const { students: roster, loading: rosterLoading } = useStudentRoster(user?.email);
+  } = useStudentProgress(user?.email, focusStudentId, scope);
+  const { students: allRoster, loading: rosterLoading, error: rosterError, refresh: refreshRoster } = useStudentRoster(user?.email);
+  const roster = scope ? allRoster.filter(student => normalizeGrade(student.grade) === normalizeGrade(scope.grade) && (student.section ?? '') === scope.section) : allRoster;
+  const focusedStudent = focusStudentId ? roster.find(student => student.id === focusStudentId) : undefined;
 
   // "If I'm a teacher who handles Mathematics and English, the dropdown
   // should show both" — union the teacher's own configured Staff Subject
@@ -54,7 +65,7 @@ export default function TeacherStudentProgressScreen({ navigation, route }: any)
   // linked student, so the screen looked "stuck" on the old subjects.
   // `user.teaches` isn't fully typed in AuthContext but is present at
   // runtime — same loose-typed access Header.tsx's profile drawer uses.
-  const teaches = (user as any)?.teaches;
+  const teaches = focusStudentId || embedded ? undefined : (user as any)?.teaches;
   const profileSubjects = profileSubjectsFor(teaches, filters.curriculum, filters.grade);
   const subjectOptions = Array.from(new Set([...profileSubjects, ...availableSubjects])).sort();
   const curriculumOptions = Array.from(new Set([...profileCurricula(teaches), ...availableCurricula])).sort();
@@ -67,7 +78,7 @@ export default function TeacherStudentProgressScreen({ navigation, route }: any)
   // One shared filter state (Subject/Grade/Class/Section) drives Subject
   // Progress, Topic Exploration, AND the Activity table below — never
   // independent per-section state, so the three sections can't disagree.
-  const filteredRoster = filterByClass(roster, filters);
+  const filteredRoster = filterByClass(focusStudentId ? roster.filter(student => student.id === focusStudentId) : roster, filters);
   // When a specific Subject is selected, Subject Progress shows ONLY that
   // subject's card ("tap English, see English alone") — `students`/`topics`
   // are already subject-filtered, so this naturally yields one card. With
@@ -86,27 +97,48 @@ export default function TeacherStudentProgressScreen({ navigation, route }: any)
   const searchedRoster = searchByName(filteredRoster, searchQuery);
 
   const [selectedCell, setSelectedCell] = useState<{ student: HeatmapStudent; topic: string } | null>(null);
+  const [showMatrix, setShowMatrix] = useState(false);
+  const openHistory = (student: HeatmapStudent, topic: string) => setSelectedCell({ student, topic });
+  const back = onBackToClass ?? (() => navigation.setParams({ studentId: undefined, skillId: undefined, skillNonce: undefined }));
+  const refreshData = () => { refresh(); void refreshRoster?.(); };
 
-  function handleExportPdf() {
+  function handleExportPdf(activityStudents: RosterStudent[] = searchedRoster) {
     // Exports exactly the Activity & Performance table currently on screen
     // (class filters AND the name search both applied) — "what you see is
     // what you get" for a single-section report.
     exportStudentProgressPdf({
       teacherName: user?.name || user?.email || 'Teacher',
-      filters,
-      activityStudents: searchedRoster,
+      filters: { ...filters, ...(scope || {}) },
+      activityStudents,
       activityMode,
     });
   }
 
-  return (
-    <ScreenLayout>
+  const individual = focusedStudent && <StudentProgressDetail student={focusedStudent} email={user?.email}
+    mastery={summaryStudents.find(student => student.id === focusedStudent.id)} topics={summaryTopics}
+    onAssign={() => navigation.navigate('TeacherAssignments', { assignStudentId: focusedStudent.id })}
+    onMessage={() => navigation.navigate('TeacherMessages', { familyStudentId: focusedStudent.id })}
+    onReport={() => navigation.navigate('TeacherStudentReport', { grade: focusedStudent.grade, section: focusedStudent.section || '', studentId: focusedStudent.id })}
+    onHistory={openHistory} />;
+  const filtersBar = <TopFilters
+    colors={colors} gold={gold}
+    curriculumOptions={curriculumOptions} selectedCurriculum={filters.curriculum}
+    onSelectCurriculum={curriculum => setFilters({ curriculum })}
+    gradeOptions={scope ? [scope.grade] : gradeOptions} selectedGrade={scope?.grade ?? filters.grade}
+    onSelectGrade={grade => setFilters(f => ({ curriculum: f.curriculum, grade: scope?.grade ?? grade }))}
+    sectionOptions={scope ? (scope.section ? [scope.section] : []) : availableSections} selectedSection={scope?.section || filters.section}
+    onSelectSection={section => setFilters(f => ({ curriculum: f.curriculum, grade: f.grade, section: scope ? scope.section || undefined : section }))}
+    subjectOptions={subjectOptions} selectedSubject={filters.subject}
+    onSelectSubject={subject => setFilters(f => ({ ...f, subject }))}
+    onExportPdf={embedded ? undefined : () => handleExportPdf()} />;
+
+  const body = (
       <View style={{ flex: 1, backgroundColor: colors.bgDark }}>
-        <Header
+        {!embedded && <Header
           title="Student Progress"
-          subtitle="Real mastery data per student, per topic"
+          subtitle={focusedStudent?.name ?? 'Real mastery data per student, per topic'}
           onMenuPress={() => navigation.openDrawer()}
-        />
+        />}
 
         {/* Section 2 — header action row: refresh timestamp + Refresh.
             Export report now lives at the end of the filter row (matches
@@ -114,8 +146,12 @@ export default function TeacherStudentProgressScreen({ navigation, route }: any)
             component (rather than modifying Header.tsx, which is used
             across every screen) to avoid unrelated risk to other pages. */}
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 12, paddingHorizontal: spacing.lg, paddingTop: 10 }}>
+          {!!focusStudentId && <TouchableOpacity accessibilityRole="button" style={{ marginRight: 'auto', padding: 6 }}
+            onPress={back}>
+            <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '700' }}>{embedded ? 'Back to class' : 'View all students'}</Text>
+          </TouchableOpacity>}
           <Text style={{ fontSize: 11, color: colors.textDim }}>{updatedAgoLabel(lastRefreshedAt)}</Text>
-          <TouchableOpacity testID="student-progress-refresh" onPress={refresh} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 7, borderWidth: 1, borderColor: colors.borderColor }}>
+          <TouchableOpacity testID="student-progress-refresh" onPress={refreshData} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 7, borderWidth: 1, borderColor: colors.borderColor }}>
             <Feather name="refresh-cw" size={12} color={colors.textMuted} />
             <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.textMuted }}>Refresh</Text>
           </TouchableOpacity>
@@ -123,13 +159,13 @@ export default function TeacherStudentProgressScreen({ navigation, route }: any)
 
         <ScrollView
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={gold} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshData} tintColor={gold} />}
         >
           {/* Section 3 — top filters. Teacher-facing flow: Curriculum ->
               Grade -> Section -> Subject, then Export report. No top-level
               Time Period filter — that lives inside Activity & Performance
               as its own Today/Overall toggle (Section 7). */}
-          <TopFilters
+          {!embedded && <TopFilters
             colors={colors}
             gold={gold}
             curriculumOptions={curriculumOptions}
@@ -148,21 +184,37 @@ export default function TeacherStudentProgressScreen({ navigation, route }: any)
             subjectOptions={subjectOptions}
             selectedSubject={filters.subject}
             onSelectSubject={(subject) => setFilters((f) => ({ ...f, subject }))}
-            onExportPdf={handleExportPdf}
-          />
+            onExportPdf={() => handleExportPdf()}
+          />}
 
           {/* Section 4 — Subject Progress, derived from the SAME filtered
               data as Topic Exploration below (see utils/subjectSummary.ts),
               so it can never disagree with what the teacher filtered to. */}
-          {showFocus && (
+          {showFocus && focusedStudent && (
             <SkillSupportPanel
               studentId={focusStudentId!}
               skillId={focusSkillId!}
-              studentName={(roster as any[])?.find?.((r: any) => r.id === focusStudentId)?.name}
+              studentName={focusedStudent?.name}
               colors={colors}
               onClose={() => setHiddenFocus(route?.params?.skillNonce)}
             />
           )}
+          {individual}
+          {embedded && !focusStudentId && <>
+            {filtersBar}
+            <ClassProgressAnalytics roster={filteredRoster} students={students} topics={topics}
+              rosterAvailable={!rosterLoading && !rosterError} masteryAvailable={!loading && !error}
+              initialAttention={route?.params?.attention}
+              onStudent={student => navigation.navigate('TeacherProgress', { studentId: student.id })}
+              onHistory={openHistory} onExport={exported => handleExportPdf(exported)} />
+            <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: showMatrix }} onPress={() => setShowMatrix(value => !value)} style={{ padding: 12, alignSelf: 'flex-start' }}>
+              <Text style={{ color: colors.primary, fontWeight: '700' }}>{showMatrix ? 'Hide mastery matrix' : 'Show mastery matrix'}</Text>
+            </TouchableOpacity>
+          </>}
+          {embedded && focusStudentId && !focusedStudent && !rosterLoading && <Text style={{ color: colors.textMuted }}>{rosterError || 'This student is unavailable in this class.'}</Text>}
+          {embedded && (loading || rosterLoading) && <ActivityIndicator color={gold} />}
+          {embedded && (error || rosterError) && <Text accessibilityRole="alert" style={{ color: colors.accentRed }}>{rosterError || 'Mastery data is unavailable. Refresh to try again.'}</Text>}
+          {(!embedded || showMatrix) && <>
           <SummaryCards colors={colors} gold={gold} subjects={subjectCards} loading={loading} />
 
           {/* Student search — narrows Topic Exploration + Activity &
@@ -202,7 +254,8 @@ export default function TeacherStudentProgressScreen({ navigation, route }: any)
 
           {/* Section 7/8/9 — Activity & Performance, with its own
               Today/Overall toggle. */}
-          <ActivityTable colors={colors} gold={gold} students={searchedRoster} loading={rosterLoading} mode={activityMode} onModeChange={setActivityMode} />
+          {!embedded && <ActivityTable colors={colors} gold={gold} students={searchedRoster} loading={rosterLoading} mode={activityMode} onModeChange={setActivityMode} />}
+          </>}
         </ScrollView>
 
         {/* Section 6 — lightweight drill-down drawer */}
@@ -216,6 +269,6 @@ export default function TeacherStudentProgressScreen({ navigation, route }: any)
           />
         )}
       </View>
-    </ScreenLayout>
   );
+  return embedded ? body : <ScreenLayout>{body}</ScreenLayout>;
 }

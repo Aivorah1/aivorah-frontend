@@ -13,7 +13,7 @@ const EMPTY: HeatmapData = { students: [], topics: [] };
 // populations — and it sidesteps the heatmap route's missing curriculum
 // query param, which alone can't disambiguate a teacher handling the same
 // grade under two curricula.
-export function useStudentProgress(teacherEmail: string | undefined) {
+export function useStudentProgress(teacherEmail: string | undefined, studentId?: string, classScope?: { grade: string; section: string }) {
   const [data, setData] = useState<HeatmapData>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -54,7 +54,7 @@ export function useStudentProgress(teacherEmail: string | undefined) {
   // and a later refresh doesn't re-run this.
   const hasDefaultedRef = useRef(false);
   useEffect(() => {
-    if (hasDefaultedRef.current || data.students.length === 0) return;
+    if (studentId || classScope || hasDefaultedRef.current || data.students.length === 0) return;
     hasDefaultedRef.current = true;
     const curriculum = data.students.map((s) => s.curriculum).find((c): c is string => !!c);
     const inCurriculum = data.students.filter((s) => !curriculum || s.curriculum === curriculum);
@@ -65,11 +65,17 @@ export function useStudentProgress(teacherEmail: string | undefined) {
     const subject = inSection.flatMap((s) => s.scopedSubjects).find(Boolean);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setFilters({ curriculum, grade, section, subject });
-  }, [data]);
+  }, [data, studentId, classScope]);
 
   // Full filters (incl. subject) — drives Topic Exploration.
-  const filteredStudents = filterByClass(data.students, filters);
-  const topics = filters.subject ? data.topics.filter((t) => t.subject === filters.subject) : data.topics;
+  const classRoster = classScope ? data.students.filter(s => normalizeGrade(s.grade) === normalizeGrade(classScope.grade)
+    && (s.section || '') === classScope.section) : data.students;
+  const roster = studentId ? classRoster.filter(s => s.id === studentId) : classRoster;
+  const filteredStudents = filterByClass(roster, filters);
+  const scopedTopics = studentId || classScope
+    ? data.topics.filter(topic => roster.some(student => Object.hasOwn(student.topicStatus, topic.topic)))
+    : data.topics;
+  const topics = filters.subject ? scopedTopics.filter((t) => t.subject === filters.subject) : scopedTopics;
 
   // Grade+Class+Section only (NOT subject) — drives the Subject Progress
   // summary, so every subject the teacher teaches for this class still gets
@@ -77,15 +83,15 @@ export function useStudentProgress(teacherEmail: string | undefined) {
   // one subject is selected, show that subject's progress clearly; if All
   // subjects, show the relevant subject-wise summaries").
   const { subject: _subjectFilter, ...classOnlyFilters } = filters;
-  const summaryStudents = filterByClass(data.students, classOnlyFilters);
-  const summaryTopics = data.topics;
+  const summaryStudents = filterByClass(roster, classOnlyFilters);
+  const summaryTopics = scopedTopics;
 
   // Curriculum, Grade, Subject, Class, Section — each dropdown's option
   // list is scoped to only what's actually selected in the dropdowns before
   // it (cascading/dependent filters), so a teacher can never pick a
   // combination with zero real students behind it.
   const availableCurricula = Array.from(
-    new Set(data.students.map((s) => s.curriculum).filter((c): c is string => !!c))
+    new Set(roster.map((s) => s.curriculum).filter((c): c is string => !!c))
   ).sort();
   const matchesCurriculum = (s: HeatmapData['students'][number]) =>
     !filters.curriculum || s.curriculum === filters.curriculum;
@@ -96,7 +102,7 @@ export function useStudentProgress(teacherEmail: string | undefined) {
 
   const availableGrades = Array.from(
     new Set(
-      data.students
+      roster
         .filter(matchesCurriculum)
         .map((s) => s.grade)
         .filter((g): g is string => !!g)
@@ -106,7 +112,7 @@ export function useStudentProgress(teacherEmail: string | undefined) {
   // sections A and B, selecting Grade 3 shows both".
   const availableSections = Array.from(
     new Set(
-      data.students
+      roster
         .filter((s) => matchesCurriculum(s) && matchesGrade(s))
         .map((s) => s.section)
         .filter((sec): sec is string => !!sec)
@@ -114,7 +120,7 @@ export function useStudentProgress(teacherEmail: string | undefined) {
   ).sort();
   const availableSubjects = Array.from(
     new Set(
-      data.students
+      roster
         .filter((s) => matchesCurriculum(s) && matchesGrade(s) && matchesSection(s))
         .flatMap((s) => s.scopedSubjects)
         .filter(Boolean)

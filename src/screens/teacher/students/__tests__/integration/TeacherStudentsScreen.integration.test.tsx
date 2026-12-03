@@ -53,7 +53,7 @@ const navigation = { openDrawer: jest.fn(), navigate: jest.fn() };
 
 const STUDENT_A = {
   id: 's1', name: 'Aarav Kapoor', email: 'aarav@aivorah.test', grade: 'Grade 4', curriculum: 'IB PYP',
-  xpPoints: 100, level: 2, currentStreak: 1, studyTime: 30, completedTopics: ['Fractions'],
+  xpPoints: 100, level: 2, currentStreak: 1, studyTime: 30, completedTopics: ['Fractions'], totalTopics: 2,
   progressPct: 60, assignmentsDone: 3, lastActive: new Date().toISOString(), needsAttention: false,
 };
 const STUDENT_B = {
@@ -76,6 +76,40 @@ beforeEach(() => {
 });
 
 describe('TeacherStudentsScreen integration', () => {
+  test('shows real card metrics and routes card actions independently', async () => {
+    const user = userEvent.setup();
+    const nav = { openDrawer: jest.fn(), navigate: jest.fn() };
+    await render(<TeacherStudentsScreen navigation={nav} route={{}} />);
+    expect(await screen.findByText('1 / 2')).toBeTruthy();
+    expect(screen.getByText('0 / —')).toBeTruthy();
+    expect(screen.getByText('100')).toBeTruthy();
+    expect(screen.getByText('1 day')).toBeTruthy();
+    expect(screen.getByText('60%')).toBeTruthy();
+
+    await user.press(screen.getByTestId('teacher-students-message-s2'));
+    await user.press(screen.getByTestId('teacher-students-assign-s1'));
+    await user.press(screen.getByTestId('teacher-students-progress-s2'));
+    expect(nav.navigate.mock.calls).toEqual([
+      ['TeacherMessages', { familyStudentId: 's2' }],
+      ['TeacherAssignments', { assignStudentId: 's1' }],
+      ['TeacherProgress', { studentId: 's2' }],
+    ]);
+  });
+
+  test('paginates the fetched roster and resets the page when searched', async () => {
+    const user = userEvent.setup();
+    const roster = Array.from({ length: 10 }, (_, i) => ({ ...STUDENT_A, id: `student-${i}`, name: `Learner ${i + 1}` }));
+    global.fetch = jest.fn((url: string) => url.includes('/student/by-teacher/')
+      ? Promise.resolve({ ok: true, json: async () => roster }) : jsonRes(url)) as any;
+    await render(<TeacherStudentsScreen navigation={navigation} route={{}} />);
+    expect(await screen.findByText('Showing 1–9 of 10 students')).toBeTruthy();
+    expect(screen.queryByText('Learner 10')).toBeNull();
+    await user.press(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Learner 10')).toBeTruthy();
+    await user.type(screen.getByTestId('teacher-students-search-input'), 'Learner 1');
+    expect(screen.getByText('Showing 1–2 of 2 students')).toBeTruthy();
+  });
+
   test('loads the real roster and shows accurate stats (total/on-track/needs-attention/avg progress)', async () => {
     await render(<TeacherStudentsScreen navigation={navigation} route={{}} />);
     await waitFor(() => expect(screen.getByText('Aarav Kapoor')).toBeTruthy());

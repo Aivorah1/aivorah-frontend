@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Modal, Image, Alert, Platform } from 'react-native';
 import ActivityIndicator from './AivorahLoader';
-import { BrandLockup } from './BrandLogo';
+import { BrandLockup, BrandWordmark } from './BrandLogo';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
@@ -741,7 +741,7 @@ const [editingName, setEditingName] = useState(false);
         <View style={styles.mobileWrap}>
           <View style={styles.mobileTop}>
             <BrandLockup height={narrowNav ? 24 : 28}>
-              <Text style={styles.wordmark} accessibilityRole="header">Aivorah</Text>
+              <BrandWordmark style={styles.wordmark} accessibilityRole="header">Aivorah</BrandWordmark>
             </BrandLockup>
             {rightEl}
           </View>

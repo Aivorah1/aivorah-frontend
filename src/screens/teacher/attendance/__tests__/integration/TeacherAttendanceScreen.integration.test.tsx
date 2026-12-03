@@ -21,7 +21,9 @@ type Handler = (url: string, init?: any) => { ok?: boolean; status?: number; bod
 function mockApi(handler: Handler) {
   global.fetch = jest.fn((url: string, init?: any) => {
     const r = handler(String(url), init);
-    return Promise.resolve({ ok: r.ok ?? true, status: r.status ?? 200, json: async () => r.body });
+    const day = url.includes('/attendance/class?') && Array.isArray(r.body?.students)
+      ? new URLSearchParams(url.split('?')[1]).get('date') : null;
+    return Promise.resolve({ ok: r.ok ?? true, status: r.status ?? 200, json: async () => day ? { ...r.body, date: day } : r.body });
   }) as any;
 }
 const calls = () => (global.fetch as jest.Mock).mock.calls.map((c) => String(c[0]));
@@ -58,7 +60,7 @@ describe('TeacherAttendanceScreen', () => {
       if (url.includes('/attendance/save')) {
         const payload = JSON.parse(init.body);
         writes.push(payload);
-        return { body: { success: true, version: writes.length + 4, finalized: payload.mode === 'submit' } };
+        return { body: { success: true, version: writes.length + 4, finalized: payload.mode === 'submit', updatedAt: '2026-09-15T12:00:00Z' } };
       }
       return { body: { ...ROSTER, version: 4 } };
     });

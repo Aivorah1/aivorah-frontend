@@ -6,7 +6,7 @@
  * orchestration only - state lives in hooks/, network calls in services/,
  * sections in components/.
  */
-import { BrandLockup } from '../../../components/common/BrandLogo';
+import { BrandLockup, BrandWordmark } from '../../../components/common/BrandLogo';
 import React, { useMemo } from 'react';
 import { View, StyleSheet, ScrollView, Text, Platform } from 'react-native';
 import { spacing, radius } from '../../../theme';
@@ -26,6 +26,7 @@ import { SupportCards } from './components/SupportCards';
 import { FaqList } from './components/FaqList';
 import { ChatModal } from './components/ChatModal';
 import { TicketModal } from './components/TicketModal';
+import { TeacherHelpCenter } from './components/TeacherHelpCenter';
 
 export default function HelpSupportScreen({ navigation }: any) {
   const { user } = useAuth();
@@ -50,13 +51,16 @@ export default function HelpSupportScreen({ navigation }: any) {
           showBack={true}
           onMenuPress={() => navigation.openDrawer()}
         />
+        {Platform.OS === 'web' && user?.role === 'teacher' ? (
+          <TeacherHelpCenter colors={colors} email={user.email} faqs={faqs} faq={faq} chat={chat} ticket={ticket} suggestions={chatSuggestions} />
+        ) : <>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <HeroSearch colors={colors} styles={styles} search={faq.search} setSearch={faq.setSearch} resultCount={faq.filteredFaqs.length} />
           <SupportCards colors={colors} styles={styles} onOpenChat={() => chat.setChatVisible(true)} onOpenTicket={ticket.openTicket} />
           <FaqList colors={colors} styles={styles} search={faq.search} openFaq={faq.openFaq} toggleFaq={faq.toggleFaq} filteredFaqs={faq.filteredFaqs} />
 
           <View style={styles.versionRow}>
-            <BrandLockup height={18}><Text style={styles.versionText}>Aivorah v1.0.0 · NuShift</Text></BrandLockup>
+            <BrandLockup height={18}><BrandWordmark style={styles.versionText}>Aivorah v1.0.0 · NuShift</BrandWordmark></BrandLockup>
           </View>
         </ScrollView>
 
@@ -77,6 +81,7 @@ export default function HelpSupportScreen({ navigation }: any) {
           ticketLoading={ticket.ticketLoading} ticketError={ticket.ticketError} ticketSuccess={ticket.ticketSuccess}
           onSubmit={ticket.handleSubmitTicket}
         />
+        </>}
       </View>
     </ScreenLayout>
   );

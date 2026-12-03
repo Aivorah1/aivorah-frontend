@@ -78,7 +78,7 @@ export default function ChatPanel({
           <Text style={styles.noConvoText}>Select a conversation</Text>
           {userRole !== 'student' && (
             <Text style={styles.noConvoSub}>
-              or tap <Text style={{ color: colors.accentYellow }}>New</Text> to message a {userRole === 'teacher' ? 'parent' : 'teacher'}
+              or select <Text style={{ color: colors.accentYellow }}>{userRole === 'teacher' && Platform.OS === 'web' ? 'New Chat' : 'New'}</Text> to start a conversation
             </Text>
           )}
         </View>

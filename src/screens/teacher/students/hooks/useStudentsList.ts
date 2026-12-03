@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import type { Student } from '../types';
-import { DEMO_EMAILS } from '../constants';
-import { deriveStudentsForTeacher } from '../utils/studentFilters';
 import { fetchStudentsByTeacher, fetchTeacherPreferences, removeStudent as removeStudentApi } from '../services/studentsService';
 
 export function useStudentsList(user: any) {
@@ -15,8 +13,6 @@ export function useStudentsList(user: any) {
   const [fetchedCurricula, setFetchedCurricula] = useState<string[]>([]);
   const [removingId, setRemovingId] = useState<string | null>(null);
 
-  const isDemo = DEMO_EMAILS.has(user?.email?.toLowerCase() || '');
-
   const load = useCallback(async () => {
     try {
       const email = user?.email || '';
@@ -24,16 +20,7 @@ export function useStudentsList(user: any) {
       const res = await fetchStudentsByTeacher(email);
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          setStudents(data);
-        } else if (isDemo) {
-          // Demo teacher with no DB students yet — show demo roster
-          setStudents(deriveStudentsForTeacher(user?.teaches ?? []));
-        } else {
-          setStudents([]);
-        }
-      } else if (isDemo) {
-        setStudents(deriveStudentsForTeacher(user?.teaches ?? []));
+        setStudents(Array.isArray(data) ? data : []);
       } else {
         setStudents([]);
       }
@@ -43,15 +30,11 @@ export function useStudentsList(user: any) {
       // error (useTeacherDashboardData.ts). Previously this always reset to
       // [] (or demo data), so one flaky poll made this screen's count/list
       // diverge from the Dashboard's until the next successful refetch.
-      setStudents((prev) => {
-        if (prev.length > 0) return prev;
-        return isDemo ? deriveStudentsForTeacher(user?.teaches ?? []) : [];
-      });
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user, isDemo]);
+  }, [user?.email]);
 
   // Initial load + auto-refresh every 15s so a student's name/profile edit shows
   // up here on its own (no manual refresh).

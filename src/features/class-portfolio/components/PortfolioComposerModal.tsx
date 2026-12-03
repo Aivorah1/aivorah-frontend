@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { View, Text, Modal, StyleSheet, TouchableOpacity, TextInput, Platform, ScrollView, Image, Linking, useWindowDimensions } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
@@ -7,14 +7,23 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { spacing, radius, fonts } from '../../../theme';
 import type { AppColors } from '../../../theme';
-import { createPost, uploadAttachment, fetchFolders, createFolder, fetchClassWorkspace } from '../api/classPortfolioApi';
+import { createPost, uploadAttachment, fetchFolders, createFolder, fetchClassWorkspace, visibilityLabels } from '../api/classPortfolioApi';
 import type { ClassWorkspace, PortfolioAttachment, PortfolioFolder, PortfolioKind, PortfolioPost, PortfolioVisibility, UploadedPortfolioMedia } from '../api/classPortfolioApi';
 import PortfolioCaption from './PortfolioCaption';
 
-export default function PortfolioComposerModal({ grade, section, workspace, initialKind, draft, onClose, onSaved }: {
+type Dictation = {
+  onresult: ((event: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void; stop: () => void; abort: () => void;
+};
+
+export default function PortfolioComposerModal({ grade, section, workspace, initialKind, draft, classFeed, posts = [], onClose, onSaved }: {
   grade: string; section: string; workspace?: ClassWorkspace; initialKind?: PortfolioKind;
   draft?: PortfolioPost;
-  onClose: () => void; onSaved: () => void;
+  classFeed?: boolean;
+  posts?: PortfolioPost[];
+  onClose: () => void; onSaved: (status: 'draft' | 'published') => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -24,6 +33,16 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
   const wide = width >= 780;
 
   const [caption, setCaption] = useState(draft?.caption ?? '');
+  const [title, setTitle] = useState(draft?.title ?? '');
+  const [audience, setAudience] = useState<string[]>(draft?.audienceStudentIds ?? []);
+  const [audienceSearch, setAudienceSearch] = useState('');
+  const [reference, setReference] = useState(draft?.reference?.id ?? null);
+  const [showReferences, setShowReferences] = useState(false);
+  const [referenceSearch, setReferenceSearch] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [recording, setRecording] = useState(false);
+  const recognition = useRef<Dictation | null>(null);
+  const requestBusy = useRef(false);
   const [attachments, setAttachments] = useState<(UploadedPortfolioMedia | PortfolioAttachment)[]>(draft?.attachments ?? []);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState<'draft' | 'published' | null>(null);
@@ -38,7 +57,34 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
   const [outcomes, setOutcomes] = useState<string[]>(draft?.learningOutcomes ?? []);
   const [newOutcome, setNewOutcome] = useState('');
   const [visibility, setVisibility] = useState<PortfolioVisibility>(draft?.visibility || 'class');
-  const [kind, setKind] = useState<PortfolioKind>(draft?.kind || initialKind || 'activity');
+  const [kind, setKind] = useState<PortfolioKind>(draft?.kind || initialKind || (classFeed ? 'general' : 'activity'));
+
+  useEffect(() => () => {
+    const active = recognition.current;
+    if (!active) return;
+    active.onend = active.onerror = active.onresult = null;
+    active.abort();
+  }, []);
+
+  function dictate() {
+    if (recognition.current) { recognition.current.stop(); return; }
+    const browser = globalThis as typeof globalThis & {
+      SpeechRecognition?: new () => Dictation; webkitSpeechRecognition?: new () => Dictation;
+    };
+    const Recognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+    if (!Recognition) { setError('Dictation is unavailable in this browser. You can type your message.'); return; }
+    setError('');
+    const active = new Recognition();
+    recognition.current = active;
+    active.onresult = ({ results }) => {
+      const words = Array.from(results, result => result[0].transcript).join(' ').trim();
+      if (words) setCaption(previous => [previous, words].filter(Boolean).join(' ').slice(0, 8000));
+    };
+    active.onend = () => { recognition.current = null; setRecording(false); };
+    active.onerror = () => { setError('Dictation could not start or recognize speech. Check microphone permission.'); };
+    try { active.start(); setRecording(true); }
+    catch { recognition.current = null; setError('Could not start dictation.'); }
+  }
 
   const [folders, setFolders] = useState<PortfolioFolder[]>([]);
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(draft?.folderId ?? null);
@@ -87,29 +133,30 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
   }
 
   async function uploadFiles(files: { file: File | { uri: string; name: string; type: string }; size?: number }[]) {
+    if (!files.length || requestBusy.current) return;
     if (attachments.length + files.length > 10) {
-      setError('Add up to 10 photos or videos.');
+      setError('Add up to 10 attachments.');
       return;
     }
+    requestBusy.current = true;
     setUploading(true);
+    setUploadProgress(0);
     setError('');
     try {
-      for (const item of files) {
-        if (item.size && item.size > 50 * 1024 * 1024) {
-          setError('Files must be 50 MB or smaller.');
-          continue;
-        }
-        const uploaded = await uploadAttachment(item.file, grade, section);
+      for (const [index, item] of files.entries()) {
+        const uploaded = await uploadAttachment(item.file, grade, section, Platform.OS === 'web'
+          ? percent => setUploadProgress(Math.round((index * 100 + percent) / files.length)) : undefined);
         setAttachments((prev) => [...prev, uploaded]);
       }
     } catch (e: any) {
       setError(e?.message || 'Upload failed. Please try again.');
     } finally {
+      requestBusy.current = false;
       setUploading(false);
     }
   }
 
-  async function pickFile() {
+  async function pickFile(accept = '.png,.jpg,.jpeg,.gif,.webp,.mp4,.mov,.webm') {
     if (Platform.OS !== 'web') {
       try {
         const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], allowsMultipleSelection: true });
@@ -127,28 +174,41 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
     }
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.png,.jpg,.jpeg,.gif,.webp,.mp4,.mov,.webm';
+    input.accept = accept;
     input.multiple = true;
     input.onchange = () => { void uploadFiles(Array.from(input.files || [], (file) => ({ file, size: file.size }))); };
     input.click();
   }
 
   async function save(status: 'draft' | 'published') {
-    if (saving || uploading || creatingFolder) return;
+    if (requestBusy.current || creatingFolder || recording) return;
     setError('');
-    if (!caption.trim() && attachments.length === 0) {
-      setError('Add a caption or at least one photo/video.');
+    if (status === 'published' && classFeed && (!title.trim() || !caption.trim())) {
+      setError('Enter a caption and a message before publishing.');
       return;
     }
+    if (!caption.trim() && !title.trim() && attachments.length === 0) {
+      setError('Add a caption, message or attachment.');
+      return;
+    }
+    if (status === 'published' && visibility === 'targeted' && !audience.length) {
+      setError('Choose which students and linked parents can see the post.');
+      return;
+    }
+    requestBusy.current = true;
     setSaving(status);
     try {
-      const post = { teacherEmail, grade, section, caption: caption.trim(), status, attachments, folderId: selectedFolderId, studentIds, learningOutcomes: outcomes, visibility, kind };
+      const post = { teacherEmail, grade, section, caption: caption.trim(), status, attachments, folderId: selectedFolderId, studentIds, learningOutcomes: outcomes, visibility, kind,
+        ...(classFeed || draft?.title || draft?.reference || draft?.audienceStudentIds?.length
+          ? { title: title.trim(), audienceStudentIds: visibility === 'targeted' ? audience : [], referencedPostId: reference } : {}),
+      };
       if (draft) await createPost(post, draft.id);
       else await createPost(post);
-      onSaved();
+      onSaved(status);
     } catch (e: any) {
       setError(e?.message || 'Save failed. Please try again.');
     } finally {
+      requestBusy.current = false;
       setSaving(null);
     }
   }
@@ -167,7 +227,7 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
       <View style={styles.overlay}>
         <View style={styles.sheet}>
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{draft ? 'Edit Portfolio Draft' : 'New Portfolio Post'}</Text>
+            <Text style={styles.sheetTitle}>{classFeed ? (draft ? 'Edit Draft' : 'Create New Post') : (draft ? 'Edit Portfolio Draft' : 'New Portfolio Post')}</Text>
             <TouchableOpacity onPress={close} disabled={busy} accessibilityRole="button" accessibilityLabel="Close composer">
               <Feather name="x" size={18} color={colors.textMuted} />
             </TouchableOpacity>
@@ -176,7 +236,11 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
             <View style={{ flexDirection: wide ? 'row' : 'column', gap: 20 }}>
             <View style={styles.column}>
-            <Text style={styles.fieldLabel}>CAPTION</Text>
+            {classFeed && <>
+              <Text style={styles.fieldLabel}>CAPTION *</Text>
+              <TextInput accessibilityLabel="Caption" value={title} onChangeText={setTitle} maxLength={160} style={styles.input} placeholder="Enter a short title" placeholderTextColor={colors.textDim} />
+            </>}
+            <Text style={styles.fieldLabel}>{classFeed ? 'MESSAGE *' : 'CAPTION'}</Text>
             <View style={styles.toolbar}>
               {([['B', 'Bold', '**'], ['I', 'Italic', '_'], ['U', 'Underline', '++']] as const).map(([symbol, label, marker]) => (
                 <TouchableOpacity key={label} style={styles.toolbarBtn} onPress={() => insertText(marker, marker, label.toLowerCase())} disabled={preview} accessibilityRole="button" accessibilityLabel={label}>
@@ -189,6 +253,10 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
               <TouchableOpacity style={styles.toolbarBtn} onPress={() => setPreview(!preview)} accessibilityRole="button" accessibilityLabel={preview ? 'Edit caption' : 'Preview caption'}>
                 <Feather name={preview ? 'edit-2' : 'eye'} color={colors.textMain} size={15} />
               </TouchableOpacity>
+              {classFeed && <>
+                <TouchableOpacity style={styles.toolbarBtn} onPress={() => insertText('[', '](https://)', 'Link')} disabled={preview} accessibilityRole="button" accessibilityLabel="Insert link"><Feather name="link" color={colors.textMain} size={15} /></TouchableOpacity>
+                <TouchableOpacity style={styles.toolbarBtn} onPress={dictate} disabled={preview} accessibilityRole="button" accessibilityLabel={recording ? 'Stop dictation' : 'Dictate message'}><Feather name={recording ? 'mic-off' : 'mic'} color={recording ? colors.accentRed : colors.textMain} size={15} /></TouchableOpacity>
+              </>}
               <View style={styles.divider} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.emojiList}>
                 {['😊', '👍', '🎉', '🌟', '❤️', '👏', '🏫', '🎨', '📚', '✍️'].map(emoji => (
@@ -299,7 +367,7 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
             <View style={styles.column}>
             <Text style={styles.fieldLabel}>POST TYPE</Text>
             <View style={styles.choices}>
-              {(['activity', 'announcement', 'project', 'skill', 'achievement'] as const).map((option) => (
+              {(['general', 'activity', 'announcement', 'project', 'skill', 'achievement'] as const).map((option) => (
                 <TouchableOpacity key={option} accessibilityRole="radio" accessibilityState={{ checked: option === kind }} onPress={() => setKind(option)} style={[styles.choice, option === kind && styles.choiceActive]}>
                   <Text style={styles.optionText}>{option}</Text>
                 </TouchableOpacity>
@@ -319,14 +387,39 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
             </View>
             <Text style={styles.fieldLabel}>VISIBILITY</Text>
             <View style={styles.choices}>
-              {([['class', 'Class only', 'Class students, families and staff'], ['school', 'School staff', 'Teachers and school admins'], ['private', 'Private', 'Only you']] as const).map(([value, title, detail]) => (
+              {(classFeed
+                ? (['class', 'parents', 'targeted', ...(visibility === 'school' || visibility === 'private' ? [visibility] : [])] as PortfolioVisibility[])
+                : (['class', 'school', 'private', ...(visibility === 'parents' || visibility === 'targeted' ? [visibility] : [])] as PortfolioVisibility[])
+              ).map(value => (
                 <TouchableOpacity key={value} style={[styles.choice, value === visibility && styles.choiceActive]} onPress={() => setVisibility(value)} accessibilityRole="radio" accessibilityState={{ checked: value === visibility }}>
-                  <Text style={styles.boldIcon}>{title}</Text><Text style={styles.bodyText}>{detail}</Text>
+                  <Text style={styles.boldIcon}>{visibilityLabels[value]}</Text>
                 </TouchableOpacity>
               ))}
             </View>
+            {visibility === 'targeted' && <View style={styles.picker}>
+              <Text style={styles.bodyText}>{audience.length} selected · Linked parents included</Text>
+              <TextInput accessibilityLabel="Search recipients" style={styles.input} placeholder="Search students" placeholderTextColor={colors.textDim} value={audienceSearch} onChangeText={setAudienceSearch} />
+              {!!classError && <Text style={styles.errorText}>{classError}</Text>}
+              {students.filter(student => audience.includes(student.id) || student.name.toLowerCase().includes(audienceSearch.trim().toLowerCase())).map(student => (
+                <TouchableOpacity key={student.id} style={styles.pickerRow} accessibilityRole="checkbox" accessibilityState={{ checked: audience.includes(student.id) }}
+                  onPress={() => setAudience(ids => ids.includes(student.id) ? ids.filter(id => id !== student.id) : [...ids, student.id])}>
+                  <Feather name={audience.includes(student.id) ? 'check-square' : 'square'} size={15} color={colors.primary} /><Text style={styles.bodyText}>{student.name}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>}
+            {classFeed && <View style={styles.picker}>
+              <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: showReferences }} onPress={() => setShowReferences(value => !value)}>
+                <Text style={styles.bodyText}>{reference ? 'Referenced post: ' + (posts.find(post => post.id === reference)?.title || posts.find(post => post.id === reference)?.caption.slice(0, 80) || draft?.reference?.caption || 'Class post') : 'Reference an earlier post (optional)'}</Text>
+              </TouchableOpacity>
+              {showReferences && <>
+                <TextInput accessibilityLabel="Search references" style={styles.input} placeholder="Search published posts" placeholderTextColor={colors.textDim} value={referenceSearch} onChangeText={setReferenceSearch} />
+                <TouchableOpacity accessibilityRole="button" style={styles.pickerRow} onPress={() => { setReference(null); setShowReferences(false); }}><Text style={styles.bodyText}>No reference</Text></TouchableOpacity>
+                {posts.filter(post => post.status === 'published' && post.id !== draft?.id && `${post.title || ''} ${post.caption}`.toLowerCase().includes(referenceSearch.toLowerCase())).slice(0, 12).map(post =>
+                  <TouchableOpacity key={post.id} accessibilityRole="button" style={styles.pickerRow} onPress={() => { setReference(post.id); setShowReferences(false); }}><Text style={styles.bodyText} numberOfLines={2}>{post.title || post.caption || 'Class attachment'}</Text></TouchableOpacity>)}
+              </>}
+            </View>}
 
-            <Text style={styles.fieldLabel}>PHOTOS & VIDEOS</Text>
+            <Text style={styles.fieldLabel}>{classFeed ? 'ATTACHMENTS' : 'PHOTOS & VIDEOS'}</Text>
             {attachments.length > 0 && (
               <View style={styles.attachGrid}>
                 {attachments.map((a, i) => (
@@ -339,9 +432,11 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
                           <Feather name="play" size={20} color={colors.textDim} />
                         </TouchableOpacity>
                       )
-                    ) : (
+                    ) : a.type === 'image' ? (
                       <Image source={{ uri: a.url }} style={styles.attachThumb} />
-                    )}
+                    ) : <TouchableOpacity accessibilityRole="link" onPress={() => Linking.openURL(a.url).catch(() => setError('Could not open this file.'))} style={styles.choice}>
+                      <Feather name={a.type === 'audio' ? 'headphones' : 'file-text'} size={18} color={colors.primary} /><Text style={styles.bodyText} numberOfLines={1}>{a.name}</Text>
+                    </TouchableOpacity>}
                     <TouchableOpacity
                       style={styles.removeBtn}
                       onPress={() => setAttachments((prev) => prev.filter((_, j) => j !== i))}
@@ -353,10 +448,13 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
                 ))}
               </View>
             )}
-            <TouchableOpacity style={styles.attachBtn} onPress={pickFile} disabled={busy || attachments.length >= 10} accessibilityRole="button">
+            <TouchableOpacity style={styles.attachBtn} onPress={() => pickFile()} disabled={busy || attachments.length >= 10} accessibilityRole="button">
               {uploading ? <ActivityIndicator size="small" color={colors.accentYellow} /> : <Feather name="paperclip" size={14} color={colors.accentYellow} />}
-              <Text style={styles.attachBtnText}>{uploading ? 'Uploading…' : 'Add photo or video (max 50 MB)'}</Text>
+              <Text style={styles.attachBtnText}>{uploading ? (Platform.OS === 'web' ? `Uploading… ${uploadProgress}%` : 'Uploading…') : 'Add photos or videos'}</Text>
             </TouchableOpacity>
+            {classFeed && Platform.OS === 'web' && <TouchableOpacity style={styles.attachBtn} onPress={() => pickFile('')} disabled={busy || attachments.length >= 10} accessibilityRole="button">
+              <Feather name="file" size={14} color={colors.primary} /><Text style={styles.attachBtnText}>Add documents or audio</Text>
+            </TouchableOpacity>}
             </View>
             </View>
 
@@ -372,8 +470,8 @@ export default function PortfolioComposerModal({ grade, section, workspace, init
             <TouchableOpacity style={[styles.footerBtn, styles.footerBtnOutline]} onPress={() => save('draft')} disabled={busy} accessibilityRole="button">
               <Text style={[styles.footerBtnText, { color: colors.textMuted }]}>{saving === 'draft' ? 'Saving…' : 'Save draft'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.footerBtn, { backgroundColor: colors.accentYellow }]} onPress={() => save('published')} disabled={busy} accessibilityRole="button">
-              <Text style={[styles.footerBtnText, { color: colors.onPrimary }]}>{saving === 'published' ? 'Publishing…' : 'Publish'}</Text>
+            <TouchableOpacity style={[styles.footerBtn, { backgroundColor: classFeed ? '#B84312' : colors.accentYellow }]} onPress={() => save('published')} disabled={busy} accessibilityRole="button">
+              <Text style={[styles.footerBtnText, { color: classFeed ? '#fff' : colors.onPrimary }]}>{saving === 'published' ? 'Publishing…' : 'Publish'}</Text>
             </TouchableOpacity>
           </View>
         </View>

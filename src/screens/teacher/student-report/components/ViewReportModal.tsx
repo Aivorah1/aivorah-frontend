@@ -12,6 +12,7 @@ interface Props {
   onClose: () => void;
   onDownload: (s: ReportStudent) => void;
   onShare: (s: ReportStudent) => void;
+  onPromote?: (s: ReportStudent) => void;
   busy: boolean;
   styles: StudentReportStyles;
   colors: any;
@@ -30,7 +31,7 @@ export default function ViewReportModal(props: Props) {
   );
 }
 
-function ReportBody({ student, onClose, onDownload, onShare, busy, styles, colors }: Props & { student: ReportStudent }) {
+function ReportBody({ student, onClose, onDownload, onShare, onPromote, busy, styles, colors }: Props & { student: ReportStudent }) {
   const [report, setReport] = useState<StudentReport | null>(null);
   const [error, setError] = useState('');
 
@@ -63,7 +64,7 @@ function ReportBody({ student, onClose, onDownload, onShare, busy, styles, color
           <ReportCard report={report} styles={styles} colors={colors} />
         )}
       </ScrollView>
-      {report && (report.canDownload || report.canShare) && (
+      {report && (report.canDownload || report.canShare || onPromote) && (
         <View style={styles.modalFooter}>
           {report.canDownload && (
             <TouchableOpacity testID="report-modal-download" style={styles.actionBtn} onPress={() => onDownload(student)} disabled={busy} accessibilityRole="button">
@@ -73,8 +74,14 @@ function ReportBody({ student, onClose, onDownload, onShare, busy, styles, color
           )}
           {report.canShare && (
             <TouchableOpacity testID="report-modal-share" style={[styles.actionBtn, styles.actionBtnPrimary]} onPress={() => onShare(student)} disabled={busy} accessibilityRole="button">
-              <Feather name="send" size={14} color="#1C2B37" />
+              <Feather name="send" size={14} color="#fff" />
               <Text style={[styles.actionBtnText, styles.actionBtnTextPrimary]}>Share</Text>
+            </TouchableOpacity>
+          )}
+          {onPromote && (
+            <TouchableOpacity testID="report-modal-promote" style={styles.actionBtn} onPress={() => onPromote(student)} disabled={busy} accessibilityRole="button">
+              <Feather name="arrow-up-circle" size={15} color={colors.primary} />
+              <Text style={styles.actionBtnText}>Promote Student</Text>
             </TouchableOpacity>
           )}
         </View>

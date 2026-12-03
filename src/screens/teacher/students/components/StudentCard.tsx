@@ -1,17 +1,20 @@
 import React, { memo, useState } from 'react';
-import { View, Text, TouchableOpacity, Image } from 'react-native';
+import { View, Text, Pressable, Image, StyleSheet } from 'react-native';
 import ActivityIndicator from '../../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle } from 'react-native-svg';
 import type { AppColors } from '../../../../theme';
 import type { Student } from '../types';
 import { StudentStatusBadge } from '../../../../components/common/StudentStatusBadge';
 import { resolveStudentStatus } from '../../../../utils/studentStatus';
-import { initials, toTitleCase, avatarGradient, lastActiveLabel } from '../utils/studentDisplay';
+import { initials, toTitleCase, avatarGradient, studentClassLabel } from '../utils/studentDisplay';
 import { normalizeCurriculum } from '../../../../utils/curriculum';
+import { studentProgress } from '../utils/studentFilters';
+import type { makeStyles } from '../styles';
 
 function StudentAvatarComponent({ photoUrl, name, grad, styles }: {
-  photoUrl?: string; name: string; grad: [string, string]; styles: any;
+  photoUrl?: string; name: string; grad: [string, string]; styles: ReturnType<typeof makeStyles>;
 }) {
   const [imgErr, setImgErr] = useState(false);
   if (photoUrl && !imgErr) {
@@ -34,79 +37,113 @@ export const StudentAvatar = memo(StudentAvatarComponent);
 interface Props {
   student: Student;
   colors: AppColors;
-  styles: any;
+  styles: ReturnType<typeof makeStyles>;
+  width: number | '100%';
   removingId: string | null;
   onPress: () => void;
+  onMessage: () => void;
+  onAssign: () => void;
   onRemove: () => void;
 }
 
+const ringLength = 2 * Math.PI * 25;
+const formatNumber = (value?: number | null) => Number.isFinite(value) ? Number(value).toLocaleString() : '—';
+
+function formatLastSeen(value?: string | null) {
+  if (!value) return 'No activity recorded';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return 'Unavailable';
+  const options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' };
+  if (value.includes('T')) options.timeStyle = 'short';
+  else options.timeZone = 'UTC';
+  return date.toLocaleString(undefined, options);
+}
+
 export default function StudentCard({
-  student: s, colors, styles,
-  removingId, onPress, onRemove,
+  student: s, colors, styles, width, removingId, onPress, onMessage, onAssign, onRemove,
 }: Props) {
   const displayName = toTitleCase(s.name);
   const grad = avatarGradient(displayName);
+  const status = resolveStudentStatus(s);
+  const progress = studentProgress(s);
+  const completion = Math.max(0, Math.min(progress ?? 0, 100));
+  const ringColor = status === 'needs_attention' ? colors.accentOrange : colors.accentGreen;
+  const completed = Array.isArray(s.completedTopics) ? s.completedTopics.length : null;
+  const [focused, setFocused] = useState(false);
+  const metrics = [
+    { label: 'XP', value: formatNumber(s.xpPoints), icon: 'award', color: colors.accentOrange },
+    { label: 'Streak', value: Number.isFinite(s.currentStreak) ? `${s.currentStreak} ${s.currentStreak === 1 ? 'day' : 'days'}` : '—', icon: 'zap', color: colors.accentOrange },
+    { label: 'Topics', value: `${formatNumber(completed)} / ${formatNumber(s.totalTopics)}`, icon: 'book-open', color: colors.textMuted },
+  ] as const;
+  const actions = [
+    { key: 'message', title: 'Message', icon: 'message-square', onPress: onMessage },
+    { key: 'assign', title: 'Assign Task', icon: 'file-plus', onPress: onAssign },
+    { key: 'progress', title: 'View Progress', icon: 'bar-chart-2', onPress },
+  ] as const;
 
   return (
-    <TouchableOpacity
-      testID={`teacher-students-card-${s.id}`}
-      style={styles.studentCard}
-      activeOpacity={0.85}
-      onPress={onPress}
-    >
-      {/* Top row */}
-      <View style={styles.cardTop}>
-        <StudentAvatar photoUrl={s.photoUrl} name={displayName} grad={grad} styles={styles} />
-        <View style={styles.cardInfo}>
-          <Text style={styles.studentName}>{displayName}</Text>
-          <Text style={styles.studentMeta}>{s.grade} · {normalizeCurriculum(s.curriculum)}</Text>
+    <View style={[styles.studentCard, { width }, focused && { borderColor: colors.primary }]}>
+      <Pressable testID={`teacher-students-card-${s.id}`} style={StyleSheet.absoluteFill}
+        accessibilityRole="button" accessibilityLabel={`Open progress for ${displayName}`}
+        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onPress={onPress} />
+      <View pointerEvents="none" style={styles.cardBody}>
+        <View style={styles.cardTop}>
+          <StudentAvatar key={s.photoUrl} photoUrl={s.photoUrl} name={displayName} grad={grad} styles={styles} />
+          <View style={styles.cardInfo}>
+            <View style={styles.identity}>
+              <Text style={styles.studentName}>{displayName}</Text>
+              <StudentStatusBadge status={status} testID={`teacher-students-status-${s.id}`} />
+            </View>
+            <Text style={styles.studentMeta}>{studentClassLabel(s)} · {normalizeCurriculum(s.curriculum) || 'Curriculum unavailable'}</Text>
+          </View>
+          <Feather name="chevron-right" size={16} color={colors.textMuted} />
         </View>
-        <StudentStatusBadge status={resolveStudentStatus(s)} testID={`teacher-students-status-${s.id}`} />
-        <TouchableOpacity
-          testID={`teacher-students-remove-${s.id}`}
-          onPress={onRemove}
-          disabled={removingId === s.id}
-          style={{ padding: 4, marginLeft: 4 }}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          {removingId === s.id
-            ? <ActivityIndicator size="small" color={colors.accentRed} />
+
+        <View style={styles.cardStats}>
+          <View style={styles.progressRing} accessibilityRole={progress === null ? undefined : 'progressbar'}
+            accessibilityValue={progress === null ? undefined : { min: 0, max: 100, now: completion }}
+            accessibilityLabel={progress === null ? 'Learning progress unavailable' : 'Learning progress'}>
+            <Svg width={58} height={58} viewBox="0 0 58 58" style={StyleSheet.absoluteFill}>
+              <Circle cx={29} cy={29} r={25} fill="none" stroke={colors.borderColor} strokeWidth={5} />
+              {completion > 0 && <Circle cx={29} cy={29} r={25} fill="none" stroke={ringColor} strokeWidth={5}
+                strokeLinecap="round" strokeDasharray={[ringLength, ringLength]} strokeDashoffset={ringLength * (1 - completion / 100)}
+                rotation={-90} originX={29} originY={29} />}
+            </Svg>
+            <Text style={styles.progressText}>{progress === null ? '—' : `${progress}%`}</Text>
+          </View>
+          <View style={styles.metrics}>
+            {metrics.map(metric => (
+              <View key={metric.label} style={styles.metric}>
+                <View style={styles.metricValueRow}>
+                  <Feather name={metric.icon} size={14} color={metric.color} />
+                  <Text style={styles.cardStatVal}>{metric.value}</Text>
+                </View>
+                <Text style={styles.metricLabel}>{metric.label}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.lastSeen}>
+          <Feather name="clock" size={13} color={colors.textMuted} />
+          <Text style={styles.studentMeta}>Last seen: {formatLastSeen(s.lastActive)}</Text>
+        </View>
+      </View>
+      <View pointerEvents="box-none" style={styles.cardActions}>
+        {actions.map(action => (
+          <Pressable key={action.key} testID={`teacher-students-${action.key}-${s.id}`} accessibilityRole="button"
+            accessibilityHint={action.key === 'message' ? 'Open this student’s family room' : undefined}
+            style={[styles.cardAction, action.key === 'progress' && styles.progressAction]} onPress={action.onPress}>
+            <Feather name={action.icon} size={13} color={action.key === 'progress' ? colors.primary : colors.textMain} />
+            <Text style={[styles.cardActionText, action.key === 'progress' && styles.progressActionText]}>{action.title}</Text>
+          </Pressable>
+        ))}
+        <Pressable testID={`teacher-students-remove-${s.id}`} accessibilityRole="button" accessibilityLabel={`Remove ${displayName}`}
+          onPress={onRemove} disabled={removingId === s.id} style={styles.removeAction}>
+          {removingId === s.id ? <ActivityIndicator size="small" color={colors.accentRed} />
             : <Feather name="user-minus" size={15} color={colors.accentRed} />}
-        </TouchableOpacity>
+        </Pressable>
       </View>
-
-      {/* Progress bar */}
-      <View style={styles.progressWrap}>
-        <View style={styles.progressBarBg}>
-          <LinearGradient
-            colors={resolveStudentStatus(s) === 'needs_attention' ? ['#B8797E', '#C4836A'] : ['#5F8A86', '#5A8A70']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={[styles.progressBarFill, { width: `${s.progressPct}%` as any }]}
-          />
-        </View>
-        <Text style={styles.progressText}>{s.progressPct}%</Text>
-      </View>
-
-      {/* Stats row */}
-      <View style={styles.cardStats}>
-        <View style={styles.cardStat}>
-          <Feather name="zap" size={12} color={colors.primary} />
-          <Text style={styles.cardStatVal}>{s.xpPoints} XP</Text>
-        </View>
-        <View style={styles.cardStat}>
-          <Feather name="activity" size={12} color="#C4836A" />
-          <Text style={styles.cardStatVal}>{s.currentStreak}d streak</Text>
-        </View>
-        <View style={styles.cardStat}>
-          <Feather name="book-open" size={12} color="#7AADA8" />
-          <Text style={styles.cardStatVal}>{s.completedTopics.length} topics</Text>
-        </View>
-        <View style={styles.cardStat}>
-          <Feather name="clock" size={12} color={colors.textDim} />
-          <Text style={styles.cardStatVal}>{lastActiveLabel(s.lastActive)}</Text>
-        </View>
-      </View>
-    </TouchableOpacity>
+    </View>
   );
 }

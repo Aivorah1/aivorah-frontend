@@ -46,7 +46,12 @@ export async function fetchClassAttendance(grade: string, section: string, date:
 export async function fetchAttendanceDay(grade: string, section: string, date: string): Promise<AttendanceDay> {
   const q = new URLSearchParams({ grade, section, date }).toString();
   const data = await attRequest<Partial<AttendanceDay>>(`/attendance/class?${q}`, {}, 'Could not load attendance');
-  return { date, students: data.students || [], version: data.version ?? 0, state: data.state ?? 'unmarked', updatedAt: data.updatedAt ?? null, canCorrect: data.canCorrect ?? false };
+  if (!Array.isArray(data?.students) || (data.date !== undefined && data.date !== date)
+    || data.students.some(student => !student?.id || typeof student.name !== 'string'
+      || (student.status !== null && !['present', 'absent', 'late', 'excused'].includes(student.status)))) {
+    throw new Error('The attendance service returned an invalid roster. Try again.');
+  }
+  return { date, students: data.students, version: data.version ?? 0, state: data.state ?? (data.students.some(s => s.status) ? 'recorded' : 'unmarked'), updatedAt: data.updatedAt ?? null, canCorrect: data.canCorrect ?? false };
 }
 
 export function saveClassAttendance(body: { grade: string; section: string; date: string; records: Record<string, AttendanceStatus> }) {
@@ -55,11 +60,16 @@ export function saveClassAttendance(body: { grade: string; section: string; date
 
 export type AttendanceSaveMode = 'draft' | 'submit' | 'correct';
 
-export function writeAttendanceDay(body: {
+export async function writeAttendanceDay(body: {
   grade: string; section: string; date: string; mode: AttendanceSaveMode; version: number;
   entries: { studentId: string; status: AttendanceStatus | null; note: string }[];
 }) {
-  return attRequest<{ success: boolean; version: number; finalized: boolean; updatedAt: string; canCorrect?: boolean }>('/attendance/save', { method: 'POST', body }, 'Could not save attendance');
+  const saved = await attRequest<{ success: boolean; version: number; finalized: boolean; updatedAt: string; canCorrect?: boolean }>('/attendance/save', { method: 'POST', body }, 'Could not save attendance');
+  if (saved?.success !== true || !Number.isInteger(saved.version) || saved.version <= body.version
+    || saved.finalized !== (body.mode !== 'draft') || typeof saved.updatedAt !== 'string' || !Number.isFinite(Date.parse(saved.updatedAt))) {
+    throw new Error('The attendance service did not confirm the save. Reload attendance to check the record.');
+  }
+  return saved;
 }
 
 export function fetchAttendanceRange(grade: string, section: string, from: string, to: string) {

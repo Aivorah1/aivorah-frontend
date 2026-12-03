@@ -1,4 +1,4 @@
-import { BrandLockup } from '../../../../components/common/BrandLogo';
+import { BrandLockup, BrandWordmark } from '../../../../components/common/BrandLogo';
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Modal, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import ActivityIndicator from '../../../../components/common/AivorahLoader';
@@ -39,7 +39,7 @@ export default function ChatModal({
                 <View style={styles.onlineDot} />
               </View>
               <View>
-                <BrandLockup height={20}><Text style={[styles.chatTitle, { color: colors.textMain }]}>Aivorah 24/7</Text></BrandLockup>
+                <BrandLockup height={20}><BrandWordmark style={[styles.chatTitle, { color: colors.textMain }]}>Aivorah 24/7</BrandWordmark></BrandLockup>
                 <Text style={[styles.chatSubtitle, { color: colors.accentYellow }]}>Your AI support assistant</Text>
               </View>
             </View>

@@ -112,6 +112,27 @@ beforeEach(() => {
 });
 
 describe('TeacherStudentProgressScreen', () => {
+  test('embedded class analytics scopes counts, topic history, and progress navigation to the selected section', async () => {
+    const user = userEvent.setup();
+    await render(<TeacherStudentProgressScreen embedded navigation={navigation} route={{ params: { grade: 'Grade 6', section: 'B', attention: true } }} />);
+    expect(await screen.findByText('Topic Mastery Explorer')).toBeTruthy();
+    expect(await screen.findByText('Needs Attention (1)')).toBeTruthy();
+    expect(screen.queryByText('Aarav Kapoor')).toBeNull();
+    await user.press(screen.getAllByText('View progress')[0]);
+    expect(navigation.navigate).toHaveBeenCalledWith('TeacherProgress', { studentId: 's2' });
+    await user.press(screen.getByText('Fractions'));
+    await user.press(screen.getByText('Attempt history'));
+    expect(await screen.findByTestId('attempt-drawer')).toBeTruthy();
+  }, 45000);
+
+  test('opens only the student passed from the roster even in a different class', async () => {
+    await render(<TeacherStudentProgressScreen navigation={navigation} route={{ params: { studentId: 's2' } }} />);
+    expect(await screen.findByTestId('heatmap-cell-s2-Fractions')).toBeTruthy();
+    expect(await screen.findByTestId('activity-row-s2')).toBeTruthy();
+    expect(screen.queryByTestId('heatmap-cell-s1-Fractions')).toBeNull();
+    expect(screen.queryByTestId('activity-row-s1')).toBeNull();
+  }, 45000);
+
   test('defaults to the teacher\'s first real class (Curriculum/Grade/Section/Subject), showing only that class\'s students — never a generic "All"', async () => {
     await render(<TeacherStudentProgressScreen navigation={navigation} />);
 

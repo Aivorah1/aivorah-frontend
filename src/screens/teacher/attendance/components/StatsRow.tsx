@@ -21,6 +21,10 @@ export default function StatsRow({ stats, compact, styles, colors }: AttendanceU
   return (
     <View style={styles.panel}>
       <View style={styles.statsContainer}>
+      <View style={[styles.statCard, compact && styles.statCardCompact, { backgroundColor: colors.cardDark, borderColor: colors.borderColor }]}>
+        <View style={styles.actionsBar}><Feather name="users" size={15} color={colors.textMuted} /><Text style={[styles.statValue, { color: colors.textMain }]}>{stats.total}</Text></View>
+        <Text style={[styles.statLabel, { color: colors.textMuted }]}>Total students</Text>
+      </View>
       {CARDS.map((c) => {
         const t = attendanceTone(colors, c.key);
         return (
@@ -30,6 +34,7 @@ export default function StatsRow({ stats, compact, styles, colors }: AttendanceU
               <Text testID={`attendance-stat-${c.key}`} style={[styles.statValue, { color: t.fg }]}>{stats[c.key]}</Text>
             </View>
             <Text style={[styles.statLabel, { color: t.fg }]}>{c.label}</Text>
+            {!!stats.total && <Text style={[styles.statLabel, { color: colors.textMuted }]}>{Number((stats[c.key] / stats.total * 100).toFixed(1))}% of class</Text>}
           </View>
         );
       })}

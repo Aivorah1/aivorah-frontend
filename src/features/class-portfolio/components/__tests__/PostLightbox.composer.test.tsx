@@ -2,6 +2,7 @@ import React from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import PostLightbox, { isSendKey } from '../PostLightbox';
+import { fetchComments } from '../../api/classPortfolioApi';
 
 jest.mock('../../../../context/ThemeContext', () => ({
   useTheme: () => ({ colors: { accentYellow: '#c90', textDim: '#999', textMain: '#111', textMuted: '#666', textHeading: '#000', borderColor: '#ddd', cardDark: '#fff', bgDark: '#fafafa' } }),
@@ -12,6 +13,7 @@ jest.mock('../../api/classPortfolioApi', () => ({
   fetchComments: jest.fn(() => Promise.resolve([])),
   addComment: (...a: any[]) => mockAddComment(...a),
   toggleLike: jest.fn(),
+  visibilityLabels: { class: 'All students and parents' },
 }));
 
 const POST: any = {
@@ -33,6 +35,25 @@ const mount = async () => {
   await waitFor(() => expect(screen.getByTestId('comment-input')).toBeTruthy());
 };
 const type = (t: string) => fireEvent.changeText(screen.getByTestId('comment-input'), t);
+
+test('a text-only post shows its message and comments without an attachment pane', async () => {
+  await mount();
+  expect(screen.getByText('Hi')).toBeTruthy();
+  expect(screen.getByText('No comments yet.')).toBeTruthy();
+  expect(screen.queryByTestId('post-attachment-viewer')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+});
+
+test('a reply can include both the parent comment and a post reference', async () => {
+  jest.mocked(fetchComments).mockResolvedValueOnce([{ id: 'c1', body: 'Original comment', userId: 'u1', userName: 'Pat', createdAt: POST.createdAt }]);
+  await render(<PostLightbox classFeed post={POST} onClose={jest.fn()} onLikeChanged={jest.fn()} />);
+  await fireEvent.press(await screen.findByText('Reply'));
+  await fireEvent.press(screen.getByText('Reference a post'));
+  await fireEvent.press(screen.getByText('This post'));
+  await type('Follow-up');
+  await fireEvent.press(screen.getByTestId('comment-send'));
+  await waitFor(() => expect(mockAddComment).toHaveBeenCalledWith('p1', 'mom@x.com', 'Follow-up', { replyTo: 'c1', referencedPostId: 'p1' }));
+});
 
 describe('isSendKey', () => {
   test('Enter sends; Shift+Enter, other keys and IME composition do not', () => {

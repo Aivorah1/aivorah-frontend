@@ -50,6 +50,15 @@ export default function TeacherScheduleScreen({ navigation, route }: any) {
     useWeekNav(firstLoadDoneRef, scrollToNowRef, gridWidth, false);
   const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
   const selectedISO = week[selectedDayIndex ?? weekBase.getDay()]?.iso ?? dateISO(weekBase);
+  const linkedDate = route?.params?.date;
+  const linkedEventId = route?.params?.highlightId;
+  useEffect(() => {
+    if (!linkedEventId || typeof linkedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(linkedDate)) return;
+    const date = new Date(`${linkedDate}T12:00:00`);
+    if (!Number.isFinite(date.getTime()) || dateISO(date) !== linkedDate) return;
+    setWeekBase(date);
+    setSelectedDayIndex(date.getDay());
+  }, [linkedDate, linkedEventId, setWeekBase]);
 
   function selectDate(iso: string) {
     const index = week.findIndex(day => day.iso === iso);
@@ -101,7 +110,8 @@ export default function TeacherScheduleScreen({ navigation, route }: any) {
         <ScheduleTabsBar value={tab} onChange={setTab} />
 
         {tab === 'week' && (
-          <WeekAtAGlanceView role="teacher" navigation={navigation} onShowCalendar={() => setTab('calendar')} />
+          <WeekAtAGlanceView key={route?.params?.classKey || 'week'} role="teacher" navigation={navigation}
+            initialClassKey={route?.params?.classKey} onShowCalendar={() => setTab('calendar')} />
         )}
         {tab === 'timetable' && <TimetableScreen embedded navigation={navigation} />}
 

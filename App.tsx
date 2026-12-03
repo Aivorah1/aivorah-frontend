@@ -137,7 +137,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StyleSheet, View, Platform, Text, TextInput, TouchableOpacity, Modal } from 'react-native';
 import ActivityIndicator from './src/components/common/AivorahLoader';
-import { BrandLockup } from './src/components/common/BrandLogo';
+import { BrandLockup, BrandWordmark } from './src/components/common/BrandLogo';
 import { useFonts } from 'expo-font';
 import { Feather } from '@expo/vector-icons';
 import { applyActionCode, onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -327,7 +327,7 @@ function VerifySuccessPage({ onComplete }: { onComplete: () => void }) {
     <View style={[styles.verifySuccessScreen, { backgroundColor: c.bgDark }]}>
       <View style={[styles.verifySuccessCard, { backgroundColor: c.cardDark, borderColor: c.borderColor }]}>
         <BrandLockup height={28} style={styles.verifySuccessBrand}>
-          <Text style={[styles.verifySuccessBrandText, { color: c.textHeading }]}>Aivorah</Text>
+          <BrandWordmark style={[styles.verifySuccessBrandText, { color: c.textHeading }]}>Aivorah</BrandWordmark>
         </BrandLockup>
         <View style={[styles.verifySuccessIcon, { backgroundColor: (isError ? c.accentRed : c.accentGreen) + '20' }]}>
           <Feather name={isError ? 'alert-circle' : status === 'checking' ? 'loader' : 'check'} size={28} color={isError ? c.accentRed : c.accentGreen} />
@@ -740,7 +740,7 @@ export function isPathAllowedForRole(path: string, role?: string): boolean {
 
 function RootNavigator() {
   const { isAuthenticated, loading, user, logout } = useAuth();
-  const { colors: c } = useTheme();
+  const { colors: c, isDark } = useTheme();
   const [verifyDone, setVerifyDone] = useState(false);
 
   // ── Stale half-registered session guard (founder-reported routing bug) ──
@@ -926,7 +926,7 @@ function RootNavigator() {
   if (loading) {
     return (
       <View style={[styles.loadingScreen, { backgroundColor: c.bgDark }]}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.primary} startupBrand={isDark ? 'dark' : 'light'} />
       </View>
     );
   }
@@ -1073,7 +1073,7 @@ export default function App() {
   if (!fontsLoaded && !fontError) {
     return (
       <View style={[styles.loadingScreen, { backgroundColor: colors.bgDark }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primary} startupBrand="dark" />
       </View>
     );
   }

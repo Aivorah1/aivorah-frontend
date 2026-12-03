@@ -8,7 +8,13 @@ export interface HomeClass extends ReportClassRef { label: string }
 export interface TaughtGrade { grade: string; sections: { section: string; subjects: string[] }[] }
 export interface ReportClasses { academicYear: string; homeClasses: HomeClass[]; grades: TaughtGrade[] }
 
-export interface ReportStudent { id: string; name: string; admissionNumber: string | null }
+export interface ReportStudent {
+  id: string; name: string; admissionNumber: string | null;
+  curriculum?: string | null;
+  photoUrl?: string | null;
+  reportStatus?: 'ready' | 'draft' | 'no_marks';
+  lastUpdated?: string | null;
+}
 export interface ClassReportInfo extends ReportClassRef {
   academicYear: string;
   isHomeClass: boolean;

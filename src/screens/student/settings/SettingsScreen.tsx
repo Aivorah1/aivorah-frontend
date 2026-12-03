@@ -1,4 +1,4 @@
-import { BrandLockup } from '../../../components/common/BrandLogo';
+import { BrandLockup, BrandWordmark } from '../../../components/common/BrandLogo';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
@@ -170,7 +170,7 @@ export default function SettingsScreen({ navigation, route }: any) {
                 </TouchableOpacity>
               </View>
 
-              <BrandLockup height={18} style={{ alignSelf: 'center', marginTop: spacing.xl }}><Text style={styles.versionText}>Aivorah v1.0.0 · Build 2024</Text></BrandLockup>
+              <BrandLockup height={18} style={{ alignSelf: 'center', marginTop: spacing.xl }}><BrandWordmark style={styles.versionText}>Aivorah v1.0.0 · Build 2024</BrandWordmark></BrandLockup>
             </ScrollView>
           )}
         />

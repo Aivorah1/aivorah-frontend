@@ -30,6 +30,11 @@ export function lastActiveLabel(dateStr?: string) {
   return `${days}d ago`;
 }
 
+export function studentClassLabel(student: { grade?: string | null; section?: string | null; class?: string | null }) {
+  if (student.grade && student.section) return `${student.grade} ${student.section}`;
+  return student.class || student.grade || 'Class unavailable';
+}
+
 // Pulls the first number out of a grade label ("Grade 4" -> 4) — promotion
 // targets are always a move FORWARD, so grades at or below the student's
 // current one are dropped from the picker.

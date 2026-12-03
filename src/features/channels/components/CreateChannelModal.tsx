@@ -7,7 +7,7 @@
  * Grade/section/student are always picked from real data, never typed, so
  * auto-add can never silently no-op on a typo or a blank field.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Modal, TouchableOpacity, StyleSheet, TextInput, Switch, ScrollView, Platform } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
@@ -21,7 +21,10 @@ import { GROUP_ICONS, GroupIconName } from '../utils/icons';
 
 type Mode = 'class' | 'family' | 'group';
 
-export default function CreateChannelModal({ visible, onClose, onCreated }: { visible: boolean; onClose: () => void; onCreated: () => void; }) {
+export default function CreateChannelModal({ visible, onClose, onCreated, familyStudentId, initialMode, openCreatedChannel }: {
+  visible: boolean; onClose: () => void; onCreated: (channelId?: string) => void | Promise<void>; familyStudentId?: string;
+  initialMode?: Mode; openCreatedChannel?: boolean;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
@@ -63,14 +66,29 @@ export default function CreateChannelModal({ visible, onClose, onCreated }: { vi
   const [icon, setIcon] = useState<GroupIconName>('users');
 
   const [busy, setBusy] = useState(false);
+  const groupRequest = useRef(false);
+  const createdGroup = useRef<string | undefined>(undefined);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!visible) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- resets form + kicks off data fetch below on modal open, external sync
-    setMode('class'); setName(''); setScope('class'); setStaffOnly(true); setAutoGrade(''); setAutoSection('');
+    let active = true;
+    createdGroup.current = undefined;
+    setMode(familyStudentId ? 'family' : initialMode ?? 'class'); setName(''); setScope('class'); setStaffOnly(true); setAutoGrade(''); setAutoSection('');
     setSelectedStudent(null); setError(''); setIcon('users');
     setGroupName(''); setGroupGrade(''); setGroupSection(''); setPeopleQuery(''); setPeopleResults([]); setPickedPeople([]);
+    if (familyStudentId) {
+      fetchMyStudents(email).then(students => {
+        if (!active) return;
+        const student = students.find(item => item.id === familyStudentId);
+        if (student && students.some(item => item.id !== student.id && item.name === student.name)) {
+          setError('Multiple students share this name. The family room cannot be safely identified.');
+        } else if (student) setSelectedStudent(student);
+        else setError('This student is no longer available in your linked roster.');
+      }).catch(() => { if (active) setError('Could not load this student. Close and try again.'); });
+      return () => { active = false; };
+    }
     fetchGradesSections(email).then(({ grades, myHomerooms: hr }) => {
       setGradesSections(grades); setMyHomerooms(hr);
       // Pre-fill from the caller's own homeroom, matching Toddle — a class
@@ -78,7 +96,7 @@ export default function CreateChannelModal({ visible, onClose, onCreated }: { vi
       if (hr.length === 1) { setAutoGrade(hr[0].grade); setAutoSection(hr[0].section); setGroupGrade(hr[0].grade); setGroupSection(hr[0].section); }
     }).catch(() => { setGradesSections([]); setMyHomerooms([]); });
     fetchMyStudents(email).then(setMyStudents).catch(() => setMyStudents([]));
-  }, [visible]);
+  }, [visible, familyStudentId, initialMode, email]);
 
   const groupSectionsForGrade = gradesSections.find((g) => g.name === groupGrade)?.sections || [];
 
@@ -119,25 +137,33 @@ export default function CreateChannelModal({ visible, onClose, onCreated }: { vi
   };
 
   const submitGroup = async () => {
-    if (!groupName.trim() || !pickedPeople.length) return;
+    if (groupRequest.current || !groupName.trim() || !pickedPeople.length) return;
+    groupRequest.current = true;
     setBusy(true); setError('');
     try {
-      await createChannel({
-        email, name: groupName.trim(), posting: 'members',
-        iconLabel: icon,
-        members: pickedPeople.map((p) => ({ email: p.email, roleLabel: p.roleLabel })),
-      });
-      onCreated();
+      if (!createdGroup.current) {
+        const room = await createChannel({
+          email, name: groupName.trim(), posting: 'members',
+          iconLabel: icon,
+          members: pickedPeople.map((p) => ({ email: p.email, roleLabel: p.roleLabel })),
+        });
+        createdGroup.current = room.id;
+      }
+      await onCreated(openCreatedChannel ? createdGroup.current : undefined);
     } catch (e: any) { setError(e?.message || 'Failed to create group'); }
-    finally { setBusy(false); }
+    finally { groupRequest.current = false; setBusy(false); }
   };
 
   const submitFamily = async () => {
     if (!selectedStudent) return;
     setBusy(true); setError('');
     try {
-      await createFamilyChannel(email, selectedStudent.id);
-      onCreated();
+      const room = await createFamilyChannel(email, selectedStudent.id);
+      if (familyStudentId && room.memberCount < 2) {
+        setError('This student has no linked family members to message.');
+        return;
+      }
+      await onCreated(familyStudentId ? room.id : undefined);
     } catch (e: any) { setError(e?.message || 'Failed to create family room'); }
     finally { setBusy(false); }
   };
@@ -146,10 +172,10 @@ export default function CreateChannelModal({ visible, onClose, onCreated }: { vi
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <View testID="messages-create-channel-modal" style={styles.card}>
-          <View style={styles.head}><Text style={styles.title}>New channel</Text><TouchableOpacity testID="messages-create-channel-close" onPress={onClose}><Feather name="x" size={18} color={colors.textMuted} /></TouchableOpacity></View>
+          <View style={styles.head}><Text style={styles.title}>{familyStudentId ? 'Message family' : initialMode === 'group' ? 'New Group' : 'New channel'}</Text><TouchableOpacity testID="messages-create-channel-close" onPress={onClose} accessibilityLabel="Close group setup"><Feather name="x" size={18} color={colors.textMuted} /></TouchableOpacity></View>
 
           <ScrollView style={styles.cardScroll} contentContainerStyle={styles.cardScrollContent} nestedScrollEnabled showsVerticalScrollIndicator={false}>
-          <View style={styles.modeRow}>
+          {!familyStudentId && <View style={styles.modeRow}>
             <TouchableOpacity testID="messages-channel-mode-class" style={[styles.modeBtn, mode === 'class' && styles.modeBtnActive]} onPress={() => setMode('class')}>
               <Text style={[styles.modeText, mode === 'class' && styles.modeTextActive]}>Class channel</Text>
             </TouchableOpacity>
@@ -159,7 +185,7 @@ export default function CreateChannelModal({ visible, onClose, onCreated }: { vi
             <TouchableOpacity testID="messages-channel-mode-group" style={[styles.modeBtn, mode === 'group' && styles.modeBtnActive]} onPress={() => setMode('group')}>
               <Text style={[styles.modeText, mode === 'group' && styles.modeTextActive]}>Create group</Text>
             </TouchableOpacity>
-          </View>
+          </View>}
 
           {mode === 'class' && (
             <>
@@ -265,13 +291,13 @@ export default function CreateChannelModal({ visible, onClose, onCreated }: { vi
           {mode === 'family' && (
             <>
               <Text style={styles.label}>Student</Text>
-              <TouchableOpacity style={styles.selectBtn} onPress={() => setStudentPickerOpen((v) => !v)}>
+              <TouchableOpacity style={styles.selectBtn} disabled={!!familyStudentId} onPress={() => setStudentPickerOpen((v) => !v)}>
                 <Text style={selectedStudent ? styles.selectText : styles.selectPlaceholder}>
-                  {selectedStudent ? `${selectedStudent.name}${selectedStudent.grade ? ` · ${selectedStudent.grade}${selectedStudent.section ? ' ' + selectedStudent.section : ''}` : ''}` : 'Pick a student from your class'}
+                  {selectedStudent ? `${selectedStudent.name}${selectedStudent.grade ? ` · ${selectedStudent.grade}${selectedStudent.section ? ' ' + selectedStudent.section : ''}` : ''}` : familyStudentId ? error ? 'Student unavailable' : 'Loading student…' : 'Pick a student from your class'}
                 </Text>
                 <Feather name="chevron-down" size={14} color={colors.textDim} />
               </TouchableOpacity>
-              {studentPickerOpen && (
+              {!familyStudentId && studentPickerOpen && (
                 <View style={styles.dropdown}>
                   <ScrollView style={{ maxHeight: 200 }}>
                     {myStudents.map((s) => (
@@ -291,7 +317,7 @@ export default function CreateChannelModal({ visible, onClose, onCreated }: { vi
 
               {!!error && <Text style={styles.error}>{error}</Text>}
               <TouchableOpacity style={[styles.createBtn, (!selectedStudent || busy) && { opacity: 0.6 }]} disabled={!selectedStudent || busy} onPress={submitFamily}>
-                {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.createBtnText}>Create family room</Text>}
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.createBtnText}>{familyStudentId ? 'Open family room' : 'Create family room'}</Text>}
               </TouchableOpacity>
             </>
           )}
@@ -299,7 +325,7 @@ export default function CreateChannelModal({ visible, onClose, onCreated }: { vi
           {mode === 'group' && (
             <>
               <Text style={styles.label}>Group name</Text>
-              <TextInput style={styles.input} value={groupName} onChangeText={setGroupName} placeholder="e.g. Grade 3 A Parents Group" placeholderTextColor={colors.textDim} autoFocus />
+              <TextInput accessibilityLabel="Group name" style={styles.input} value={groupName} onChangeText={setGroupName} placeholder="e.g. Grade 3 A Parents Group" placeholderTextColor={colors.textDim} autoFocus />
 
               <Text style={styles.label}>Icon</Text>
               <View style={styles.iconRow}>
@@ -363,7 +389,8 @@ export default function CreateChannelModal({ visible, onClose, onCreated }: { vi
                     {peopleResults.map((p) => {
                       const picked = pickedPeople.some((x) => x.email === p.email);
                       return (
-                        <TouchableOpacity key={p.email} style={styles.personRow} onPress={() => togglePerson(p)}>
+                        <TouchableOpacity key={p.email} style={styles.personRow} onPress={() => togglePerson(p)} accessibilityRole="checkbox"
+                          accessibilityLabel={`${p.name} · ${p.roleLabel}`} accessibilityState={{ checked: picked }}>
                           <View style={[styles.personAvatar, { backgroundColor: pastelBg(p.name) }, picked && { borderWidth: 2, borderColor: colors.accentYellow }]}>
                             <Text style={[styles.personAvatarText, { color: pastelText(p.name) }]}>{initials(p.name)}</Text>
                           </View>
@@ -395,8 +422,9 @@ export default function CreateChannelModal({ visible, onClose, onCreated }: { vi
               )}
 
               {!!error && <Text style={styles.error}>{error}</Text>}
-              <TouchableOpacity style={[styles.createBtn, (!groupName.trim() || !pickedPeople.length || busy) && { opacity: 0.6 }]} disabled={!groupName.trim() || !pickedPeople.length || busy} onPress={submitGroup}>
-                {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.createBtnText}>Create group</Text>}
+              <TouchableOpacity testID="messages-create-group-submit" accessibilityRole="button"
+                style={[styles.createBtn, (!groupName.trim() || !pickedPeople.length || busy) && { opacity: 0.6 }]} disabled={!groupName.trim() || !pickedPeople.length || busy} onPress={submitGroup}>
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.createBtnText}>{createdGroup.current ? 'Open group' : 'Create group'}</Text>}
               </TouchableOpacity>
             </>
           )}

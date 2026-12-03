@@ -1,5 +1,5 @@
 // Shared look of the signed-out pages (Website Redesign, Phase 2):
-// homepage palette, text-only wordmark, one sun/moon switch, role tiles
+// homepage palette, branded wordmark, one sun/moon switch, role tiles
 // whose active choice is filled and checked.
 import React from 'react';
 import { Text } from 'react-native';

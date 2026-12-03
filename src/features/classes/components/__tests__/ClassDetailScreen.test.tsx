@@ -26,6 +26,19 @@ jest.mock('../../../class-portfolio/api/classPortfolioApi', () => ({
   }),
 }));
 jest.mock('../ClassResources', () => () => null);
+jest.mock('../../../week-at-a-glance/components/WeekAtAGlanceCard', () => () => null);
+jest.mock('../../../../screens/teacher/student-progress/hooks/useStudentRoster', () => ({ useStudentRoster: () => ({ students: [], loading: false }) }));
+jest.mock('../../../../screens/teacher/student-progress/hooks/useStudentProgress', () => ({
+  useStudentProgress: () => ({ summaryStudents: [], summaryTopics: [] }),
+}));
+jest.mock('../../../../screens/teacher/student-report/StudentReportScreen', () => ({ route, embedded }: any) => {
+  const { Text } = require('react-native');
+  return <Text>{embedded ? `Reports for ${route.params.grade} ${route.params.section}` : 'Standalone reports'}</Text>;
+});
+jest.mock('../../../../screens/teacher/student-progress/TeacherStudentProgressScreen', () => ({ route, embedded }: any) => {
+  const { Text } = require('react-native');
+  return <Text>{embedded ? `Progress for ${route.params.grade} ${route.params.section} ${route.params.studentId || ''}` : 'Standalone progress'}</Text>;
+});
 
 const route = { params: { grade: 'Grade 6', section: 'B', label: 'Grade 6 B' } };
 
@@ -34,7 +47,8 @@ test('teacher: My Classes → class → Student Reports opens that class’s stu
   const navigation = { navigate: jest.fn() };
   await render(<ClassDetailScreen navigation={navigation} route={route} />);
   await fireEvent.press(screen.getByTestId('class-student-reports'));
-  expect(navigation.navigate).toHaveBeenCalledWith('TeacherStudentReport', expect.objectContaining({ grade: 'Grade 6', section: 'B' }));
+  expect(screen.getByText('Reports for Grade 6 B')).toBeTruthy();
+  expect(navigation.navigate).not.toHaveBeenCalled();
 });
 
 test('students and parents do not see it', async () => {
@@ -43,15 +57,13 @@ test('students and parents do not see it', async () => {
   expect(screen.queryByTestId('class-student-reports')).toBeNull();
 });
 
-test('the roster opens the selected student profile and tagged portfolio', async () => {
+test('only the requested class tabs are visible and progress deep links retain the student ID', async () => {
   mockRole = 'teacher';
   const navigation = { navigate: jest.fn() };
-  await render(<ClassDetailScreen navigation={navigation} route={route} />);
-  expect(await screen.findByText('2 of 4 assignments completed')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('tab', { name: 'Students' }));
-  expect(await screen.findByText('Asha')).toBeTruthy();
-  await fireEvent.press(screen.getByText('Student profile'));
-  expect(navigation.navigate).toHaveBeenCalledWith('TeacherProgress', { grade: 'Grade 6', section: 'B', studentId: 's1' });
-  await fireEvent.press(screen.getByText('Portfolio'));
-  expect(screen.getByText('Portfolio for s1')).toBeTruthy();
+  await render(<ClassDetailScreen navigation={navigation} route={{ params: { ...route.params, tab: 'progress', studentId: 's1' } }} />);
+  expect(screen.getAllByRole('tab')).toHaveLength(4);
+  expect(screen.queryByRole('tab', { name: 'Students' })).toBeNull();
+  expect(screen.getByText('Progress for Grade 6 B s1')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Class Feed' }));
+  expect(screen.getByText('Class portfolio')).toBeTruthy();
 });

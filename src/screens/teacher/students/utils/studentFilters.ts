@@ -1,5 +1,5 @@
-import { DEMO_STUDENTS, INACTIVE_DAYS } from '../constants';
-import type { Student, StudentStats, Teaches } from '../types';
+import { INACTIVE_DAYS } from '../constants';
+import type { Student, StudentStats } from '../types';
 import { resolveStudentStatus } from '../../../../utils/studentStatus';
 
 // A student counts as "inactive" only if they have ALREADY engaged at least
@@ -14,21 +14,15 @@ export function isInactiveStudent(s: Student): boolean {
   return days >= INACTIVE_DAYS;
 }
 
-export function deriveStudentsForTeacher(teaches: Teaches[]): Student[] {
-  if (!teaches || teaches.length === 0) return [];
-  return DEMO_STUDENTS.filter(s =>
-    teaches.some(t => t.grade === s.grade && t.curriculum === s.curriculum)
-  );
-}
-
 export function filterStudents(
   students: Student[],
   search: string,
   activeTab: string,
   todayISO: string,
 ): Student[] {
+  const query = search.trim().toLowerCase();
   return students.filter(s => {
-    const matchSearch = !search || s.name.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = !query || [s.name, s.email].some(value => value?.toLowerCase().includes(query));
     const matchTab =
       activeTab === 'All'             ? true :
       activeTab === 'Needs Attention' ? resolveStudentStatus(s) === 'needs_attention' :
@@ -41,12 +35,12 @@ export function filterStudents(
   });
 }
 
-// Build grade tabs dynamically from actual student data
-export function buildGradeTabs(students: Student[]): string[] {
-  return ['All', ...Array.from(new Set(students.map(s => s.grade))).sort(), 'Needs Attention', 'Active Today', 'Inactive', 'Streak Risk', 'Top Performers'];
-}
-
 export function computeStats(students: Student[], todayISO: string): StudentStats {
+  const progress = students.flatMap(s => {
+    const value = studentProgress(s);
+    return value === null ? [] : [value];
+  });
+  const streaks = students.map(s => s.currentStreak).filter(Number.isFinite);
   return {
     total: students.length,
     onTrack: students.filter(s => ['on_track', 'excelling'].includes(resolveStudentStatus(s))).length,
@@ -55,8 +49,11 @@ export function computeStats(students: Student[], todayISO: string): StudentStat
     inactive: students.filter(isInactiveStudent).length,
     streakRisk: students.filter(s => (s.currentStreak || 0) === 1).length,
     topPerformers: students.filter(s => (s.progressPct || 0) >= 50).length,
-    avgProgress: students.length
-      ? Math.round(students.reduce((a, s) => a + s.progressPct, 0) / students.length)
-      : 0,
+    avgProgress: progress.length ? Math.round(progress.reduce((a, pct) => a + pct, 0) / progress.length) : null,
+    bestStreak: streaks.length ? Math.max(...streaks) : null,
   };
+}
+
+export function studentProgress(student: Student) {
+  return student.totalTopics !== 0 && Number.isFinite(student.progressPct) ? student.progressPct : null;
 }

@@ -27,6 +27,7 @@ const tabs = [
 type Tab = typeof tabs[number][0];
 type Filter = 'all' | 'unmarked' | AttendanceStatus;
 type Confirmation = { title: string; message: string; label: string; run: () => void };
+const PAGE_SIZE = 10;
 
 export default function TeacherAttendanceScreen({ navigation, route }: any) {
   const { colors } = useTheme();
@@ -48,6 +49,7 @@ export default function TeacherAttendanceScreen({ navigation, route }: any) {
   const [tab, setTab] = useState<Tab>('mark');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  const [pageState, setPage] = useState({ scope: '', page: 0 });
   const [checked, setChecked] = useState<string[]>([]);
   const [modal, setModal] = useState<'class' | 'date' | 'bulk' | null>(null);
   const [month, setMonth] = useState(() => monthRange(date).from);
@@ -124,7 +126,12 @@ export default function TeacherAttendanceScreen({ navigation, route }: any) {
     (filter === 'all' || filter === (student.status ?? 'unmarked'))
     && [student.name, student.identifier, student.email].some((value) => value?.toLowerCase().includes(query)),
   );
-  const allShownChecked = !!shown.length && shown.every((student) => checked.includes(student.id));
+  const pageScope = JSON.stringify([selected && classKey(selected), date, search, filter]);
+  const pageCount = Math.ceil(shown.length / PAGE_SIZE);
+  const page = pageState.scope === pageScope ? Math.min(pageState.page, Math.max(0, pageCount - 1)) : 0;
+  const start = page * PAGE_SIZE;
+  const visible = shown.slice(start, start + PAGE_SIZE);
+  const allShownChecked = !!visible.length && visible.every((student) => checked.includes(student.id));
   const canFinish = !formDisabled && !!students.length && !stats.unmarked;
   const stateLabel = !day ? '' : { unmarked: 'Unmarked', draft: 'Draft saved', recorded: 'Saved record', submitted: 'Submitted' }[day.state];
 
@@ -133,8 +140,8 @@ export default function TeacherAttendanceScreen({ navigation, route }: any) {
   }
 
   function toggleShown() {
-    const visible = new Set(shown.map((student) => student.id));
-    setChecked((ids) => allShownChecked ? ids.filter((id) => !visible.has(id)) : [...new Set([...ids, ...visible])]);
+    const idsOnPage = new Set(visible.map((student) => student.id));
+    setChecked((ids) => allShownChecked ? ids.filter((id) => !idsOnPage.has(id)) : [...new Set([...ids, ...idsOnPage])]);
   }
 
   function bulk(status: AttendanceStatus) {
@@ -200,7 +207,9 @@ export default function TeacherAttendanceScreen({ navigation, route }: any) {
             </View>
             {unavailable && <View testID="attendance-error" style={styles.errorBox}><Text style={styles.errorText}>You are not the class teacher of this class</Text></View>}
             {selected && (tab === 'mark' ? (
-              loading ? <ActivityIndicator size="large" color={colors.accentYellow} /> : loadError ? (
+              loading ? <View style={styles.panel}><ActivityIndicator color={colors.accentYellow} />
+                <Text accessibilityLiveRegion="polite" style={styles.muted}>Loading class attendance…</Text>
+              </View> : loadError ? (
                 <View testID="attendance-error" style={styles.panel}><Text style={styles.errorText}>{loadError}</Text>
                   <Action {...ui} label="Retry" icon="refresh-cw" onPress={() => { void attendance.reload(); }} />
                 </View>
@@ -240,9 +249,17 @@ export default function TeacherAttendanceScreen({ navigation, route }: any) {
                     <Text style={[styles.label, styles.statusColumn]}>Status</Text>
                     <Text style={[styles.label, styles.rowNote]}>Reason or note</Text>
                   </View>}
-                  {shown.map((student, index) => <StudentRow key={`${date}:${student.id}`} student={student} last={index === shown.length - 1}
+                  {visible.map((student, index) => <StudentRow key={`${date}:${student.id}`} student={student} last={index === visible.length - 1}
                     onMark={attendance.mark} onNote={attendance.note} onSelect={toggleChecked} checked={checked.includes(student.id)}
                     compact={!wide} phone={phone} disabled={formDisabled} {...ui} />)}
+                </View>}
+                {!!shown.length && <View style={styles.footerRow}>
+                  <Text style={styles.muted}>Showing {start + 1}–{start + visible.length} of {shown.length} students</Text>
+                  {pageCount > 1 && <View style={styles.toolbar}>
+                    <Action {...ui} label="Previous page" icon="chevron-left" iconOnly disabled={page === 0} onPress={() => setPage({ scope: pageScope, page: page - 1 })} />
+                    <Text style={styles.label}>Page {page + 1} of {pageCount}</Text>
+                    <Action {...ui} label="Next page" icon="chevron-right" iconOnly disabled={page + 1 >= pageCount} onPress={() => setPage({ scope: pageScope, page: page + 1 })} />
+                  </View>}
                 </View>}
               </>
             ) : tab === 'history' ? <AttendanceHistory key={classKey(selected)} selected={selected} initialDate={date} wide={wide} onOpen={openHistoryDay} {...ui} />
@@ -259,9 +276,9 @@ export default function TeacherAttendanceScreen({ navigation, route }: any) {
           {!locked && <View style={styles.footerRow}>
             {!!stats.unmarked && <Text style={styles.muted}>Mark every student before submitting.</Text>}
             <View style={styles.toolbar}>
-              {day.state !== 'submitted' && <Action {...ui} testID="attendance-save" label={saving ? 'Saving…' : 'Save Attendance'} icon="save"
+              {day.state !== 'submitted' && <Action {...ui} testID="attendance-save" primary label={saving ? 'Saving…' : 'Save Attendance'} icon="save"
                 disabled={saving || !dirty} onPress={() => { void attendance.save('draft'); }} />}
-              <Action {...ui} testID="attendance-submit" primary label={day.state === 'submitted' ? 'Save correction' : 'Submit Attendance'}
+              <Action {...ui} testID="attendance-submit" primary={day.state === 'submitted'} label={day.state === 'submitted' ? 'Save correction' : 'Submit Attendance'}
                 icon="send" disabled={!canFinish || (day.state === 'submitted' && !dirty)} onPress={submit} />
             </View>
           </View>}

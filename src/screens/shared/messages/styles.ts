@@ -2,17 +2,24 @@ import { StyleSheet, Platform } from 'react-native';
 import { spacing, radius, typography, fonts } from '../../../theme';
 import type { AppColors } from '../../../theme';
 
-export const makeStyles = (c: AppColors) => StyleSheet.create({
-  container: { flex: 1, flexDirection: 'row' },
+export const makeStyles = (c: AppColors, teacherWeb = false) => StyleSheet.create({
+  container: { flex: 1, minHeight: 0, flexDirection: 'row', ...(teacherWeb ? { padding: 12, gap: 12, backgroundColor: c.bgDark } : {}) },
 
   // ── Sidebar ──
   sidebar: {
-    width: 280,
+    width: teacherWeb ? '30%' : 280,
+    ...(teacherWeb ? { minWidth: 292, maxWidth: 460, borderWidth: 1, borderColor: c.borderColor, borderRadius: 15 } : {}),
     borderRightWidth: 1,
     borderRightColor: c.borderColor,
     backgroundColor: c.cardDark,
   },
-  sidebarCompact: { width: '100%', minWidth: 0, borderRightWidth: 0 },
+  sidebarCompact: { width: '100%', minWidth: 0, maxWidth: undefined, borderRightWidth: teacherWeb ? 1 : 0 },
+  teacherTabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 10, paddingTop: 10 },
+  teacherTab: { flexGrow: 1, minHeight: 39, borderRadius: 10, borderWidth: 1, borderColor: c.borderColor, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8, gap: 6 },
+  teacherPrimary: { backgroundColor: '#B84312', borderColor: '#B84312' },
+  teacherLabel: { fontSize: 12, fontWeight: '700', color: c.textMain },
+  teacherWhite: { color: '#fff' },
+  teacherSelected: { backgroundColor: c.tintPeach },
   compactSearchInput: { minWidth: 0, minHeight: 22, fontSize: 16, fontFamily: fonts.sans },
   compactFilters: { flexWrap: 'wrap', borderBottomWidth: 1, borderBottomColor: c.borderColor },
   compactFilterText: { fontSize: 12 },
@@ -169,7 +176,7 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   emptySubText: { fontSize: 12, color: c.textDim, textAlign: 'center', lineHeight: 18 },
 
   // ── Chat panel ──
-  chatPanel: { flex: 1, minWidth: 0, backgroundColor: c.bgDark },
+  chatPanel: { flex: 1, minWidth: 0, backgroundColor: teacherWeb ? c.cardDark : c.bgDark, ...(teacherWeb ? { borderWidth: 1, borderColor: c.borderColor, borderRadius: 15 } : {}) },
   noConvoState: {
     flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md,
   },
@@ -197,10 +204,10 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   bubbleWrapRight: { alignSelf: 'flex-end', alignItems: 'flex-end' },
   bubbleWrapLeft:  { alignSelf: 'flex-start', alignItems: 'flex-start' },
   bubble: { borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  bubbleMine:   { backgroundColor: c.accentYellow, borderBottomRightRadius: 4 },
+  bubbleMine:   { backgroundColor: teacherWeb ? c.tintPeach : c.accentYellow, borderBottomRightRadius: 4 },
   bubbleTheirs: { backgroundColor: c.cardDark, borderWidth: 1, borderColor: c.borderColor, borderBottomLeftRadius: 4 },
   bubbleText: { fontSize: 14, lineHeight: 20 },
-  bubbleTextMine:   { color: '#0B0B0B' },
+  bubbleTextMine:   { color: teacherWeb ? c.textMain : '#0B0B0B' },
   bubbleTextTheirs: { color: c.textMain },
   bubbleTextBold:   { fontWeight: '800', color: c.textHeading },
   replyQuote: { borderLeftWidth: 3, paddingLeft: 8, marginBottom: 6 },
@@ -282,7 +289,7 @@ export const makeStyles = (c: AppColors) => StyleSheet.create({
   attachSize: { fontSize: 11 },
   sendBtn: {
     width: 40, height: 40, borderRadius: 20,
-    backgroundColor: c.accentYellow,
+    backgroundColor: teacherWeb ? '#B84312' : c.accentYellow,
     alignItems: 'center', justifyContent: 'center',
   },
   sendBtnDisabled: { opacity: 0.4 },

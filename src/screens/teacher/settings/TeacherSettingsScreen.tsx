@@ -1,4 +1,4 @@
-import { BrandLockup } from '../../../components/common/BrandLogo';
+import { BrandLockup, BrandWordmark } from '../../../components/common/BrandLogo';
 import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Modal, Platform, Image } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
@@ -352,7 +352,7 @@ export default function TeacherSettingsScreen({ navigation }: any) {
             </View>
 
           </View>
-          <BrandLockup height={18} style={{ alignSelf: 'center', marginTop: spacing.xl }}><Text style={styles.versionText}>Aivorah v1.0.0 · NuShift</Text></BrandLockup>
+          <BrandLockup height={18} style={{ alignSelf: 'center', marginTop: spacing.xl }}><BrandWordmark style={styles.versionText}>Aivorah v1.0.0 · NuShift</BrandWordmark></BrandLockup>
         </ScrollView>
       </View>
 

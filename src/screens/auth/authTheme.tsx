@@ -15,7 +15,7 @@ import {
   TextInputProps, View, ViewStyle, useWindowDimensions,
 } from 'react-native';
 import ActivityIndicator from '../../components/common/AivorahLoader';
-import { BrandLockup } from '../../components/common/BrandLogo';
+import { BrandLockup, BrandWordmark } from '../../components/common/BrandLogo';
 import { Feather } from '@expo/vector-icons';
 import Svg, { Path, Rect, G } from 'react-native-svg';
 
@@ -160,13 +160,11 @@ export function Decorative({ children, style }: { children: React.ReactNode; sty
 }
 
 export function BrandMark({ size = 28 }: { size?: number }) {
-  const { t } = useHomeTheme();
+  const { mode, t } = useHomeTheme();
   return (
     <BrandLockup height={size + 2}>
-      <Text accessibilityRole="header" accessibilityLabel="Aivorah"
-        style={{ fontFamily: SERIF, fontSize: size, fontWeight: '600', color: t.heading, letterSpacing: -0.4, ...colorTransition() }}>
-        Aivorah
-      </Text>
+      <BrandWordmark dark={mode === 'dark'} accessibilityRole="header" accessibilityLabel="Aivorah"
+        style={{ fontFamily: SERIF, fontSize: size, fontWeight: '600', color: t.heading, letterSpacing: -0.4, ...colorTransition() }} />
     </BrandLockup>
   );
 }

@@ -77,6 +77,10 @@ export interface RosterStudent {
   quizBestScore: number | null;
   lastActive: string | null;
   needsAttention: boolean;
+  status?: string;
+  createdAt?: string | null;
+  xpPoints?: number;
+  currentStreak?: number;
 }
 
 // Section E — drill-down drawer

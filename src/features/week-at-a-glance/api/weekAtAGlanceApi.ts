@@ -1,5 +1,6 @@
 import SCHEDULE_SERVER_URL from '../../../config/scheduleServerUrl';
 import { authHeader } from '../../../services/authHeader';
+import type { ScheduleEvent } from '../../../screens/teacher/schedule/types';
 
 // Shape of GET /schedule/week-at-a-glance (aivorah-schedule-service
 // routes/weekAtAGlance.js). The server decides what the signed-in user may see.
@@ -24,6 +25,7 @@ export interface WeekItem {
   status: WeekItemStatus;
   score?: number | null;
   progress?: { submitted: number; total: number; toReview: number };
+  event?: ScheduleEvent;
 }
 
 export interface WeekDay {
@@ -71,6 +73,7 @@ export interface WeekQuery {
   today: string;
   childId?: string;
   classKey?: string;
+  teacherCalendar?: boolean;
 }
 
 export class WeekRequestError extends Error {
@@ -89,6 +92,7 @@ export async function fetchWeekAtAGlance(q: WeekQuery, signal?: AbortSignal): Pr
   });
   if (q.childId) params.set('childId', q.childId);
   if (q.classKey) params.set('classKey', q.classKey);
+  if (q.teacherCalendar) params.set('view', 'teacher-calendar');
 
   let headers: Record<string, string>;
   try {

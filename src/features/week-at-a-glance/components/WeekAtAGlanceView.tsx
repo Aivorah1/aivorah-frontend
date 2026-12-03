@@ -28,9 +28,10 @@ interface Props {
   onShowCalendar?: () => void;
   /** Parent: start on this child (e.g. the one picked on the dashboard). */
   initialChildId?: string;
+  initialClassKey?: string;
 }
 
-export default function WeekAtAGlanceView({ role, navigation, onShowCalendar, initialChildId }: Props) {
+export default function WeekAtAGlanceView({ role, navigation, onShowCalendar, initialChildId, initialClassKey }: Props) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const isPhone = width < 600;
@@ -39,7 +40,7 @@ export default function WeekAtAGlanceView({ role, navigation, onShowCalendar, in
   const s = useMemo(() => makeStyles(colors, isPhone, isTV), [colors, isPhone, isTV]);
   const chip = useMemo(() => chipStyles(colors), [colors]);
 
-  const w = useWeekAtAGlance({ childId: initialChildId });
+  const w = useWeekAtAGlance({ childId: initialChildId, classKey: initialClassKey });
   const { data, loading, error } = w;
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [filter, setFilter] = useState('all');

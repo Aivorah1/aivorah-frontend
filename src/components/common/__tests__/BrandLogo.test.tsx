@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { Platform, StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
-import BrandLogo, { NATIVE_BRAND_LOGO_ASPECT, WEB_BRAND_LOGO_ASPECT } from '../BrandLogo';
+import BrandLogo, { BrandWordmark } from '../BrandLogo';
 
 let mockIsDark = false;
 jest.mock('../../../context/ThemeContext', () => ({
@@ -17,7 +17,8 @@ beforeEach(() => { mockIsDark = false; });
 test('renders the tree logo at the requested height, keeping its aspect ratio', async () => {
   await render(<BrandLogo height={40} />);
   const img = screen.getByTestId('brand-logo-image');
-  expect(StyleSheet.flatten(img.props.style)).toEqual({ height: 40, width: Math.round(40 * NATIVE_BRAND_LOGO_ASPECT) });
+  expect(StyleSheet.flatten(img.props.style)).toMatchObject({ height: 40, width: 40 });
+  expect(StyleSheet.flatten(img.props.style).transform[0].translateY).toBeCloseTo(40 * 158 / 2048);
   expect(img.props.resizeMode).toBe('contain');
 });
 
@@ -27,7 +28,7 @@ test('uses the same unaltered PNG as the homepage on web', async () => {
     await render(<BrandLogo height={28} />);
     const img = screen.getByTestId('brand-logo-image');
     expect(img.props.source).toEqual({ uri: '/brand/aivorah-tree-logo.png' });
-    expect(StyleSheet.flatten(img.props.style)).toEqual({ height: 28, width: 28 });
+    expect(StyleSheet.flatten(img.props.style)).toMatchObject({ height: 28, width: 28 });
     expect(img.props.resizeMode).toBe('contain');
   } finally {
     platform.restore();
@@ -47,13 +48,22 @@ test('is hidden from screen readers (the wordmark names the brand)', async () =>
   expect(screen.getByTestId('x-image').props.accessible).toBe(false);
 });
 
-test.each([
-  ['assets/brand/aivorah-tree-logo.png', NATIVE_BRAND_LOGO_ASPECT],
-  ['public/brand/aivorah-tree-logo.png', WEB_BRAND_LOGO_ASPECT],
-] as const)('keeps the aspect ratio of %s', (file, aspect) => {
+test('the native splash and web logo share the official square asset', () => {
   const root = path.resolve(__dirname, '../../../..');
-  const png = fs.readFileSync(path.join(root, file));
-  const w = png.readUInt32BE(16);
-  const h = png.readUInt32BE(20);
-  expect(w / h).toBeCloseTo(aspect, 3);
+  const { expo } = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+  expect(expo.splash.image).toBe('./public/brand/aivorah-tree-logo.png');
+  const png = fs.readFileSync(path.join(root, expo.splash.image));
+  expect(png.readUInt32BE(16)).toBe(2048);
+  expect(png.readUInt32BE(20)).toBe(2048);
 });
+
+test.each([[false, '#A21B80', '#126481'], [true, '#F07BCB', '#65C9E4']] as const)(
+  'uses a multicolor wordmark (dark theme: %s)', async (dark, first, last) => {
+    mockIsDark = dark;
+    await render(<BrandWordmark testID="wordmark">Aivorah Admin</BrandWordmark>);
+    const wordmark = screen.getByTestId('wordmark');
+    expect(screen.getByText('Aivorah Admin')).toBeTruthy();
+    expect(wordmark.props.children[0][0].props.style.color).toBe(first);
+    expect(wordmark.props.children[0][6].props.style.color).toBe(last);
+  },
+);

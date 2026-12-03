@@ -24,20 +24,23 @@ interface Props {
   navigation: any;
   /** Parent: the child selected on the dashboard. */
   childId?: string;
+  classKey?: string;
 }
 
 const TODAY_LIMIT = 3;
 
-export default function WeekAtAGlanceCard({ role, navigation, childId }: Props) {
+export default function WeekAtAGlanceCard({ role, navigation, childId, classKey }: Props) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const isPhone = width < 600;
   const s = useMemo(() => makeStyles(colors, isPhone), [colors, isPhone]);
-  const { data, loading, error, reload } = useWeekAtAGlance({ childId });
+  const { data: response, loading, error, reload } = useWeekAtAGlance({ childId, classKey });
+  const data = !classKey || response?.class?.key === classKey ? response : null;
 
   const openFullWeek = () => navigation.navigate(SCHEDULE_ROUTE[role], {
     tab: 'week',
     childId: role === 'parent' ? childId : undefined,
+    classKey,
     openedAt: Date.now(),
   });
 
@@ -58,7 +61,9 @@ export default function WeekAtAGlanceCard({ role, navigation, childId }: Props) 
 
   let body: React.ReactNode;
   if (!data) {
-    body = error
+    body = response && !loading && !error
+      ? <StateBox kind="empty" message="No teaching week is available for this class." colors={colors} />
+      : error
       ? <StateBox kind="error" message={error} onRetry={reload} colors={colors} />
       : <StateBox kind="loading" message="Loading this week…" colors={colors} />;
   } else if (role === 'teacher' && (data.classes?.length ?? 0) === 0) {
@@ -76,10 +81,12 @@ export default function WeekAtAGlanceCard({ role, navigation, childId }: Props) 
         <DayStrip days={data.days} compact />
         <View style={s.tiles}>
           {tiles.map((tile) => (
-            <View key={tile.key} style={[s.tile, WRAP_FLEX]} accessibilityLabel={`${tile.value} ${tile.label}`}>
-              <Feather name={tile.icon} size={15} color={tile.color} />
-              <Text style={s.tileValue}>{tile.value}</Text>
-              <Text style={s.tileLabel} numberOfLines={2}>{tile.label}</Text>
+            <View key={tile.key} style={[s.tile, WRAP_FLEX, { backgroundColor: tile.color + '19' }]} accessibilityLabel={`${tile.value} ${tile.label}`}>
+              <Feather name={tile.icon} size={20} color={tile.color} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.tileValue}>{tile.value}</Text>
+                <Text style={s.tileLabel}>{tile.label}</Text>
+              </View>
             </View>
           ))}
         </View>
@@ -119,7 +126,7 @@ export default function WeekAtAGlanceCard({ role, navigation, childId }: Props) 
   }
 
   return (
-    <View style={s.card} testID="wag-card">
+    <View style={[s.card, role === 'teacher' && s.teacherCard]} testID="wag-card">
       <View style={s.head}>
         <View style={s.headIcon}><Feather name="calendar" size={16} color={colors.accentYellow} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -142,6 +149,7 @@ const makeStyles = (c: AppColors, isPhone: boolean) => StyleSheet.create({
     backgroundColor: c.cardDark, borderWidth: 1.5, borderColor: c.accentYellow + '66',
     borderRadius: radius.lg, padding: isPhone ? spacing.md : spacing.lg, gap: spacing.md, marginBottom: spacing.lg,
   },
+  teacherCard: { marginBottom: 0, borderWidth: 1, borderColor: c.borderColor, borderRadius: 17, padding: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   headIcon: { width: 32, height: 32, borderRadius: radius.sm, backgroundColor: c.accentYellowGlow, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: fonts.title, fontSize: isPhone ? 15 : 17, fontWeight: '700', color: c.textMain },
@@ -157,7 +165,7 @@ const makeStyles = (c: AppColors, isPhone: boolean) => StyleSheet.create({
   lineText: { flex: 1, minWidth: 0, fontFamily: fonts.sans, fontSize: 13, color: c.textMuted },
   lineValue: { fontFamily: fonts.ui, fontWeight: '700', color: c.textMain },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tile: { minWidth: isPhone ? 130 : 150, padding: spacing.md, borderRadius: radius.sm, backgroundColor: c.surfaceSubtle, gap: 3 },
+  tile: { minWidth: isPhone ? 128 : 150, padding: 10, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 9 },
   tileValue: { fontFamily: fonts.card, fontSize: 20, fontWeight: '700', color: c.textMain },
   tileLabel: { fontFamily: fonts.sans, fontSize: 12, color: c.textMuted },
 });

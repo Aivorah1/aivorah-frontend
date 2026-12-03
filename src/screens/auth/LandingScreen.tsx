@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Platform, Alert, Modal, BackHandler, Pressable, type ViewStyle } from 'react-native';
 import ActivityIndicator from '../../components/common/AivorahLoader';
+import { BrandLockup, BrandWordmark } from '../../components/common/BrandLogo';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
 import { useAuth, UserRole } from '../../context/AuthContext';
@@ -662,7 +663,7 @@ function initialPage(): AuthPage {
 }
 
 function LandingRoutes() {
-  const { t } = useHomeTheme();
+  const { t, mode } = useHomeTheme();
   const { signInWithEmail, signUpWithEmail, signInWithGoogle, demoLogin, addParentRoleToTeacher, addParentRoleToTeacherSSO, authError, clearAuthError, logout } = useAuth();
   const [page, setPage] = useState<AuthPage>(initialPage);
   const [teacherAddParentEmail, setTeacherAddParentEmail] = useState<string | null>(null);
@@ -814,7 +815,9 @@ function LandingRoutes() {
   } else {
     content = (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
-        <Text style={{ fontFamily: SERIF, fontSize: 32, fontWeight: '600', color: t.heading, marginBottom: 12 }}>Aivorah</Text>
+        <BrandLockup height={36} style={{ marginBottom: 12 }}>
+          <BrandWordmark dark={mode === 'dark'} style={{ fontFamily: SERIF, fontSize: 32, fontWeight: '600' }} />
+        </BrandLockup>
         <PrimaryButton label="Login" onPress={() => go('signin')} style={{ alignSelf: 'stretch' }} />
         <OutlineButton label="Join Early Access" onPress={() => go('signup')} style={{ alignSelf: 'stretch' }} />
       </View>

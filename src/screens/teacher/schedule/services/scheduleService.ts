@@ -40,26 +40,26 @@ export async function patchEventTimes(eventId: string, startTime: string, endTim
   }
 }
 
-export async function createEvent(payload: Record<string, any>): Promise<Response> {
-  return fetch(`${SCHEDULE_SERVER_URL}/schedule`, {
+export async function createEvent(payload: Record<string, any>, teacherWorkspace = false): Promise<Response> {
+  return fetch(`${SCHEDULE_SERVER_URL}/schedule${teacherWorkspace ? '/teacher/events' : ''}`, {
     method: 'POST',
     headers: { ...(await authHeader()), 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
 }
 
-export async function updateEvent(eventId: string, payload: Record<string, any>): Promise<Response> {
-  return fetch(`${SCHEDULE_SERVER_URL}/schedule/${eventId}`, {
+export async function updateEvent(eventId: string, payload: Record<string, any>, teacherWorkspace = false): Promise<Response> {
+  return fetch(`${SCHEDULE_SERVER_URL}/schedule${teacherWorkspace ? '/teacher/events' : ''}/${encodeURIComponent(eventId)}`, {
     method: 'PATCH',
     headers: { ...(await authHeader()), 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
 }
 
-export async function deleteEvent(eventId: string): Promise<void> {
-  try {
-    await fetch(`${SCHEDULE_SERVER_URL}/schedule/${eventId}`, { method: 'DELETE', headers: await authHeader() });
-  } catch {
-    // swallow — matches previous inline behavior
+export async function deleteEvent(eventId: string, teacherWorkspace = false): Promise<void> {
+  const res = await fetch(`${SCHEDULE_SERVER_URL}/schedule${teacherWorkspace ? '/teacher/events' : ''}/${encodeURIComponent(eventId)}`, { method: 'DELETE', headers: await authHeader() });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || 'Could not delete this event.');
   }
 }

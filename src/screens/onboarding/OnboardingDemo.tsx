@@ -9,7 +9,7 @@ import {
   StyleSheet, Platform, LayoutAnimation, UIManager,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import BrandLogo from '../../components/common/BrandLogo';
+import BrandLogo, { BrandWordmark } from '../../components/common/BrandLogo';
 import { useTheme } from '../../context/ThemeContext';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -188,7 +188,7 @@ export default function OnboardingDemo() {
       <View style={styles.topbar}>
         <View style={styles.logoRow}>
           <BrandLogo height={24} />
-          <Text style={[styles.logoTxt, { color: colors.textMain }]}>Aivorah</Text>
+          <BrandWordmark style={[styles.logoTxt, { color: colors.textMain }]}>Aivorah</BrandWordmark>
         </View>
 
         {/* 4-segment progress */}

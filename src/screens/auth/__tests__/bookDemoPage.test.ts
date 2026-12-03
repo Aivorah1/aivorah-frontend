@@ -32,8 +32,8 @@ it('keeps the introduction and puts it beside the form on tablet and desktop', (
 
 it('uses the tree logo + wordmark and the homepage palette', () => {
   expect(html).not.toContain('Æ');
-  expect(body).toContain('<a href="/" class="logo" id="homeLogo" aria-label="Aivorah home"><img class="logo-img" src="/brand/aivorah-tree-logo.png" width="2048" height="2048" alt="" aria-hidden="true">Aivorah</a>');
-  expect(style).not.toMatch(/\.logo-img\{[^}]*background/);
+  expect(body).toContain('<a href="/" class="logo" id="homeLogo" aria-label="Aivorah home"><img class="logo-img" src="/brand/aivorah-tree-logo.png" width="2048" height="2048" alt="" aria-hidden="true"><span class="brand-wordmark">Aivorah</span></a>');
+  expect(html).toContain('<link rel="stylesheet" href="/brand/wordmark.css">');
   expect(html).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
   for (const token of ['--bg:#F7F3E9', '--surface:#FFFCF6', '--heading:#302117', '--primary:#B84312', '--focus:#1D5DB5',
     '--bg:#101827', '--surface:#1C2A40', '--heading:#FFF3DC', '--primary:#A9D5FF', '--focus:#8DD1FF']) {

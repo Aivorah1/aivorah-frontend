@@ -8,7 +8,7 @@
  * /reports) enforces all of this; the buttons below just follow its answer.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Image, useWindowDimensions } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
@@ -22,15 +22,24 @@ import type { ClassReportInfo, ReportClassRef, ReportClasses, ReportStudent } fr
 import ClassSelector from './components/ClassSelector';
 import UploadMarksModal from './components/UploadMarksModal';
 import ViewReportModal from './components/ViewReportModal';
-import StudentPromotion from './components/StudentPromotion';
+import TeacherPromoteDialog, { type PromotionStudent } from './components/TeacherPromoteDialog';
+import { fetchStudentsByTeacher, promoteStudents } from '../students/services/studentsService';
+import { useClassWorkspaceRedirect } from '../../../features/classes/hooks/useClassWorkspaceRedirect';
 import { downloadReport, shareReport } from './utils/reportActions';
 import { downloadLearningReport } from '../../shared/learning-report/learningReport';
 
-export default function StudentReportScreen({ navigation, route }: any) {
+const reportStatuses = { ready: 'Ready', draft: 'Draft', no_marks: 'No marks' } as const;
+const PAGE_SIZE = 8;
+
+export default function StudentReportScreen({ navigation, route, embedded = false }: any) {
   // Opened from My Classes → a class: start on that class.
-  const wanted = route?.params?.grade && route?.params?.section ? { grade: String(route.params.grade), section: String(route.params.section) } : null;
+  const wanted = route?.params?.grade && typeof route?.params?.section === 'string' ? { grade: String(route.params.grade), section: String(route.params.section) } : null;
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const compact = width < 900;
+  const wide = width >= 1370;
   const { user } = useAuth();
+  useClassWorkspaceRedirect({ navigation, params: route?.params, email: user?.email, enabled: !embedded && user?.role === 'teacher', tab: 'reports' });
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { showToast, ToastComponent } = useToast();
 
@@ -41,11 +50,14 @@ export default function StudentReportScreen({ navigation, route }: any) {
   // The last class loaded, tagged with its grade|section, so a newly picked class shows as loading.
   const [loaded, setLoaded] = useState<{ key: string; info?: ClassReportInfo; error?: string } | null>(null);
   const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<ReportStudent['reportStatus']>();
+  const [curriculum, setCurriculum] = useState('');
+  const [page, setPage] = useState(0);
   const [uploadFor, setUploadFor] = useState<ReportStudent | null>(null);
   const [viewFor, setViewFor] = useState<ReportStudent | null>(null);
   const [shareFor, setShareFor] = useState<ReportStudent | null>(null);
   const [busy, setBusy] = useState(false);
-  const [showPromotion, setShowPromotion] = useState(false);
+  const [promoteFor, setPromoteFor] = useState<PromotionStudent | null>(null);
   const [rosterRevision, setRosterRevision] = useState(0);
 
   useEffect(() => {
@@ -61,6 +73,9 @@ export default function StudentReportScreen({ navigation, route }: any) {
         } else if (taughtMatch) {
           setGrade(taughtMatch.grade);
           setSelected({ grade: wanted!.grade, section: wanted!.section });
+        } else if (embedded && wanted) {
+          setSelected(null);
+          setClassesError('You do not have report access for this class.');
         } else if (c.homeClasses[0]) {
           setSelected({ grade: c.homeClasses[0].grade, section: c.homeClasses[0].section });
         } else if (c.grades[0]) {
@@ -95,10 +110,59 @@ export default function StudentReportScreen({ navigation, route }: any) {
   };
   const pickHomeClass = (c: ReportClassRef) => { setGrade(null); setSelected(c); };
 
-  const shown = useMemo(
-    () => (info?.students || []).filter((s) => s.name.toLowerCase().includes(search.trim().toLowerCase())),
-    [info, search],
-  );
+  const roster = info?.students || [];
+  const curricula = Array.from(new Set(roster.flatMap(student => student.curriculum ? [student.curriculum] : []))).sort();
+  const hasStatuses = roster.some(student => student.reportStatus);
+  const query = search.trim().toLowerCase();
+  const shown = roster.filter(student => (
+    (!query || [student.name, student.admissionNumber].some(value => value?.toLowerCase().includes(query))) &&
+    (!status || student.reportStatus === status) && (!curriculum || student.curriculum === curriculum)
+  ));
+  const { length: totalShown } = shown;
+  const pageIndex = Math.min(page, Math.max(0, Math.ceil(totalShown / PAGE_SIZE) - 1));
+  const first = pageIndex * PAGE_SIZE;
+  const visible = shown.slice(first, first + PAGE_SIZE);
+  const focusedId = route?.params?.studentId as string | undefined;
+  const [openedStudent, setOpenedStudent] = useState<string>();
+  if (info && focusedId && openedStudent !== focusedId) {
+    setOpenedStudent(focusedId);
+    const student = roster.find(item => item.id === focusedId);
+    if (student) setViewFor(student);
+  }
+
+  async function beginPromotion(student: ReportStudent) {
+    if (!user?.email || busy) return;
+    setBusy(true);
+    try {
+      const response = await fetchStudentsByTeacher(user.email);
+      const linked = response.ok ? await response.json() : null;
+      const match: PromotionStudent | undefined = Array.isArray(linked) ? linked.find(item => item.id === student.id) : undefined;
+      if (!match) {
+        showToast({ title: 'This student is not available for promotion.', type: 'error' });
+        return;
+      }
+      setViewFor(null);
+      setPromoteFor(match);
+    } catch {
+      showToast({ title: 'Could not check promotion eligibility.', type: 'error' });
+    } finally { setBusy(false); }
+  }
+
+  async function confirmPromotion(grade: string) {
+    if (!promoteFor || !user?.email) return 'Student is unavailable.';
+    try {
+      const response = await promoteStudents(user.email, { studentIds: [promoteFor.id], grade });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.promoted !== 1) return result.error || 'This student could not be promoted.';
+      setPromoteFor(null);
+      setLoaded(null);
+      setRosterRevision(revision => revision + 1);
+      showToast({ title: 'Student promoted', subtitle: grade, type: 'success' });
+      return null;
+    } catch {
+      return 'Could not promote this student. Try again.';
+    }
+  }
   const classRef = useMemo(() => (info ? { grade: info.grade, section: info.section } : null), [info]);
 
   // Practice tests + follow-up practice (any teacher linked to the student; the server checks).
@@ -146,43 +210,11 @@ export default function StudentReportScreen({ navigation, route }: any) {
 
   const noClasses = !!classes && classes.homeClasses.length === 0 && classes.grades.length === 0;
 
-  return (
-    <ScreenLayout>
-      <Header
-        title={showPromotion ? 'Promote Students' : 'Student Report'}
-        subtitle={showPromotion ? 'Choose a student and target grade' : classes?.academicYear ? `Marks and report cards · ${classes.academicYear}` : 'Marks and report cards'}
-        onMenuPress={() => navigation?.openDrawer?.()}
-      />
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-        {!showPromotion && !!user?.email && (
-          <TouchableOpacity
-            style={[styles.actionBtn, styles.actionBtnPrimary, { alignSelf: 'flex-end' }]}
-            onPress={() => setShowPromotion(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Promote Students"
-          >
-            <Feather name="arrow-up-circle" size={13} color="#1C2B37" />
-            <Text style={[styles.actionBtnText, styles.actionBtnTextPrimary]}>Promote Students</Text>
-          </TouchableOpacity>
-        )}
-        {showPromotion && user?.email ? (
-          <StudentPromotion
-            key={user.email}
-            email={user.email}
-            colors={colors}
-            styles={styles}
-            onBack={() => setShowPromotion(false)}
-            onPromoted={(count, skipped) => {
-              setLoaded(null);
-              setRosterRevision((revision) => revision + 1);
-              showToast({
-                title: count === 1 ? 'Student promoted' : `${count} students promoted`,
-                subtitle: skipped ? `${skipped} could not be promoted` : undefined,
-                type: 'success',
-              });
-            }}
-          />
-        ) : !classes && !classesError ? (
+  const body = (
+    <>
+      {!embedded && <Header title="Student Reports" subtitle="Marks and report cards" onMenuPress={() => navigation?.openDrawer?.()} />}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.reportPage}>
+        {!classes && !classesError ? (
           <ActivityIndicator size="large" color={colors.accentYellow} style={{ marginTop: 40 }} />
         ) : classesError ? (
           <View testID="report-error" style={styles.errorBox}>
@@ -197,16 +229,16 @@ export default function StudentReportScreen({ navigation, route }: any) {
           </View>
         ) : (
           <>
-            <ClassSelector
+            {!embedded && <ClassSelector
               classes={classes!}
               selected={selected}
               grade={grade}
               onPickGrade={pickGrade}
               onPickHomeClass={pickHomeClass}
-              onPickSection={setSelected}
+              onPickSection={value => { setSelected(value); setCurriculum(''); setStatus(undefined); setPage(0); }}
               styles={styles}
               colors={colors}
-            />
+            />}
 
             {!selected ? (
               <Text style={styles.roleNote}>Choose a section.</Text>
@@ -219,6 +251,25 @@ export default function StudentReportScreen({ navigation, route }: any) {
               </View>
             ) : info && (
               <>
+                <View style={styles.reportBanner}>
+                  <Feather name="file-text" size={31} color={colors.primary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.bannerTitle}>Student Reports</Text>
+                    <Text style={styles.roleNote}>{[info.grade, info.section].filter(Boolean).join(' ')} · Academic year {info.academicYear}</Text>
+                  </View>
+                </View>
+                <View style={styles.reportStats}>
+                  {[
+                    { name: 'Students', count: roster.length, tone: colors.primary },
+                    ...(hasStatuses ? [
+                      { name: 'Reports ready', count: roster.filter(student => student.reportStatus === 'ready').length, tone: colors.accentGreen },
+                      { name: 'Draft reports', count: roster.filter(student => student.reportStatus === 'draft').length, tone: colors.accentBlue },
+                    ] : []),
+                  ].map(metric => <View key={metric.name} style={[styles.reportStat, { backgroundColor: metric.tone + '15' }]}>
+                    <Text style={styles.bannerTitle}>{metric.count}</Text>
+                    <Text style={styles.roleNote}>{metric.name}</Text>
+                  </View>)}
+                </View>
                 <Text style={styles.roleNote} testID="report-role-note">
                   {info.isHomeClass
                     ? `Your home class. View, download and share each student's full report${info.mySubjects.length ? `; upload marks for ${info.mySubjects.join(', ')}` : ''}.`
@@ -229,37 +280,66 @@ export default function StudentReportScreen({ navigation, route }: any) {
                     <Feather name="search" size={16} color={colors.textDim} style={{ marginRight: 8 }} />
                     <TextInput
                       style={styles.searchInput}
-                      placeholder="Search student..."
+                      placeholder="Search students by name or roll number"
+                      accessibilityLabel="Search students by name or roll number"
                       placeholderTextColor={colors.textDim}
                       value={search}
-                      onChangeText={setSearch}
+                      onChangeText={value => { setSearch(value); setPage(0); }}
                     />
                   </View>
                 </View>
 
+                {(hasStatuses || curricula.length > 1) && <View style={styles.reportFilters}>
+                  {hasStatuses && [undefined, ...Object.keys(reportStatuses) as Array<keyof typeof reportStatuses>].map(value => (
+                    <TouchableOpacity key={value || 'all'} style={[styles.actionBtn, value === status && styles.activeFilter]}
+                      accessibilityRole="button" accessibilityState={{ selected: value === status }}
+                      onPress={() => { setStatus(value); setPage(0); }}>
+                      <Text style={styles.actionBtnText}>{value ? reportStatuses[value] : 'All statuses'}</Text>
+                    </TouchableOpacity>
+                  ))}
+                  {curricula.length > 1 && ['', ...curricula].map(value => (
+                    <TouchableOpacity key={value || 'all-curricula'} style={[styles.actionBtn, value === curriculum && styles.activeFilter]}
+                      accessibilityRole="button" accessibilityState={{ selected: value === curriculum }}
+                      onPress={() => { setCurriculum(value); setPage(0); }}>
+                      <Text style={styles.actionBtnText}>{value || 'All curricula'}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>}
                 {shown.length === 0 ? (
                   <View style={styles.emptyContainer}>
                     <Feather name="users" size={32} color={colors.textDim} style={{ marginBottom: 10 }} />
                     <Text style={styles.emptyText}>No students found in this class.</Text>
                   </View>
                 ) : (
-                  <View style={styles.studentsListCard}>
-                    {shown.map((s, i) => (
+                  <View style={compact ? styles.studentReportCards : styles.studentsListCard}>
+                    {wide && <View style={[styles.reportRow, styles.tableHeader]}>
+                      <Text style={[styles.sectionLabel, styles.tableStudent]}>Student</Text>
+                      <Text style={[styles.sectionLabel, styles.tableStatus]}>Report status</Text>
+                      <Text style={[styles.sectionLabel, { marginLeft: 'auto' }]}>Report actions</Text>
+                    </View>}
+                    {visible.map((s, i) => (
                       <View
                         key={s.id}
                         testID={`report-student-${s.id}`}
-                        style={[styles.studentRow, i < shown.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.borderColor }]}
+                        style={[styles.reportRow, compact ? styles.compactReportRow
+                          : i < visible.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.borderColor }]}
                       >
-                        <View style={styles.studentInfoCol}>
-                          <View style={styles.studentAvatar}>
-                            <Text style={styles.studentAvatarText}>{s.name.charAt(0).toUpperCase()}</Text>
-                          </View>
+                        <View style={[styles.studentInfoCol, wide && styles.tableStudent, compact && { width: '100%' }]}>
+                          {s.photoUrl ? <Image source={{ uri: s.photoUrl }} style={styles.studentAvatar} />
+                            : <View style={styles.studentAvatar}><Text style={styles.studentAvatarText}>{s.name.charAt(0).toUpperCase()}</Text></View>}
                           <View style={{ flex: 1 }}>
                             <Text style={styles.studentNameText}>{s.name}</Text>
-                            {!!s.admissionNumber && <Text style={styles.studentEmailText}>{s.admissionNumber}</Text>}
+                            <Text style={styles.roleNote}>{[s.admissionNumber, s.curriculum].filter(Boolean).join(' · ')}</Text>
+                            {!wide && !!s.reportStatus && <Text style={styles.roleNote}>
+                              {reportStatuses[s.reportStatus]}{s.lastUpdated ? ` · Updated ${new Date(s.lastUpdated).toLocaleDateString()}` : ''}
+                            </Text>}
                           </View>
                         </View>
-                        <View style={styles.rowActions}>
+                        {wide && <View style={styles.tableStatus}>
+                          <Text style={styles.roleNote}>{s.reportStatus ? reportStatuses[s.reportStatus] : 'Unavailable'}</Text>
+                          {!!s.lastUpdated && <Text style={styles.roleNote}>{new Date(s.lastUpdated).toLocaleDateString()}</Text>}
+                        </View>}
+                        <View style={[styles.rowActions, compact && styles.compactReportActions]}>
                           {info.mySubjects.length > 0 && (
                             <TouchableOpacity testID={`upload-${s.id}`} style={styles.actionBtn} onPress={() => setUploadFor(s)} accessibilityRole="button">
                               <Feather name="edit-3" size={13} color={colors.textMain} />
@@ -282,7 +362,7 @@ export default function StudentReportScreen({ navigation, route }: any) {
                           </TouchableOpacity>
                           {info.canShare && (
                             <TouchableOpacity testID={`share-${s.id}`} style={[styles.actionBtn, styles.actionBtnPrimary]} onPress={() => setShareFor(s)} disabled={busy} accessibilityRole="button">
-                              <Feather name="send" size={13} color="#1C2B37" />
+                              <Feather name="send" size={13} color="#fff" />
                               <Text style={[styles.actionBtnText, styles.actionBtnTextPrimary]}>Share</Text>
                             </TouchableOpacity>
                           )}
@@ -291,6 +371,15 @@ export default function StudentReportScreen({ navigation, route }: any) {
                     ))}
                   </View>
                 )}
+                {totalShown > 0 && <View style={styles.reportPager}>
+                  <Text style={styles.roleNote}>Showing {first + 1}–{first + visible.length} of {totalShown} students</Text>
+                  {totalShown > PAGE_SIZE && <View style={styles.reportFilters}>
+                    <TouchableOpacity style={styles.actionBtn} accessibilityRole="button" disabled={pageIndex === 0}
+                      accessibilityState={{ disabled: pageIndex === 0 }} onPress={() => setPage(pageIndex - 1)}><Text style={styles.actionBtnText}>Previous</Text></TouchableOpacity>
+                    <TouchableOpacity style={styles.actionBtn} accessibilityRole="button" disabled={first + PAGE_SIZE >= totalShown}
+                      accessibilityState={{ disabled: first + PAGE_SIZE >= totalShown }} onPress={() => setPage(pageIndex + 1)}><Text style={styles.actionBtnText}>Next</Text></TouchableOpacity>
+                  </View>}
+                </View>}
               </>
             )}
           </>
@@ -303,16 +392,18 @@ export default function StudentReportScreen({ navigation, route }: any) {
           classRef={classRef}
           subjects={info.mySubjects}
           onClose={() => setUploadFor(null)}
-          onSaved={(msg) => { setUploadFor(null); showToast({ title: msg, type: 'success' }); }}
+          onSaved={(msg) => { setUploadFor(null); setRosterRevision(revision => revision + 1); showToast({ title: msg, type: 'success' }); }}
           styles={styles}
           colors={colors}
         />
       )}
+      {promoteFor && <TeacherPromoteDialog selectedStudents={[promoteFor]} colors={colors} onClose={() => setPromoteFor(null)} onConfirm={confirmPromotion} />}
       <ViewReportModal
         student={viewFor}
         onClose={() => setViewFor(null)}
         onDownload={onDownload}
         onShare={(s) => setShareFor(s)}
+        onPromote={user?.email ? beginPromotion : undefined}
         busy={busy}
         styles={styles}
         colors={colors}
@@ -334,13 +425,14 @@ export default function StudentReportScreen({ navigation, route }: any) {
                 <Text style={styles.actionBtnText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity testID="share-send" style={[styles.actionBtn, styles.actionBtnPrimary]} onPress={confirmShare} disabled={busy} accessibilityRole="button">
-                {busy ? <ActivityIndicator size="small" color="#1C2B37" /> : <Text style={[styles.actionBtnText, styles.actionBtnTextPrimary]}>Send</Text>}
+                {busy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={[styles.actionBtnText, styles.actionBtnTextPrimary]}>Send</Text>}
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
       {ToastComponent}
-    </ScreenLayout>
+    </>
   );
+  return embedded ? <View style={{ flex: 1 }}>{body}</View> : <ScreenLayout>{body}</ScreenLayout>;
 }

@@ -9,8 +9,8 @@
  * [label](https://url) links. A live preview toggle renders exactly what
  * recipients will see.
  */
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Modal, Platform, Alert } from 'react-native';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Modal, Platform, Alert, useWindowDimensions } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -292,16 +292,19 @@ function statusPillStyle(status: DisplayStatus, colors: AppColors): any {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onClose, onSaved }: {
+export function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, teacherWorkspace, onClose, onSaved }: {
   colors: AppColors;
   adminEmail: string;
   schools: { id: string; name: string }[];
   editTarget: Announcement | null;
   isTeacher?: boolean;
+  teacherWorkspace?: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (status: string) => void;
 }) {
   const styles = useMemo(() => makeComposerStyles(colors), [colors]);
+  const { width } = useWindowDimensions();
+  const splitComposer = !!teacherWorkspace && width >= 1000;
 
   const [title, setTitle] = useState(editTarget?.title ?? '');
   const [body, setBody] = useState(editTarget?.body ?? '');
@@ -315,6 +318,7 @@ function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onC
   const [notifyAgain, setNotifyAgain] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
+  const savingRef = useRef(false);
   const [formError, setFormError] = useState('');
   const [aiPromptOpen, setAiPromptOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
@@ -389,6 +393,10 @@ function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onC
     if (startsAt.trim() && !startsIso) { setFormError('Start date must look like 2026-07-15 09:00'); return null; }
     if (expiresAt.trim() && !expiresIso) { setFormError('Expiry date must look like 2026-07-20 18:00'); return null; }
     if (status === 'scheduled' && !startsIso) { setFormError('Scheduling needs a start date.'); return null; }
+    if (teacherWorkspace && status === 'scheduled' && startsIso && Date.parse(startsIso) <= Date.now()) {
+      setFormError('Choose a future date and time to schedule this announcement.');
+      return null;
+    }
 
     const targets: { schoolId?: string | null; role?: string | null }[] = [];
     if (roles.length === 0 && schoolId) targets.push({ schoolId, role: null });
@@ -400,7 +408,7 @@ function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onC
       severity,
       displayType,
       status,
-      startsAt: startsIso,
+      startsAt: teacherWorkspace && status === 'published' ? null : startsIso,
       expiresAt: expiresIso,
       targets,
       attachments: attachments.map((a) => ({ url: a.url, name: a.name, type: a.type, size: a.size })),
@@ -408,9 +416,12 @@ function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onC
   }
 
   async function save(status: string) {
+    if (savingRef.current || uploading) return;
     setFormError('');
     const draft = buildDraft(status);
     if (!draft) return;
+    if (teacherWorkspace && status === 'published' && !window.confirm('Publish now to the parents of your linked students?')) return;
+    savingRef.current = true;
     setSaving(status);
     try {
       if (editTarget) {
@@ -418,10 +429,11 @@ function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onC
       } else {
         await adminCreateAnnouncement(adminEmail, draft);
       }
-      onSaved();
+      onSaved(status);
     } catch (e: any) {
       setFormError(e?.message || 'Save failed. Please try again.');
     } finally {
+      savingRef.current = false;
       setSaving(null);
     }
   }
@@ -429,7 +441,7 @@ function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onC
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, teacherWorkspace && { maxWidth: 1000, height: '95%' }]}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>{editTarget ? 'Edit announcement' : 'New announcement'}</Text>
             <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close composer" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -482,6 +494,8 @@ function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onC
               </View>
             )}
 
+            <View style={{ flexDirection: splitComposer ? 'row' : 'column', gap: splitComposer ? 20 : 8 }}>
+            <View style={splitComposer ? { flex: 1, minWidth: 0, gap: 7 } : { gap: 7 }}>
             <Text style={styles.fieldLabel}>TITLE *</Text>
             <TextInput
               value={title}
@@ -497,7 +511,7 @@ function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onC
               <RichBodyEditor
                 value={body}
                 onChange={setBody}
-                placeholder={'Dear Parents,\n\nCricket\nHelmet\nBatting pads\n\nRegister here: https://example.com'}
+                placeholder={teacherWorkspace ? 'Write an announcement for parents' : 'Dear Parents,\n\nCricket\nHelmet\nBatting pads\n\nRegister here: https://example.com'}
                 colors={colors}
               />
             ) : (
@@ -521,15 +535,17 @@ function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onC
               </>
             )}
 
+            </View>
+            <View style={splitComposer ? { width: 335, gap: 6 } : { gap: 6 }}>
             {/* A teacher's announcement can only ever reach the parents of
                 their own assigned students — the server forces this
                 targeting regardless of what's sent (scopeTargets() in
                 routes/announcements.js), so there's no picker to show. */}
             {isTeacher ? (
-              <>
+              <View style={teacherWorkspace ? { padding: 12, gap: 5, borderRadius: 10, backgroundColor: colors.tintPeach, borderWidth: 1, borderColor: colors.borderColor } : undefined}>
                 <Text style={styles.fieldLabel}>AUDIENCE</Text>
-                <Text style={styles.hint}>This goes to the parents of your students only.</Text>
-              </>
+                <Text style={styles.hint}>{teacherWorkspace ? 'Parents of your linked students' : 'This goes to the parents of your students only.'}</Text>
+              </View>
             ) : (
               <>
                 <Text style={styles.fieldLabel}>AUDIENCE</Text>
@@ -642,6 +658,8 @@ function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onC
                 : <Feather name="paperclip" size={14} color={colors.accentYellow} />}
               <Text style={styles.attachBtnText}>{uploading ? 'Uploading…' : 'Add PDF or image (max 10 MB)'}</Text>
             </TouchableOpacity>
+            </View>
+            </View>
 
             {editTarget && editTarget.status !== 'draft' && (
               <TouchableOpacity style={styles.notifyRow} onPress={() => setNotifyAgain((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: notifyAgain }}>
@@ -665,8 +683,8 @@ function ComposerModal({ colors, adminEmail, schools, editTarget, isTeacher, onC
             <TouchableOpacity style={[styles.footerBtn, styles.footerBtnOutline]} onPress={() => save('scheduled')} disabled={!!saving} accessibilityRole="button">
               <Text style={[styles.footerBtnText, { color: colors.accentOrange }]}>{saving === 'scheduled' ? 'Scheduling…' : 'Schedule'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.footerBtn, { backgroundColor: colors.accentYellow }]} onPress={() => save('published')} disabled={!!saving} accessibilityRole="button">
-              <Text style={[styles.footerBtnText, { color: '#241f16' }]}>{saving === 'published' ? 'Publishing…' : 'Publish now'}</Text>
+            <TouchableOpacity style={[styles.footerBtn, { backgroundColor: teacherWorkspace ? '#B84312' : colors.accentYellow }]} onPress={() => save('published')} disabled={!!saving || uploading} accessibilityRole="button">
+              <Text style={[styles.footerBtnText, { color: teacherWorkspace ? '#fff' : '#241f16' }]}>{saving === 'published' ? 'Publishing…' : 'Publish now'}</Text>
             </TouchableOpacity>
           </View>
         </View>

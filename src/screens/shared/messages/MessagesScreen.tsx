@@ -8,6 +8,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useNotification } from '../../../context/NotificationContext';
 import { useIsFocused, useRoute, useNavigation } from '@react-navigation/native';
 import CreateChannelModal from '../../../features/channels/components/CreateChannelModal';
+import { fetchChannels } from '../../../features/channels/api/channelsApi';
 
 import { makeStyles } from './styles';
 import type { Contact } from './types';
@@ -33,13 +34,16 @@ export default function MessagesScreen(_props: any) {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
   const openWith: string | undefined = route.params?.openWith;
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const familyStudentId: string | undefined = route.params?.familyStudentId;
+  const teacherWeb = Platform.OS === 'web' && user?.role === 'teacher';
+  const styles = useMemo(() => makeStyles(colors, teacherWeb), [colors, teacherWeb]);
+  const [inboxTab, setInboxTab] = useState<'convo' | 'channel'>('convo');
 
   const userEmail = (user?.email || '').toLowerCase();
   const userName = user?.name || userEmail;
   const userRole = user?.role || 'teacher';
   const { width, height } = useWindowDimensions();
-  const compact = (userRole === 'teacher' || userRole === 'super_admin') && width < 768;
+  const compact = (userRole === 'teacher' || userRole === 'super_admin') && width < (teacherWeb ? 850 : 768);
   const [keyboardInset, setKeyboardInset] = useState(0);
 
   const [showContacts, setShowContacts] = useState(false);
@@ -48,7 +52,7 @@ export default function MessagesScreen(_props: any) {
   const [newMenuPos, setNewMenuPos] = useState({ top: 120, left: 340 });
   const newBtnRef = React.useRef<any>(null);
 
-  const { contacts, loadingContacts, loadContacts } = useContacts(userEmail, userRole);
+  const { contacts, loadingContacts, loadContacts, contactError } = useContacts(userEmail, userRole);
 
   // Thread hook needs activeConvo's email for the conversations hook's "force
   // this one to 0 unread" logic, so we thread it through after both are created.
@@ -118,9 +122,9 @@ export default function MessagesScreen(_props: any) {
     const canCreate = userRole === 'teacher' || userRole === 'school_admin' || userRole === 'super_admin';
     if (canCreate) {
       const button = newBtnRef.current;
+      if (compact) setNewMenuPos({ top: Math.max(8, height - 156), left: Math.max(8, width - 240) });
+      setShowNewMenu(true);
       if (!button?.measureInWindow) {
-        if (compact) setNewMenuPos({ top: Math.max(8, height - 156), left: Math.max(8, width - 240) });
-        setShowNewMenu(true);
         return;
       }
       button.measureInWindow((x: number, y: number, w: number, h: number) => {
@@ -128,14 +132,19 @@ export default function MessagesScreen(_props: any) {
           top: compact ? Math.max(8, Math.min(y - 106, height - 112)) : y + h + 6,
           left: compact ? Math.max(8, Math.min(x + w - 224, width - 232)) : Math.max(12, x + w - 224),
         });
-        setShowNewMenu(true);
       });
     } else { setShowContacts(true); loadContacts(); } // parents: direct New chat
   }
 
   function onSelectContact(contact: Contact) {
     setShowContacts(false);
+    if (teacherWeb) setInboxTab('convo');
     thread.startConversation(contact);
+  }
+
+  function closeChannelModal() {
+    setShowCreateChannel(false);
+    if (familyStudentId) navigation.setParams({ familyStudentId: undefined });
   }
 
   function onAivorahBannerPress() {
@@ -146,7 +155,7 @@ export default function MessagesScreen(_props: any) {
 
   return (
     <ScreenLayout>
-      {compact && <Header title="Messages" subtitle="Stay connected with Aivorah" mobileNavigationOnly={showThread} onMenuPress={() => navigation.openDrawer?.()} />}
+      {(compact || teacherWeb) && <Header title="Messages" subtitle={teacherWeb ? 'Conversations with families and class groups' : 'Stay connected with Aivorah'} mobileNavigationOnly={compact && showThread} onMenuPress={() => navigation.openDrawer?.()} />}
       <SafeAreaView
         edges={compact && (!showThread || keyboardInset === 0) ? ['bottom'] : []}
         style={[styles.container, compact && showThread && { paddingBottom: keyboardInset }]}
@@ -157,7 +166,11 @@ export default function MessagesScreen(_props: any) {
           userRole={userRole}
           compact={compact}
           loadingConvos={loadingConvos}
-          unifiedInbox={unifiedInbox}
+          unifiedInbox={teacherWeb ? unifiedInbox.filter(item => item.kind === inboxTab) : unifiedInbox}
+          teacherTabs={teacherWeb ? { value: inboxTab, onChange: setInboxTab } : undefined}
+          onNewChat={() => { setShowContacts(true); loadContacts(); }}
+          onNewGroup={() => setShowCreateChannel(true)}
+          activeChannelId={thread.activeChannel?.id}
           activeConvoEmail={thread.activeConvo?.otherEmail ?? null}
           convoFilter={convoFilter}
           setConvoFilter={setConvoFilter}
@@ -257,6 +270,8 @@ export default function MessagesScreen(_props: any) {
         userRole={userRole}
         loadingContacts={loadingContacts}
         contacts={contacts}
+        error={contactError}
+        onRetry={loadContacts}
         onSelectContact={onSelectContact}
       />
 
@@ -271,9 +286,25 @@ export default function MessagesScreen(_props: any) {
       />
 
       <CreateChannelModal
-        visible={showCreateChannel}
-        onClose={() => setShowCreateChannel(false)}
-        onCreated={() => { setShowCreateChannel(false); loadChannels(); }}
+        visible={isFocused && (showCreateChannel || !!familyStudentId)}
+        initialMode={teacherWeb ? 'group' : undefined}
+        openCreatedChannel={teacherWeb}
+        familyStudentId={familyStudentId}
+        onClose={closeChannelModal}
+        onCreated={async channelId => {
+          if (channelId) {
+            const available = await fetchChannels(userEmail);
+            const room = available.find(channel => channel.id === channelId);
+            if (!room) throw new Error('Could not open the family room. Try again.');
+            if (familyStudentId && room.memberCount < 2) throw new Error('This student has no linked family members to message.');
+            setChannels(available);
+            setInboxTab('channel');
+            thread.openChannel(room);
+          } else {
+            void loadChannels();
+          }
+          closeChannelModal();
+        }}
       />
     </ScreenLayout>
   );

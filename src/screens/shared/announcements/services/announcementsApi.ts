@@ -28,11 +28,12 @@ export async function fetchInbox(userEmail: string, opts?: { page?: number; limi
 }
 
 export async function markSeen(id: string, userEmail: string): Promise<void> {
-  await fetch(`${SCHOOL_ADMIN_SERVER_URL}/announcements/${id}/seen`, {
+  const res = await fetch(`${SCHOOL_ADMIN_SERVER_URL}/announcements/${id}/seen`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ userEmail }),
   });
+  if (!res.ok) throw new Error('Could not mark this announcement as read.');
 }
 
 export async function dismissAnnouncement(id: string, userEmail: string): Promise<void> {

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, Modal, StyleSheet, TouchableOpacity } from 'react-native';
 import ActivityIndicator from '../../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
@@ -17,6 +17,7 @@ export default function TeacherPromoteDialog({ selectedStudents, colors, onClose
   const [targetProgram, setTargetProgram] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState('');
+  const inFlight = useRef(false);
 
   const close = () => { if (!submitting) onClose(); };
   const currentGrades = useMemo(() => Array.from(new Set(selectedStudents.map((s) => s.grade).filter((grade): grade is string => Boolean(grade)))), [selectedStudents]);
@@ -40,12 +41,18 @@ export default function TeacherPromoteDialog({ selectedStudents, colors, onClose
   }, [isIBSelection, targetProgram, maxCurrentGradeNum]);
 
   async function handleConfirm() {
+    if (inFlight.current) return;
     if (!targetGrade.trim()) { setErr('Pick a target grade.'); return; }
+    inFlight.current = true;
     setErr('');
     setSubmitting(true);
-    const error = await onConfirm(targetGrade.trim());
-    setSubmitting(false);
-    if (error) setErr(error);
+    try {
+      const error = await onConfirm(targetGrade.trim());
+      if (error) setErr(error);
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -106,6 +113,9 @@ export default function TeacherPromoteDialog({ selectedStudents, colors, onClose
           )}
 
           {!!err && <Text testID="report-promote-error" style={{ color: colors.accentRed, fontSize: 12, marginTop: 8 }}>{err}</Text>}
+          {!!targetGrade && <Text style={{ color: colors.textMain, fontSize: 13 }}>
+            Confirm promotion from {currentGrades.join(', ') || 'the current grade'} to {targetGrade}.
+          </Text>}
 
           <View style={dialogStyles.footer}>
             <TouchableOpacity style={[dialogStyles.cancelBtn, { borderColor: colors.borderColor }]} onPress={close} disabled={submitting} accessibilityRole="button">
@@ -113,12 +123,12 @@ export default function TeacherPromoteDialog({ selectedStudents, colors, onClose
             </TouchableOpacity>
             <TouchableOpacity
               testID="report-promote-confirm"
-              style={[dialogStyles.submitBtn, { backgroundColor: gold }, (submitting || !targetGrade.trim()) && { opacity: 0.5 }]}
+              style={[dialogStyles.submitBtn, { backgroundColor: '#B84312' }, (submitting || !targetGrade.trim()) && { opacity: 0.5 }]}
               onPress={handleConfirm}
               disabled={submitting || !targetGrade.trim()}
               accessibilityRole="button"
             >
-              {submitting ? <ActivityIndicator color="#0B0B0B" size="small" /> : <Text style={{ color: '#0B0B0B', fontWeight: '700', fontSize: 13 }}>Promote</Text>}
+              {submitting ? <ActivityIndicator color="#fff" size="small" /> : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Promote</Text>}
             </TouchableOpacity>
           </View>
         </View>
